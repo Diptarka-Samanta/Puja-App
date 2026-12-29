@@ -4,7 +4,45 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from "npm:jose@5.10.0";
 const PROJECT = "pujo-parikrama-d047a";
 const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
-const AVATARS = ["🪔","🌺","🌸","🐚","🦚","🐯","🦉","🌙","⭐","🎨","🧭","👤"];
+const LEGACY_AVATARS = ["🪔","🌺","🌸","🐚","🦚","🐯","🦉","🌙","⭐","🎨","🧭","👤"];
+const DEFAULT_AVATAR = "em:a:diya";
+const AVATAR_MOTIFS = new Set("diya lotus shankha trishul chakra durga kali ganesha shiva krishna lakshmi saraswati jagannath lion tiger owl peacock mouse bull swan garuda makara serpent damaru veena mace bow sword bell kalash crown temple chariot dhak alpana dhunuchi".split(" "));
+const AVATAR_TIERS: Record<string,number> = {a:0,b:250,g:500,r:1000};
+function avatarRequiredXP(value: unknown): number | null {
+  if(typeof value!=="string")return null;
+  const match=/^em:([abgr]):([a-z]+)$/.exec(value);
+  return match && AVATAR_MOTIFS.has(match[2]) ? AVATAR_TIERS[match[1]] : null;
+}
+function googlePhoto(value: unknown): string | null {
+  if(typeof value!=="string"||value.length>1024)return null;
+  try{const u=new URL(value);return u.protocol==="https:"&&/^lh[0-9]+\.googleusercontent\.com$/.test(u.hostname)&&!u.username&&!u.password&&!u.port?value:null;}catch{return null;}
+}
+function privateJpeg(value: unknown): value is string {
+  if(typeof value!=="string"||value.length>52000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value))return false;
+  // Check the actual JPEG dimensions, not just its asserted MIME type.
+  try {
+    const raw=atob(value.slice("data:image/jpeg;base64,".length));
+    if(raw.charCodeAt(0)!==255||raw.charCodeAt(1)!==216||raw.charCodeAt(raw.length-2)!==255||raw.charCodeAt(raw.length-1)!==217)return false;
+    for(let i=2;i+4<raw.length;){
+      if(raw.charCodeAt(i++)!==255)return false;
+      while(raw.charCodeAt(i)===255)i++;
+      const marker=raw.charCodeAt(i++);if(marker===218||marker===217)return false;
+      const len=(raw.charCodeAt(i)<<8)|raw.charCodeAt(i+1);
+      if(len<2||i+len>raw.length)return false;
+      if([192,193,194].includes(marker)){
+        if(len<8)return false;
+        const h=(raw.charCodeAt(i+3)<<8)|raw.charCodeAt(i+4);
+        const w=(raw.charCodeAt(i+5)<<8)|raw.charCodeAt(i+6);
+        return w>0&&h>0&&w<=160&&h<=160;
+      }
+      i+=len;
+    }
+  }catch{}
+  return false;
+}
+function publicAvatar(value: unknown): string {
+  return avatarRequiredXP(value)!==null||LEGACY_AVATARS.includes(value as string)?value as string:DEFAULT_AVATAR;
+}
 const REWARDS: Record<string,number> = {new:50,photo:15,edit:20,crowd:10,queue:10,review:5,duplicate:20};
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS", "Cache-Control":"no-store" };
 const out = (data: unknown, status=200) => new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -114,7 +152,7 @@ async function createFirebaseUser(email: string, password: string, displayName: 
   if (!data.localId) throw Object.assign(Error("Firebase did not return a user ID."), { status: 502 });
   return data.localId;
 }
-const profileOut = (p:any) => ({uid:p.uid,displayName:p.display_name,avatar:p.avatar});
+const profileOut = (p:any, googlePicture:string|null=null) => ({uid:p.uid,displayName:p.display_name,avatar:p.avatar,googlePicture});
 const receiptOut = (r:any) => ({id:r.submission_id,uid:r.uid,type:r.contribution_type,targetId:r.pandal_id,targetName:r.target_name,status:r.status,points:r.points,createdAt:{seconds:Math.floor(Date.parse(r.created_at)/1000)||0}});
 const required = (r:any) => { if(r.error) throw Error("Database operation failed"); return r.data; };
 Deno.serve(async (req) => {
@@ -130,7 +168,7 @@ Deno.serve(async (req) => {
     // Only public nicknames, avatar and approved XP are visible on leaderboard.
     if(body.action==="leaderboard"){
       const rows=required(await db.from("puja_leaderboard").select("display_name,avatar,xp,approved").order("xp",{ascending:false}).limit(50));
-      return out({rows:rows.map((r:any)=>({displayName:r.display_name,avatar:r.avatar,xp:Number(r.xp),approved:Number(r.approved)}))});
+      return out({rows:rows.map((r:any)=>({displayName:r.display_name,avatar:publicAvatar(r.avatar),xp:Number(r.xp),approved:Number(r.approved)}))});
     }
     // Step 1: Send 6-digit email verification code (no password yet).
     if(body.action==="send-otp"){
@@ -211,7 +249,7 @@ Deno.serve(async (req) => {
         return out({error:err?.message||"Could not create account."},err?.status||502);
       }
       await db.from("email_otps").delete().eq("email",email);
-      await db.from("profiles").upsert({uid,display_name:text(row.display_name,48)||"Puja Hopper",avatar:"🪔"},{onConflict:"uid",ignoreDuplicates:true});
+      await db.from("profiles").upsert({uid,display_name:text(row.display_name,48)||"Puja Hopper",avatar:DEFAULT_AVATAR},{onConflict:"uid",ignoreDuplicates:true});
       return out({ok:true,uid,email,displayName:row.display_name});
     }
     const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
@@ -223,22 +261,37 @@ Deno.serve(async (req) => {
       if(!validId(claims.sub,128)||claims.email_verified!==true||typeof claims.auth_time!=="number"||claims.auth_time>now+10||typeof claims.iat!=="number"||claims.iat>now+10)throw Error("Invalid token");
     } catch {return out({error:"Verified Firebase account required"},401);}
     const uid=claims.sub;
+    const googlePicture=claims.firebase?.sign_in_provider==="google.com"?googlePhoto(claims.picture):null;
     if(body.action==="session"){
       const existing=required(await db.from("profiles").select("*").eq("uid",uid).maybeSingle());
-      if(!existing)required(await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:"🪔"},{onConflict:"uid",ignoreDuplicates:true}));
+      if(!existing)required(await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:DEFAULT_AVATAR},{onConflict:"uid",ignoreDuplicates:true}));
       const [p,plans,stats,receipts]=await Promise.all([
         db.from("profiles").select("*").eq("uid",uid).single(),
         db.from("plans").select("items").eq("uid",uid).maybeSingle(),
         db.from("puja_leaderboard").select("xp,approved").eq("uid",uid).maybeSingle(),
         db.from("receipts").select("*").eq("uid",uid).order("created_at",{ascending:false}).limit(100)
       ]);
-      return out({profile:profileOut(required(p)),plans:required(plans)?.items||[],stats:required(stats)||{xp:0,approved:0},receipts:required(receipts).map(receiptOut)});
+      return out({profile:profileOut(required(p),googlePicture),plans:required(plans)?.items||[],stats:required(stats)||{xp:0,approved:0},receipts:required(receipts).map(receiptOut)});
     }
     if(body.action==="profile"){
       const name=text(body.displayName,48);
-      if(!name||!AVATARS.includes(body.avatar))return out({error:"Invalid name or avatar"},400);
-      const p=required(await db.from("profiles").update({display_name:name,avatar:body.avatar}).eq("uid",uid).select().single());
-      return out({profile:profileOut(p)});
+      if(!name)return out({error:"Invalid display name"},400);
+      let avatar=body.avatar;
+      const requiredXP=avatarRequiredXP(avatar);
+      if(requiredXP!==null){
+        const row=required(await db.from("puja_leaderboard").select("xp").eq("uid",uid).maybeSingle());
+        if(Number(row?.xp||0)<requiredXP)return out({error:"Earn more approved contribution XP to unlock this emblem."},403);
+      }else if(avatar==="google"){
+        if(!googlePicture)return out({error:"Sign in with Google to select its photo."},400);
+        avatar=googlePicture;
+      }else if(googlePhoto(avatar)){
+        const existing=required(await db.from("profiles").select("avatar").eq("uid",uid).single());
+        if(existing.avatar!==avatar)return out({error:"Select the Google photo from your own verified account."},400);
+      }else if(!LEGACY_AVATARS.includes(avatar)&&!privateJpeg(avatar)){
+        return out({error:"Invalid profile avatar."},400);
+      }
+      const p=required(await db.from("profiles").update({display_name:name,avatar}).eq("uid",uid).select().single());
+      return out({profile:profileOut(p,googlePicture)});
     }
     if(body.action==="plans"){
       if(!Array.isArray(body.items)||body.items.length>200)return out({error:"Invalid itinerary"},400);
@@ -272,3 +325,4 @@ Deno.serve(async (req) => {
     return out({error:"Unknown operation"},400);
   } catch(e){ console.error("Puja account operation failed",e instanceof Error?e.message:"error");return out({error:"Account service unavailable. Check database setup."},500); }
 });
+

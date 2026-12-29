@@ -660,7 +660,26 @@ const MARKER_CATEGORY_CONFIG = {
   }
 };
 
+// Expand the stable category registry with original Puja artwork.
+for (const [id,label,motif,group] of PujaArt.extras) {
+  const color=PujaArt.groupColors[group];
+  MARKER_CATEGORY_CONFIG[id]={id,label,icon:'',badge:label.toUpperCase(),bgGradient:'linear-gradient(145deg,'+color+',#283047)',pinClass:'marker-pin-original',shadowColor:color+'66',accentColor:color,group};
+}
+function sacredCategory(cat) {return cat==='pandal'||cat==='bonedi'||cat==='temple'||cat.startsWith('pandal_')||cat.startsWith('temple_')||MARKER_CATEGORY_CONFIG[cat]?.group==='temple';}
+function categoryMatches(p, act) {
+  const cat=p.category||'pandal_durga';
+  return act==='all'||cat===act||
+    (act==='pandal'&&sacredCategory(cat))||
+    (act==='temple'&&(cat.startsWith('temple_')||MARKER_CATEGORY_CONFIG[cat]?.group==='temple'))||
+    (act==='pandal_durga'&&cat==='pandal');
+}
+function pinArt(category, value) {return PujaArt.marker(category==='pandal'?'pandal_durga':category, value);}
+function pinValue(category, value) {
+  return typeof value==='string'&&value.startsWith('art:')&&PujaArt.keys.includes(value.slice(4))?value:PujaArt.markerValue(category);
+}
+function setPinArtPreview(el, category, value) {if(el)el.innerHTML=pinArt(category,value);}
 function getSpotCategoryFallbackImg(category) {
+  if(MARKER_CATEGORY_CONFIG[category]?.group)return 'assets/location-placeholder.svg';
   switch (category) {
     case 'pandal_durga':
     case 'pandal':
@@ -1748,7 +1767,7 @@ function sanitizePandalImages(p) {
   if (typeof p.customEmoji === 'string' && p.customEmoji.includes('<svg')) {
     p.customEmoji = '🪔';
   }
-  if (typeof p.icon === 'string' && (p.icon.includes('<svg') || p.icon === '🔱')) {
+  if (typeof p.icon === 'string' && (p.icon.includes('<svg'))) {
     p.icon = '🪔';
   }
 
@@ -2915,31 +2934,7 @@ function renderPandalMarkers() {
   // Multi-Category Map Filter: supports parent pandals, specific puja types, temples, food, stalls, carnivals, or any combination!
   if (activeMapCategories.size > 0 && !activeMapCategories.has('all')) {
     displayList = displayList.filter(p => {
-      const cat = p.category || 'pandal_durga';
-      const pType = p.pujaType || '';
-
-      for (const act of activeMapCategories) {
-        if (act === 'pandal') {
-          // Parent 'Puja Pandals' matches any sacred festival, puja or temple
-          if (cat === 'pandal' || cat.startsWith('pandal_') || cat === 'temple' || cat === 'bonedi' || pType) {
-            return true;
-          }
-        } else if (cat === act) {
-          return true;
-        } else if (pType && (`pandal_${pType}` === act || pType === act)) {
-          return true;
-        } else if (act === 'pandal_durga') {
-          // ALL recent pandals, default pandals, and community pandals are Durga Puja!
-          if (cat === 'pandal' || cat === 'pandal_durga' || !p.category || pType === 'durga' || (p.id && p.id.startsWith('pandal-'))) {
-            return true;
-          }
-        } else if (act === 'other') {
-          if (cat === 'other' || p.customEmoji || (p.icon && p.icon !== '🪔')) {
-            return true;
-          }
-        }
-      }
-      return false;
+      return Array.from(activeMapCategories).some(act=>categoryMatches(p,act));
     });
   }
 
@@ -2949,13 +2944,7 @@ function renderPandalMarkers() {
     const cat = MARKER_CATEGORY_CONFIG[rawCat] ? rawCat : 'pandal_durga';
     const cfg = MARKER_CATEGORY_CONFIG[cat] || MARKER_CATEGORY_CONFIG.pandal_durga || MARKER_CATEGORY_CONFIG.pandal;
 
-    // Always prioritize a valid customEmoji chosen by the user for ANY category.
-    let pinIconHtml = cfg.icon || '🪔';
-    if (p.customEmoji && typeof p.customEmoji === 'string' && !p.customEmoji.includes('<svg')) {
-      pinIconHtml = p.customEmoji.trim() || cfg.icon || '🪔';
-    } else if (p.icon && typeof p.icon === 'string' && !p.icon.includes('<svg')) {
-      pinIconHtml = p.icon.trim() || cfg.icon || '🪔';
-    }
+    const pinIconHtml=pinArt(cat,p.customEmoji||p.icon);
 
     const trafficColor = 
       p.trafficLevel === 'low' ? '#10b981' :
@@ -2965,7 +2954,7 @@ function renderPandalMarkers() {
     const el = document.createElement('div');
     el.className = `pandal-custom-marker marker-cat-${cat}`;
     el.innerHTML = `
-      <div class="pandal-pin-container ${cfg.pinClass || ''}" title="${p.name} (${cfg.label})">
+      <div class="pandal-pin-container ${cfg.pinClass || ''}" title="">
         <div class="marker-halo-ring" style="border-color: ${cfg.accentColor}88;"></div>
         <div class="pandal-pin-inner" style="background: ${cfg.bgGradient}; box-shadow: 0 4px 14px ${cfg.shadowColor};">
           <span class="marker-cat-icon">${pinIconHtml}</span>
@@ -2976,6 +2965,7 @@ function renderPandalMarkers() {
       </div>
     `;
 
+    el.querySelector('.pandal-pin-container').title = p.name+' ('+cfg.label+')';
     el.addEventListener('click', (e) => {
       e.stopPropagation();
       openPandalDetail(p);
@@ -3031,7 +3021,7 @@ function toggleCategoryFilter(cat) {
   } else {
     const labels = Array.from(activeMapCategories).map(c => {
       const cCfg = MARKER_CATEGORY_CONFIG[c];
-      return cCfg ? `${cCfg.icon} ${cCfg.label.split(' ')[0]}` : c;
+      return cCfg ? cCfg.label : c;
     });
     showToast(`Filter: ${labels.join(' + ')}`);
   }
@@ -3058,7 +3048,7 @@ function selectPujaSubGroup(group, e) {
 
   if (group === 'all_pujas') {
     activeMapCategories.add('pandal');
-    showToast('🪔 Showing all 12 Puja & Temple types');
+    showToast('Showing all Puja & Temple types');
   } else if (group === 'durga_kali') {
     activeMapCategories.add('pandal_durga');
     activeMapCategories.add('pandal_kali');
@@ -3097,9 +3087,33 @@ function openToolboxFilterView() {
     mainView.style.display = 'none';
     filterView.style.display = 'flex';
   }
+  renderExpandedMarkerFilters();
   syncToolboxFilterUI();
 }
 
+function renderExpandedMarkerFilters() {
+  const grid=document.getElementById('expanded-marker-filters');
+  if(!grid||grid.dataset.built)return;
+  const existing=new Set();
+  document.querySelectorAll('#toolbox-view-filter [data-cat]').forEach(btn=>{
+    existing.add(btn.dataset.cat);
+    const icon=btn.querySelector('.filter-card-icon,.filter-sub-icon,.sub-card-icon');
+    if(icon&&btn.dataset.cat!=='all')setPinArtPreview(icon,btn.dataset.cat);
+  });
+  for(const [id,cfg] of Object.entries(MARKER_CATEGORY_CONFIG)){
+    if(existing.has(id))continue;
+    const b=document.createElement('button');b.type='button';b.className='filter-radio-card marker-filter-option';b.dataset.cat=id;b.setAttribute('role','checkbox');b.setAttribute('aria-checked','false');
+    b.innerHTML='<span class="chip-custom-radio"></span><span class="filter-card-icon">'+pinArt(id)+'</span><span class="filter-card-details"></span>';
+    b.querySelector('.filter-card-details').textContent=cfg.label;
+    b.onclick=e=>handleToolboxFilterToggle(id,e);
+    grid.append(b);
+  }
+  grid.dataset.built='true';
+}
+function searchMarkerFilters(value){
+  const needle=String(value||'').toLowerCase();
+  document.querySelectorAll('#expanded-marker-filters .marker-filter-option').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(needle));
+}
 function closeToolboxFilterView() {
   const mainView = document.getElementById('toolbox-view-main');
   const filterView = document.getElementById('toolbox-view-filter');
@@ -3134,7 +3148,7 @@ function syncToolboxFilterUI() {
   const isAll = activeMapCategories.has('all');
   const isParentPandal = activeMapCategories.has('pandal');
   const isAnyPujaSubActive = Array.from(activeMapCategories).some(c => 
-    c.startsWith('pandal_') || c === 'temple' || c === 'bonedi'
+    c!=='pandal'&&sacredCategory(c)
   );
 
   document.querySelectorAll('#toolbox-view-filter .filter-radio-card, #toolbox-view-filter .filter-sub-card, #toolbox-category-filter-box .filter-radio-chip, .cat-filter-btn').forEach(chip => {
@@ -3148,7 +3162,7 @@ function syncToolboxFilterUI() {
     } else if (cat === 'pandal') {
       isSelected = isParentPandal || isAnyPujaSubActive;
     } else {
-      isSelected = activeMapCategories.has(cat);
+      isSelected = activeMapCategories.has(cat) || (isParentPandal&&cat!=='all'&&sacredCategory(cat));
     }
 
     chip.classList.toggle('active', isSelected);
@@ -3159,14 +3173,14 @@ function syncToolboxFilterUI() {
   const badgeCounter = document.getElementById('puja-pandals-badge-counter');
   if (badgeCounter) {
     if (isParentPandal) {
-      badgeCounter.textContent = 'All 12 Active';
+      badgeCounter.textContent = 'All active';
       badgeCounter.style.background = '#f59e0b';
     } else if (isAnyPujaSubActive) {
-      const activeCount = Array.from(activeMapCategories).filter(c => c.startsWith('pandal_') || c === 'temple' || c === 'bonedi').length;
+      const activeCount = Array.from(activeMapCategories).filter(c => c!=='pandal'&&sacredCategory(c)).length;
       badgeCounter.textContent = `${activeCount} Selected`;
       badgeCounter.style.background = '#10b981';
     } else {
-      badgeCounter.textContent = '12 Types';
+      badgeCounter.textContent = Object.keys(MARKER_CATEGORY_CONFIG).filter(c=>c!=='pandal'&&sacredCategory(c)).length+' Types';
       badgeCounter.style.background = 'rgba(255,255,255,0.2)';
     }
   }
@@ -3420,7 +3434,7 @@ function openPandalDetail(pandal) {
   const cfg = MARKER_CATEGORY_CONFIG[cat] || MARKER_CATEGORY_CONFIG.pandal;
 
   const displayName = selectedPandal.pujaName || selectedPandal.name;
-  const pinEmoji = selectedPandal.customEmoji || cfg.icon;
+  const pinEmoji = pinArt(cat,selectedPandal.customEmoji||selectedPandal.icon);
   const titleEl = document.getElementById('modal-detail-title');
   if (titleEl) {
     titleEl.textContent = displayName;
@@ -3432,9 +3446,10 @@ function openPandalDetail(pandal) {
       <span style="display:inline-flex; align-items:center; gap:4px; background:${cfg.bgGradient}; color:#fff; font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; margin-right:6px; box-shadow:0 2px 6px ${cfg.shadowColor};">
         ${pinEmoji} ${cfg.badge}
       </span>
-      <span>${displayName}</span>
+      <span class="puja-detail-safe-name"></span>
     `;
   }
+  const safeDetailName=pujaEl?.querySelector('.puja-detail-safe-name');if(safeDetailName)safeDetailName.textContent=displayName;
   document.getElementById('modal-detail-theme').textContent = selectedPandal.theme || 'Durga Puja & Cultural Celebration';
   document.getElementById('modal-detail-desc').textContent = selectedPandal.description || 'Community pinned location & pandal for festival hoppers across Bengal.';
   document.getElementById('modal-detail-address').textContent = selectedPandal.address;
@@ -4825,7 +4840,7 @@ function openEditPandalModal(pandalId) {
   renderQuickEmojiBars();
   const rawCat = (p.category === 'pandal' || !p.category) ? 'pandal_durga' : p.category;
   const editEmoji = document.getElementById('edit-marker-emoji');
-  const existingEmoji = (p.customEmoji && !p.customEmoji.includes('<svg')) ? p.customEmoji : (p.icon && !p.icon.includes('<svg') ? p.icon : '');
+  const existingEmoji = pinValue(rawCat,p.customEmoji||p.icon);
   if (editEmoji) {
     editEmoji.value = existingEmoji || (MARKER_CATEGORY_CONFIG[rawCat]?.icon || '🪔');
     editEmoji.dataset.userEdited = existingEmoji ? 'true' : 'false';
@@ -4833,7 +4848,7 @@ function openEditPandalModal(pandalId) {
   selectEditCategory(rawCat, true);
   if (existingEmoji) {
     const prev = document.getElementById('edit-marker-emoji-preview');
-    if (prev) prev.textContent = existingEmoji;
+    setPinArtPreview(prev,rawCat,existingEmoji);
   }
 
   // Landmark & Road Address defaults to City, District if empty
@@ -4878,7 +4893,7 @@ async function submitEditPandal(e) {
   const v = (id, max=200) => safePujaText(document.getElementById(id)?.value, max);
   const category = document.getElementById('edit-category')?.value || p.category || 'pandal_durga';
   const cfg = MARKER_CATEGORY_CONFIG[category] || MARKER_CATEGORY_CONFIG.pandal_durga;
-  const emoji = (document.getElementById('edit-marker-emoji')?.value || '').trim() || cfg.icon || '🪔';
+  const emoji = pinValue(category,document.getElementById('edit-marker-emoji')?.value);
   const isNonPuja = NON_PUJA_CATEGORIES.has(category);
   const data = {
     name: v('edit-pandal-name') || p.name,
@@ -5439,31 +5454,9 @@ function clearActiveRoute() {
 // ----------------------------------------------------------------------------
 // 10. Manual Pinning, Category Dropdown (2x3, Custom First) & Auto Crowd Model
 // ----------------------------------------------------------------------------
-const NON_PUJA_CATEGORIES = new Set(['food','streetfood','mela','medical','grocery','activity','icecream','bookstall','other']);
-const PIN_CATEGORY_ITEMS = [
-  ['other', '✨', 'Custom Marker'],
-  ['pandal_durga', '🪔', 'Durga Puja'],
-  ['pandal_kali', '🌺', 'Kali Puja'],
-  ['temple', '🛕', 'Temple / Mandir'],
-  ['pandal_saraswati', '🎻', 'Saraswati'],
-  ['pandal_laxmi', '🪙', 'Laxmi'],
-  ['pandal_ratha', '🚩', 'Ratha Jatra'],
-  ['pandal_ganesh', '🐘', 'Ganesh'],
-  ['pandal_shiva', '🔱', 'Shiva'],
-  ['pandal_jagaddhatri', '🦁', 'Jagaddhatri'],
-  ['pandal_kartik', '🦚', 'Kartik'],
-  ['pandal_vishwakarma', '⚙️', 'Vishwakarma'],
-  ['bonedi', '🏛️', 'Bonedi Bari'],
-  ['food', '🍛', 'Food Hub'],
-  ['streetfood', '🥟', 'Food Stall'],
-  ['mela', '🎡', 'Mela & Fair'],
-  ['medical', '💊', 'Medical 24x7'],
-  ['grocery', '🛒', 'Grocery / Water'],
-  ['activity', '🎭', 'Activities'],
-  ['icecream', '🍦', 'Ice Cream'],
-  ['bookstall', '📚', 'Book Stall']
-];
-const QUICK_PIN_EMOJIS = ['🪔','🌺','🛕','🎻','🪙','🚩','🐘','🔱','🦁','🦚','⚙️','🏛️','🍛','🥟','🍦','📚','🛒','🎡','💊','🎭','☕','🌸','⭐','📍'];
+const NON_PUJA_CATEGORIES=new Set(Object.keys(MARKER_CATEGORY_CONFIG).filter(c=>!sacredCategory(c)));
+const PIN_CATEGORY_ITEMS=['other','pandal_durga',...Object.keys(MARKER_CATEGORY_CONFIG).filter(c=>!['other','pandal','pandal_durga'].includes(c))].map(c=>[c,PujaArt.markerValue(c),MARKER_CATEGORY_CONFIG[c].label]);
+const QUICK_PIN_EMOJIS=PujaArt.keys.map(key=>'art:'+key);
 const CROWD_LEVEL_META = {
   low: { label: '🟢 Light Crowd', waitMins: 5 },
   moderate: { label: '🟡 Moderate Crowd', waitMins: 20 },
@@ -5482,10 +5475,14 @@ function renderCategoryDropdownGrid(mode) {
     btn.type = 'button';
     btn.className = 'pin-cat-option' + (idx === 0 ? ' custom-first' : '');
     btn.dataset.cat = cat;
-    btn.innerHTML = `<span class="cat-icon">${icon}</span><span class="cat-name">${name}</span>`;
+    btn.innerHTML = `<span class="cat-icon">${pinArt(cat,icon)}</span><span class="cat-name"></span>`;
+    btn.querySelector(".cat-name").textContent=name;
     btn.onclick = () => mode === 'edit' ? selectEditCategory(cat) : selectPinCategory(cat, btn);
     grid.appendChild(btn);
   });
+  const search=document.createElement('input');search.type='search';search.className='form-input marker-category-search';search.placeholder='Search categories';search.setAttribute('aria-label','Search place categories');
+  search.oninput=()=>{const q=search.value.trim().toLowerCase();grid.querySelectorAll('.pin-cat-option').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q));};
+  grid.before(search);
   grid.dataset.built = 'true';
 }
 
@@ -5498,7 +5495,8 @@ function renderQuickEmojiBars() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'emoji-chip-btn';
-      b.textContent = emoji;
+      b.innerHTML = pinArt('other',emoji);
+      b.title=emoji.slice(4).replaceAll('_',' ');b.setAttribute('aria-label','Marker '+b.title);
       b.onclick = () => fn(emoji);
       bar.appendChild(b);
     });
@@ -5559,7 +5557,7 @@ function selectEditCategory(cat, keepDropdownClosed = false) {
   const item = PIN_CATEGORY_ITEMS.find(x => x[0] === targetCat) || PIN_CATEGORY_ITEMS[1];
   const iconEl = document.getElementById('edit-cat-current-icon');
   const labelEl = document.getElementById('edit-cat-current-label');
-  if (iconEl) iconEl.textContent = item[1];
+  setPinArtPreview(iconEl,targetCat,item[1]);
   if (labelEl) labelEl.textContent = item[2];
   document.querySelectorAll('#edit-category-grid .pin-cat-option').forEach(b => {
     b.classList.toggle('active', b.dataset.cat === targetCat);
@@ -5568,10 +5566,10 @@ function selectEditCategory(cat, keepDropdownClosed = false) {
   const emojiInput = document.getElementById('edit-marker-emoji');
   const emojiPreview = document.getElementById('edit-marker-emoji-preview');
   const cfg = MARKER_CATEGORY_CONFIG[targetCat] || MARKER_CATEGORY_CONFIG.pandal_durga;
-  if (emojiInput && (!emojiInput.dataset.userEdited || emojiInput.dataset.userEdited === 'false')) {
-    emojiInput.value = cfg.icon || item[1] || '🪔';
+  if (emojiInput && (!keepDropdownClosed || !emojiInput.dataset.userEdited || emojiInput.dataset.userEdited === 'false')) {
+    emojiInput.dataset.userEdited='false';emojiInput.value = PujaArt.markerValue(targetCat);
   }
-  if (emojiPreview) emojiPreview.textContent = (emojiInput && emojiInput.value) || cfg.icon || item[1];
+  setPinArtPreview(emojiPreview,targetCat,emojiInput?.value);
   if (!keepDropdownClosed) closeCategoryDropdown('edit');
 }
 
@@ -5579,14 +5577,14 @@ function setEditCustomPinEmoji(emoji) {
   const emojiInput = document.getElementById('edit-marker-emoji');
   const emojiPreview = document.getElementById('edit-marker-emoji-preview');
   if (emojiInput) { emojiInput.value = emoji; emojiInput.dataset.userEdited = 'true'; }
-  if (emojiPreview) emojiPreview.textContent = emoji;
+  setPinArtPreview(emojiPreview,document.getElementById('edit-category')?.value,emoji);
 }
 
 function updateEditPinEmojiPreview(val) {
   const emojiInput = document.getElementById('edit-marker-emoji');
   const emojiPreview = document.getElementById('edit-marker-emoji-preview');
   if (emojiInput) emojiInput.dataset.userEdited = 'true';
-  if (emojiPreview) emojiPreview.textContent = (val || '').trim() || '🪔';
+  setPinArtPreview(emojiPreview,document.getElementById('edit-category')?.value,val);
 }
 
 function computeAutoCrowdDensity(location, pandal = null) {
@@ -5668,7 +5666,7 @@ function setManualPin(latlng) {
   const activeCat = selectedPinningPujaType || ((currentMapCategoryFilter && currentMapCategoryFilter !== 'all' && currentMapCategoryFilter !== 'pandal') ? currentMapCategoryFilter : 'pandal_durga');
   const cfg = MARKER_CATEGORY_CONFIG[activeCat] || MARKER_CATEGORY_CONFIG.pandal_durga;
 
-  const pinDisplayHtml = cfg.icon || '🪔';
+  const pinDisplayHtml = pinArt(activeCat);
 
   const el = document.createElement('div');
   el.className = 'custom-temp-pin';
@@ -5688,7 +5686,7 @@ function setManualPin(latlng) {
     if (node) node.value = '';
   }
   const addEmoji = document.getElementById('add-marker-emoji');
-  if (addEmoji) { addEmoji.dataset.userEdited = 'false'; addEmoji.value = cfg.icon || '🪔'; }
+  if (addEmoji) { addEmoji.dataset.userEdited = 'false'; addEmoji.value = PujaArt.markerValue(activeCat); }
 
   renderCategoryDropdownGrid('add');
   renderQuickEmojiBars();
@@ -5751,7 +5749,7 @@ function selectPinCategory(cat, btn) {
   const item = PIN_CATEGORY_ITEMS.find(x => x[0] === targetCat) || PIN_CATEGORY_ITEMS[1];
   const curIcon = document.getElementById('add-cat-current-icon');
   const curLabel = document.getElementById('add-cat-current-label');
-  if (curIcon) curIcon.textContent = item[1];
+  setPinArtPreview(curIcon,targetCat,item[1]);
   if (curLabel) curLabel.textContent = item[2];
 
   // Toggle active styling on category buttons
@@ -6016,16 +6014,22 @@ function selectPinCategory(cat, btn) {
       break;
   }
 
-  // Update default emoji if user hasn't manually entered a custom emoji
+  if(MARKER_CATEGORY_CONFIG[targetCat]?.group){
+    const label=MARKER_CATEGORY_CONFIG[targetCat].label;
+    if(lblName)lblName.textContent=label+' Name *';
+    if(inpName)inpName.placeholder='Enter place name';
+    if(lblTheme)lblTheme.textContent='Specialty / Services / Theme';
+    if(inpTheme)inpTheme.placeholder='What is available here?';
+    if(lblDesc)lblDesc.textContent='Details & Timings';
+    if(inpDesc)inpDesc.placeholder='Landmark, public hours and useful details';
+  }
+  // Update the artwork when the category changes
   const cfg = MARKER_CATEGORY_CONFIG[targetCat] || MARKER_CATEGORY_CONFIG.pandal;
   const emojiInput = document.getElementById('add-marker-emoji');
   const emojiPreview = document.getElementById('add-marker-emoji-preview');
-  if (emojiInput && (!emojiInput.dataset.userEdited || emojiInput.dataset.userEdited === 'false')) {
-    emojiInput.value = cfg.icon;
-  }
-  if (emojiPreview) {
-    emojiPreview.textContent = (emojiInput && emojiInput.value) || cfg.icon;
-  }
+  if(emojiInput){emojiInput.value=PujaArt.markerValue(targetCat);emojiInput.dataset.userEdited='false';}
+  setPinArtPreview(emojiPreview,targetCat,emojiInput?.value);
+  if(tempPinMarker)setPinArtPreview(tempPinMarker.getElement().querySelector('.temp-pin-emoji-bubble'),targetCat,emojiInput?.value);
 }
 
 function setCustomPinEmoji(emoji) {
@@ -6036,11 +6040,11 @@ function setCustomPinEmoji(emoji) {
     emojiInput.dataset.userEdited = 'true';
   }
   if (emojiPreview) {
-    emojiPreview.textContent = emoji;
+    setPinArtPreview(emojiPreview,document.getElementById('add-category')?.value,emoji);
   }
   if (tempPinMarker) {
     const bubble = tempPinMarker.getElement().querySelector('.temp-pin-emoji-bubble');
-    if (bubble) bubble.textContent = emoji;
+    setPinArtPreview(bubble,document.getElementById('add-category')?.value,emoji);
   }
 }
 
@@ -6050,11 +6054,11 @@ function updatePinEmojiPreview(val) {
   if (emojiInput) emojiInput.dataset.userEdited = 'true';
   const clean = val.trim();
   if (emojiPreview) {
-    emojiPreview.textContent = clean || '📍';
+    setPinArtPreview(emojiPreview,document.getElementById('add-category')?.value,clean);
   }
   if (tempPinMarker && clean) {
     const bubble = tempPinMarker.getElement().querySelector('.temp-pin-emoji-bubble');
-    if (bubble) bubble.textContent = clean;
+    setPinArtPreview(bubble,document.getElementById('add-category')?.value,clean);
   }
 }
 
@@ -6153,7 +6157,7 @@ async function submitNewPandal(e) {
 
   const authorName = currentAuth.name;
 
-  const customEmoji = (document.getElementById('add-marker-emoji') ? document.getElementById('add-marker-emoji').value.trim() : '') || cfg.icon || '🪔';
+  const customEmoji=pinValue(category,document.getElementById('add-marker-emoji')?.value);
 
   const isNonPuja = NON_PUJA_CATEGORIES.has(category);
   const newPandal = {
@@ -6379,7 +6383,7 @@ function renderPandalList() {
       </div>
       <div class="card-body">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
-          <h4 class="card-title">${p.customEmoji ? `${p.customEmoji} ` : ''}${p.name}</h4>
+          <h4 class="card-title">${pinArt(p.category,p.customEmoji||p.icon)} ${p.name}</h4>
           ${(currentAuth && currentAuth.role === 'admin') ? `
             <button onclick="event.stopPropagation(); deletePandal('${p.id}')" title="Admin Delete Pandal" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:8px; padding:3px 7px; font-size:11px; font-weight:800; cursor:pointer; flex-shrink:0;">
               🗑️ Delete

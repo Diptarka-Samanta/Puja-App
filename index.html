@@ -26,7 +26,7 @@
 
     <!-- Custom Festive Stylesheet -->
     <link rel="stylesheet" href="./styles.css?v=22.0" />
-    <link rel="stylesheet" href="./accounts.css?v=1" />
+    <link rel="stylesheet" href="./accounts.css?v=3" />
 
     <!-- Critical Inline Styles for Festive Puja Subcategories Drawer (immune to CSS cache) -->
     <style id="puja-subcategories-critical-styles">
@@ -878,10 +878,13 @@
                     <span class="chip-custom-radio"></span>
                     <span class="filter-card-icon">📍</span>
                     <div class="filter-card-details">
-                      <span class="filter-card-name">Other / Custom Emojis</span>
-                      <span class="filter-card-hint">Community added custom markers & emojis</span>
+                      <span class="filter-card-name">Other / Custom Places</span>
+                      <span class="filter-card-hint">Community added custom marker artwork</span>
                     </div>
                   </button>
+                  <h4 class="marker-more-heading">More place categories</h4>
+                  <input type="search" class="form-input" placeholder="Search more categories" aria-label="Search more place categories" oninput="searchMarkerFilters(this.value)">
+                  <div id="expanded-marker-filters"></div>
                 </div>
               </div>
             </div>
@@ -2000,13 +2003,13 @@
             <div id="edit-custom-emoji-section" class="emoji-picker-group">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <label style="font-size:12px; font-weight:800; color:#0f172a; margin:0;">
-                  Pin Marker Emoji <span style="font-size:11px; font-weight:500; color:#64748b;">(Shown on map pin)</span>
+                  Pin Marker Artwork <span style="font-size:11px; font-weight:500; color:#64748b;">(Shown on map pin)</span>
                 </label>
                 <span id="edit-marker-emoji-preview" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:10px; background:#fef3c7; border:1.5px solid #fde68a; font-size:20px;">🪔</span>
               </div>
               <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
-                <input type="text" id="edit-marker-emoji" class="form-input" style="font-size:18px; max-width:85px; text-align:center; padding:6px 10px; font-weight:700;" placeholder="🪔" value="🪔" oninput="updateEditPinEmojiPreview(this.value)" />
-                <span style="font-size:11px; color:#475569; line-height:1.35;">Type any emoji or pick below</span>
+                <input type="hidden" id="edit-marker-emoji" value="art:durga" />
+                <span style="font-size:11px; color:#475569; line-height:1.35;">Choose an original symbol below</span>
               </div>
               <div class="quick-emoji-scroll" id="edit-quick-emoji-bar"></div>
             </div>
@@ -2230,13 +2233,13 @@
             <div class="emoji-picker-group" id="add-custom-emoji-section">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <label style="font-size:12px; font-weight:800; color:#0f172a; margin:0;">
-                  Pin Marker Emoji <span style="font-size:11px; font-weight:500; color:#64748b;">(Shown on map pin)</span>
+                  Pin Marker Artwork <span style="font-size:11px; font-weight:500; color:#64748b;">(Shown on map pin)</span>
                 </label>
                 <span id="add-marker-emoji-preview" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:10px; background:#fef3c7; border:1.5px solid #fde68a; font-size:20px; box-shadow:0 2px 6px rgba(0,0,0,0.06);">🪔</span>
               </div>
               <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
-                <input type="text" id="add-marker-emoji" class="form-input" style="font-size:18px; max-width:85px; text-align:center; padding:6px 10px; font-weight:700;" placeholder="🪔" value="🪔" oninput="updatePinEmojiPreview(this.value)" />
-                <span style="font-size:11.5px; color:#475569; line-height:1.35;">Tap quick emoji or type any emoji from your phone keyboard!</span>
+                <input type="hidden" id="add-marker-emoji" value="art:durga" />
+                <span style="font-size:11.5px; color:#475569; line-height:1.35;">Choose an original symbol for this location.</span>
               </div>
               <div class="quick-emoji-scroll" id="quick-emoji-bar"></div>
             </div>
@@ -2400,7 +2403,7 @@
             <div class="puja-id-row"><div><small>Your unique account ID</small><code id="profile-uid"></code></div><button type="button" class="puja-secondary" onclick="copyPujaId()">Copy</button></div>
             <div class="puja-profile-stats"><div><small>Earned points</small><strong id="profile-xp">0 XP</strong></div><div><small>Accepted</small><strong id="profile-approved">0</strong></div><div><small>Pending</small><strong id="profile-pending">0</strong></div></div>
             <progress id="profile-progress" max="100" value="0"></progress><p id="profile-next" class="puja-muted"></p>
-            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div id="profile-avatar-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
+            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div class="puja-avatar-preview-row"><div id="profile-avatar-preview"></div><div><strong id="profile-avatar-selection">Selected avatar</strong><p class="puja-muted">Your personal photo is only shown to you. Collectible emblems appear on the public leaderboard.</p></div></div><div class="puja-avatar-personal"><button type="button" id="avatar-google" class="puja-secondary" onclick="chooseGoogleAvatar()" hidden>Use Google photo</button><label class="puja-secondary avatar-upload-label">Upload photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" onchange="chooseDeviceAvatar(event)"></label></div><label>Collection<select id="profile-avatar-tier" onchange="renderAvatarOptions()"><option value="a">Alpona · Free</option><option value="b">Copper · 250 XP</option><option value="g">Gold · 500 XP</option><option value="r">Royal · 1,000 XP</option></select></label><p class="puja-muted" id="profile-avatar-count"></p><div id="profile-avatar-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
             <h3>Your achievements</h3><div id="profile-badges"></div>
             <h3>Earn XP</h3><div class="puja-reward-grid"><span>New spot <b>+50</b></span><span>Photo <b>+15</b></span><span>Correction <b>+20</b></span><span>Crowd <b>+10</b></span><span>Queue <b>+10</b></span><span>Rating <b>+5</b></span><span>Duplicate <b>+20</b></span></div>
             <p class="puja-muted">Only accepted contributions earn points. Open any spot to submit updates, or use Add Spot for a missing location.</p>
@@ -2808,7 +2811,8 @@
 
     <!-- Pure Vanilla Application Logic -->
     <script src="./account-config.js"></script>
-    <script src="./app.js?v=22.0"></script>
-    <script src="./accounts.js?v=2"></script>
+    <script src="./puja-art.js?v=1"></script>
+    <script src="./app.js?v=23.0"></script>
+    <script src="./accounts.js?v=3"></script>
   </body>
 </html>
