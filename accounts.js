@@ -5,7 +5,7 @@ const BADGES = [
   ['🏅','Festival Hero',500], ['🛡️','Puja Guardian',1000], ['👑','Bengal Legend',2500]
 ];
 const AVATARS = PujaArt.avatars;
-const DEFAULT_AVATAR='em:a:diya';
+const DEFAULT_AVATAR='png:a:diya';
 let avatarPhotoBusy=false;
 const REWARDS = {new:50, photo:15, edit:20, crowd:10, queue:10, review:5, duplicate:20};
 const LABELS = {new:'Add a new spot',photo:'Photo',edit:'Information correction',crowd:'Crowd report',queue:'Queue report',review:'Rating',duplicate:'Duplicate report'};
@@ -56,6 +56,9 @@ function normalizePujaPandal(raw) {
   for (const key of ['name','pujaName','clubName','phone','theme','description','address','zone','city','customEmoji','icon','createdBy','contributedBy','authorName','category','pujaType']) p[key] = safePujaText(p[key], key === 'description' ? 1500 : 300);
   p.name ||= 'Unnamed location'; p.zone ||= 'West Bengal'; p.theme ||= 'Festival location';
   p.category = Object.hasOwn(MARKER_CATEGORY_CONFIG,p.category) ? p.category : 'pandal_durga';
+  if(p.category==='pandal')p.category='pandal_durga';
+  p.customEmoji=p.icon=PujaArt.markerValue(p.category,p.customEmoji||p.icon);
+  p.pujaType=p.category.startsWith('pandal_')?p.category.slice(7):p.category;
   const lat = Number(p.location?.lat), lng = Number(p.location?.lng);
   p.location = {lat: Number.isFinite(lat) && Math.abs(lat)<=90 ? lat : 22.5726, lng: Number.isFinite(lng) && Math.abs(lng)<=180 ? lng : 88.3639};
   p.thumbnail = safePujaImage(p.thumbnail) || 'assets/pandal-placeholder.png';
@@ -234,11 +237,12 @@ function requirePujaAdmin() {
   showToast('Administrator access is required.'); return false;
 }
 function refreshPujaViews() {
-  for (const f of [renderPandalMarkers,renderPandalList,renderShortestFinder,renderAdminManagerList,renderItineraryList,updatePlanCounter,updateCloudPandalsCount]) {
+  for (const f of [renderPandalMarkers,renderPandalList,populateRouteLocationDropdowns,renderShortestFinder,renderAdminManagerList,renderItineraryList,updatePlanCounter,updateCloudPandalsCount]) {
     try { f(); } catch(err){ console.warn('View update failed:',err); }
   }
   if (selectedPandal && $p('modal-pandal-detail')?.classList.contains('active')) {
-    const p=pandals.find(x=>x.id===selectedPandal.id); if(p) openPandalDetail(p); else closePandalDetail();
+    const p=pandals.find(x=>x.id===selectedPandal.id);
+    try{if(p){const body=$p('modal-pandal-detail')?.querySelector('.modal-body');const scroll=body?.scrollTop||0;openPandalDetail(p);if(body)body.scrollTop=scroll;}else closePandalDetail();}catch(err){console.warn('Detail refresh failed:',err);}
   }
 }
 function updateAuthUI() {
@@ -275,29 +279,45 @@ async function connectPuja() {
 function initCloudSync() {
   connectPuja().then(startPublicListeners).catch(()=>updateCloudStatus('Offline · local catalog',false));
 }
-function startPublicListeners() {
+const catalogState={remote:new Map(),tombstones:new Set(),loadedPandals:false,loadedTombstones:false,livePandals:false,liveTombstones:false};
+function combineCatalogSpot(id,raw){
+  const builtIn=MASTER_DEFAULT_SPOTS.find(p=>p.id===id);
+  return normalizePujaPandal({...builtIn,...raw,id});
+}
+function applyCloudCatalog(){
+  const c=catalogState;
+  if(!c.loadedPandals||!c.loadedTombstones)return;
+  const merged=new Map(MASTER_DEFAULT_SPOTS.map(p=>[p.id,normalizePujaPandal(p)]));
+  for(const [id,p] of c.remote)merged.set(id,combineCatalogSpot(id,p));
+  for(const id of c.tombstones)merged.delete(id);
+  try{localStorage.setItem(STORAGE_KEYS.DELETED_IDS,JSON.stringify([...c.tombstones]));}catch{}
+  savePandals([...merged.values()].map(sanitizePandalImages));
+  refreshPujaViews();
+}
+function publishCommittedSpot(spot){publishCommittedSpots([spot]);}
+function publishCommittedSpots(spots){
+  // Only confirmed writes are published locally.
+  const merged=new Map(pandals.map(p=>[p.id,p]));
+  for(const spot of spots){const p=combineCatalogSpot(spot.id,spot);catalogState.remote.set(p.id,p);merged.set(p.id,sanitizePandalImages(p));}
+  savePandals([...merged.values()]);
+  try{refreshPujaViews();}catch(err){console.warn('Location saved; view refresh failed:',err);}
+}
+function startPublicListeners(){
   stopListeners(publicUnsubs);
-  const f=backend.f;
-  let remote=new Map(), tombstones=new Set(), loadedPandals=false, loadedTombstones=false, livePandals=false, liveTombstones=false;
-  const apply=()=>{
-    if(!loadedPandals||!loadedTombstones)return;
-    if(!livePandals||!liveTombstones){updateCloudStatus('Offline · cached catalog',false);return;}
-    const merged=new Map(MASTER_DEFAULT_SPOTS.map(p=>[p.id,normalizePujaPandal(p)]));
-    for(const [id,p] of remote) merged.set(id,p);
-    for(const id of tombstones) merged.delete(id);
-    // Replace legacy local cache only with authoritative cloud records + built-in catalog.
-    try { localStorage.setItem(STORAGE_KEYS.DELETED_IDS,JSON.stringify([...tombstones])); } catch{}
-    savePandals([...merged.values()].map(sanitizePandalImages));
-    refreshPujaViews();
-    updateCloudStatus(livePandals&&liveTombstones?'Online · live catalog':'Offline · cached catalog',livePandals&&liveTombstones);
-  };
+  const f=backend.f,c=catalogState;
+  c.livePandals=c.liveTombstones=false;
+  const status=()=>updateCloudStatus(c.livePandals&&c.liveTombstones?'Online · live catalog':'Connecting / offline · cached catalog',c.livePandals&&c.liveTombstones);
   publicUnsubs.push(f.onSnapshot(f.collection(backend.pandal,'pandals'),{includeMetadataChanges:true},snap=>{
-    remote=new Map(snap.docs.filter(d=>safePujaId(d.id)).map(d=>[d.id,normalizePujaPandal({...d.data(),id:d.id})]));
-    loadedPandals=true;livePandals=!snap.metadata.fromCache; apply();
-  },err=>{console.warn(err);updateCloudStatus('Catalog sync unavailable',false);}));
+    c.livePandals=!snap.metadata.fromCache;status();
+    if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+    c.remote=new Map(snap.docs.filter(d=>safePujaId(d.id)).map(d=>[d.id,d.data()]));
+    c.loadedPandals=true;applyCloudCatalog();
+  },err=>{c.livePandals=false;console.warn(err);updateCloudStatus('Catalog sync unavailable',false);}));
   publicUnsubs.push(f.onSnapshot(f.collection(backend.pandal,'deleted_pandals'),{includeMetadataChanges:true},snap=>{
-    tombstones=new Set(snap.docs.map(d=>d.id));loadedTombstones=true;liveTombstones=!snap.metadata.fromCache;apply();
-  },err=>{console.warn(err);updateCloudStatus('Deletion sync unavailable',false);}));
+    c.liveTombstones=!snap.metadata.fromCache;status();
+    if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+    c.tombstones=new Set(snap.docs.map(d=>d.id));c.loadedTombstones=true;applyCloudCatalog();
+  },err=>{c.liveTombstones=false;console.warn(err);updateCloudStatus('Deletion sync unavailable',false);}));
 }
 async function initAuth() {
   // Clear old, forgeable session + credential caches. Never migrate password hashes.
@@ -324,7 +344,7 @@ async function handlePujaSession(user) {
   const token=await user.getIdTokenResult();
   if(!user.emailVerified){
     if(epoch!==authEpoch)return;
-    profile={uid:user.uid,displayName:safePujaText(user.displayName,48)||user.email?.split('@')[0]||'Puja Hopper',avatar:'🪔'};
+    profile={uid:user.uid,displayName:safePujaText(user.displayName,48)||user.email?.split('@')[0]||'Puja Hopper',avatar:DEFAULT_AVATAR};
     selectedAvatar=profile.avatar; stats={xp:0,approved:0}; myReceipts=[];
     visitPlans=loadStoredPlans(); myPlanReady=true; accountReady=true;
     currentAuth={uid:user.uid,name:profile.displayName,role:'user',email:user.email||'',emailVerified:false};
@@ -336,8 +356,7 @@ async function handlePujaSession(user) {
   $p('verification-actions').hidden=true;
   const initial=await accountApi('session',{},user.uid);
   if(epoch!==authEpoch)return;
-  profile=initial.profile; selectedAvatar=profile.avatar;
-  stats=initial.stats; myReceipts=initial.receipts||[];
+  stats=initial.stats; profile={...initial.profile,avatar:PujaArt.resolveAvatar(initial.profile.avatar,Number(stats?.xp)||0)}; selectedAvatar=profile.avatar; myReceipts=initial.receipts||[];
   visitPlans=normalizePlans(initial.plans);
   myPlanReady=true; accountReady=true;
   currentAuth={uid:user.uid,name:safePujaText(profile.displayName,48)||'Puja Hopper',role:token.claims.admin===true?'admin':'user',email:user.email,emailVerified:true};
@@ -348,7 +367,7 @@ async function handlePujaSession(user) {
     refreshing=true;
     try{const next=await accountApi('session',{},user.uid);
       if(epoch!==authEpoch||pendingPlanWrites||profileEditing)return;
-      profile=next.profile;stats=next.stats;myReceipts=next.receipts||[];
+      stats=next.stats;profile={...next.profile,avatar:PujaArt.resolveAvatar(next.profile.avatar,Number(stats?.xp)||0)};myReceipts=next.receipts||[];
       currentAuth.name=safePujaText(profile.displayName,48)||'Puja Hopper';
       visitPlans=normalizePlans(next.plans);updateAuthUI();renderProfile();renderItineraryList();updatePlanCounter();
     }catch(err){console.warn('Account sync:',err.message);}
@@ -501,7 +520,7 @@ function openProfile(){
 function closeProfile(){ $p('modal-profile')?.classList.remove('active');profileEditing=false; }
 function renderProfile(force=false){
   if(!profile||!$p('modal-profile'))return;
-  if(force||!profileEditing){$p('profile-displayname').value=profile.displayName;const previous=selectedAvatar;selectedAvatar=profile.avatar||DEFAULT_AVATAR;selectedFrame=profile.avatarFrame||'';const tier=$p('profile-avatar-tier');if(tier&&(force||previous!==selectedAvatar)){const art=PujaArt.byId.get(selectedAvatar);tier.value=art?PujaArt.avatarCollection(art):'png-a';}renderAvatarOptions();}
+  if(force||!profileEditing){$p('profile-displayname').value=profile.displayName;const previous=selectedAvatar;selectedAvatar=PujaArt.resolveAvatar(profile.avatar,Number(stats?.xp)||0);selectedFrame=profile.avatarFrame||'';const tier=$p('profile-avatar-tier');if(tier&&force)tier.value='all';renderAvatarOptions();}
   paintPujaAvatar($p('profile-avatar-large'),profile.avatar,profile.avatarFrame);textPuja('profile-title',profile.displayName);
   textPuja('profile-email',currentAuth.email||'');textPuja('profile-uid',currentAuth.uid);
   const xp=Math.max(0,Number(stats?.xp)||0), badge=getBadge(xp), next=BADGES.find(b=>b[2]>xp);
@@ -554,9 +573,9 @@ function renderFrameOptions(){
 }
 function renderAvatarOptions(){
   const box=$p('profile-avatar-options');if(!box)return;
-  const tier=$p('profile-avatar-tier')?.value||'png-a';
+  const tier=$p('profile-avatar-tier')?.value||'all';
   const xp=Math.max(0,Number(stats?.xp)||0);
-  const catalog=AVATARS.filter(a=>PujaArt.avatarCollection(a)===tier);
+  const catalog=AVATARS.filter(a=>tier==='all'||PujaArt.avatarCollection(a)===tier).sort((a,b)=>a.xp-b.xp);
   box.replaceChildren();
   for(const a of catalog){
     const unlocked=xp>=a.xp;
@@ -569,7 +588,7 @@ function renderAvatarOptions(){
     b.onclick=()=>{selectedAvatar=a.id;profileEditing=true;renderAvatarOptions();};
     box.append(b);
   }
-  textPuja('profile-avatar-count',PujaArt.pngAvatars.filter(a=>xp>=a.xp).length+' / '+PujaArt.pngAvatars.length+' illustrated avatars available · '+xp+' XP');
+  textPuja('profile-avatar-count',PujaArt.pngAvatars.filter(a=>xp>=a.xp).length+' / '+PujaArt.pngAvatars.length+' unlocked · '+catalog.length+' shown · '+xp+' XP');
   const google=$p('avatar-google');if(google)google.hidden=!PujaArt.safePhoto(profile?.googlePicture);
   renderFrameOptions();renderAvatarPreview();
 }
@@ -601,8 +620,9 @@ async function chooseDeviceAvatar(event){
 async function savePujaProfile(e){
   e.preventDefault();if(avatarPhotoBusy||!requirePujaAccount())return;
   const name=safePujaText($p('profile-displayname').value,48);if(!name)return showToast('Enter a display name.');
+  if($p('profile-save').disabled)return;
   const uid=currentAuth.uid,button=$p('profile-save');button.disabled=true;
-  try{const result=await accountApi('profile',{displayName:name,avatar:selectedAvatar,avatarFrame:selectedFrame},uid);if(currentAuth.uid===uid){profile=result.profile;currentAuth.name=profile.displayName;profileEditing=false;updateAuthUI();renderProfile(true);showToast('Profile saved online.');}}
+  try{const result=await accountApi('profile',{displayName:name,avatar:selectedAvatar==='google'?selectedAvatar:PujaArt.resolveAvatar(selectedAvatar,Number(stats?.xp)||0),avatarFrame:selectedFrame},uid);if(currentAuth.uid===uid){profile=result.profile;currentAuth.name=profile.displayName;profileEditing=false;updateAuthUI();renderProfile(true);showToast('Profile saved online.');}}
   catch(err){showToast(readablePujaError(err));}finally{button.disabled=false;}
 }
 async function copyPujaId(){try{await navigator.clipboard.writeText(currentAuth.uid);showToast('User ID copied.');}catch{showToast('Select and copy the ID shown in your profile.');}}
@@ -626,13 +646,25 @@ function validateContribution(type,targetId,payload){
   if(type==='edit'){
     const p={}; for(const key of ['name','theme','zone','city','pujaName','phone','address','description','category','customEmoji','icon']) if(payload[key]!==undefined) p[key]=t(payload[key],key==='description'?1500:300);
     if(!p.name)throw Error('A spot name is required.');
-    if(p.category && !Object.hasOwn(MARKER_CATEGORY_CONFIG,p.category)) delete p.category;
+    if(p.category && !Object.hasOwn(MARKER_CATEGORY_CONFIG,p.category))throw Error('Invalid place category.');
+    if(payload.location!==undefined){const lat=payload.location?.lat,lng=payload.location?.lng;if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('Invalid map coordinates.');p.location={lat,lng};}
+    if(p.customEmoji||p.icon){p.customEmoji=p.icon=PujaArt.markerValue(p.category||'other',p.customEmoji||p.icon);}
     if(['low','moderate','heavy','jam'].includes(payload.trafficLevel))p.trafficLevel=payload.trafficLevel;
     if(!integer(payload.estimatedQueueMins,0,600))throw Error('Invalid waiting time (0–600 minutes).');
     p.estimatedQueueMins=payload.estimatedQueueMins;
-    if(payload.thumbnail){const url=safePujaImage(payload.thumbnail);if(!url)throw Error('Invalid cover image.');p.thumbnail=url;}
+    if(payload.thumbnail!==undefined){const url=safePujaImage(payload.thumbnail);if(!url)throw Error('Invalid cover image.');p.thumbnail=url;}
     return p;
   }
+}
+function contributionPatch(type,data,updated){
+  if(type==='edit')return {...data};
+  const keys={
+    photo:['userPhotos','thumbnail','photosPostedCount'],
+    queue:['estimatedQueueMins','trafficLevel','crowdUpdatedAt'],
+    crowd:['trafficLevel','crowdUpdatedAt'],
+    review:['userRatings','initialBaseRating','initialReviewCount','rating','reviewCount','ratingCount']
+  }[type]||[];
+  return Object.fromEntries(keys.filter(k=>updated[k]!==undefined).map(k=>[k,updated[k]]));
 }
 async function submitContribution(type,target,payload){
   if(!requirePujaAccount())throw Error('Sign in required.');
@@ -656,20 +688,35 @@ async function submitContribution(type,target,payload){
     // Live community contributions publish directly to Firestore so everyone sees them immediately.
     const item={id,uid,type,targetId,authorName:safePujaText(currentAuth.name,48)||'Puja Hopper',payload:data};
     const targetRef=pandalDoc('pandals',targetId);
-    await f.runTransaction(backend.pandal,async tx=>{
+    const admin=currentAuth.role==='admin'&&backend.auth.currentUser.emailVerified;
+    const pendingId=type==='review'?id:crypto.randomUUID();
+    const committed=await f.runTransaction(backend.pandal,async tx=>{
       const [remote,deleted]=await Promise.all([tx.get(targetRef),tx.get(pandalDoc('deleted_pandals',targetId))]);
       if(deleted.exists())throw Error('This location has been removed.');
       if(type==='new'){
         if(remote.exists())throw Error('A spot already exists with this ID.');
         const created=applyApprovedContribution(item,null);
-        tx.set(targetRef,created);
+        tx.set(targetRef,created);return created;
       }else{
-        const original=remote.exists()?{...remote.data(),id:targetId}:MASTER_DEFAULT_SPOTS.find(p=>p.id===targetId);
+        const builtin=MASTER_DEFAULT_SPOTS.find(p=>p.id===targetId);
+        const original=remote.exists()?{...builtin,...remote.data(),id:targetId}:builtin;
         if(!original)throw Error('Location not found.');
+        if(!admin && (!remote.exists() || (type==='edit' && data.location!==undefined))){
+          if(!backend.auth.currentUser.emailVerified)throw Error('Verify your email before submitting this change for approval.');
+          const ref=pandalDoc('submissions',pendingId);
+          const prior=await tx.get(ref);
+          if(prior.exists())throw Error('This contribution is already awaiting review.');
+          tx.set(ref,{uid,type,targetId,targetName:safePujaText(target.name,150)||'Spot',authorName:item.authorName,avatar:'🪔',payload:data,status:'pending',rewarded:false,createdAt:timestamp()});
+          return {pendingSubmission:pendingId};
+        }
         const updated=applyApprovedContribution(item,original);
-        tx.set(targetRef,updated);
+        const patch=contributionPatch(type,data,updated);
+        if(remote.exists())tx.update(targetRef,patch);else tx.set(targetRef,updated);
+        return remote.exists()?{...original,...patch,id:targetId}:updated;
       }
     });
+    if(committed.pendingSubmission){showToast('Sent for administrator approval. The map updates automatically once approved.');return committed.pendingSubmission;}
+    publishCommittedSpot(committed);
     showToast(type==='new'?'Location marked · live on everyone’s map!':'Update saved · live on everyone’s map!');
     return id;
   }finally{inFlight.delete(id);}
@@ -745,14 +792,16 @@ async function settleContribution(id,decision){
         const targetRef=pandalDoc('pandals',item.targetId);
         const [remote,deleted]=await Promise.all([tx.get(targetRef),tx.get(pandalDoc('deleted_pandals',item.targetId))]);
         if(deleted.exists())throw Error('Target has been deleted.');
-        const original=remote.exists()?{...remote.data(),id:item.targetId}:MASTER_DEFAULT_SPOTS.find(p=>p.id===item.targetId);
+        const builtin=MASTER_DEFAULT_SPOTS.find(p=>p.id===item.targetId);
+        const original=remote.exists()?{...builtin,...remote.data(),id:item.targetId}:builtin;
         const updated=applyApprovedContribution(item,original);
         // Duplicate report is informational; the admin can use the separate deletion manager.
-        if(item.type!=='duplicate')tx.set(targetRef,updated);
+        if(item.type!=='duplicate'){tx.set(targetRef,updated);item.committedSpot=updated;}
       }
       tx.update(ref,{status:decision,moderatedAt:timestamp(),moderatedBy:adminUid});
       return {...item,status:decision};
     });
+    if(s.committedSpot)publishCommittedSpot(s.committedSpot);
     // Second DB transaction is idempotent. Retrying an already-reviewed submission never pays twice.
     if(!s.rewarded){
       await accountApi('receipt',{submissionId:id},adminUid);
@@ -790,7 +839,7 @@ async function openVerifiedLeaderboard(){
     await connectPuja();const result=await accountApi('leaderboard');
     body.replaceChildren();
     if(!result.rows.length){body.textContent='No approved contributions yet. Be the first!';return;}
-    result.rows.forEach((s,i)=>{const row=document.createElement('div');row.className='puja-rank-row';const icon=document.createElement('span');icon.className='puja-leader-avatar';const em=document.createElement('span');paintPujaAvatar(em,PujaArt.byId.has(s.avatar)?s.avatar:DEFAULT_AVATAR,s.avatarFrame);icon.append(document.createTextNode((i+1)+'. '),em);const details=document.createElement('div');const name=document.createElement('strong');name.textContent=s.displayName||'Hopper';const badge=document.createElement('small');badge.textContent=getBadge(Number(s.xp)||0)[1]+' · '+(s.approved||0)+' accepted';details.append(name,badge);const score=document.createElement('strong');score.textContent=(s.xp||0)+' XP';row.append(icon,details,score);body.append(row);});
+    result.rows.forEach((s,i)=>{const row=document.createElement('div');row.className='puja-rank-row';const icon=document.createElement('span');icon.className='puja-leader-avatar';const em=document.createElement('span');paintPujaAvatar(em,PujaArt.safePhoto(s.avatar)?DEFAULT_AVATAR:PujaArt.resolveAvatar(s.avatar,Number(s.xp)||0),s.avatarFrame);icon.append(document.createTextNode((i+1)+'. '),em);const details=document.createElement('div');const name=document.createElement('strong');name.textContent=s.displayName||'Hopper';const badge=document.createElement('small');badge.textContent=getBadge(Number(s.xp)||0)[1]+' · '+(s.approved||0)+' accepted';details.append(name,badge);const score=document.createElement('strong');score.textContent=(s.xp||0)+' XP';row.append(icon,details,score);body.append(row);});
   }catch(err){body.textContent='Leaderboard unavailable. '+readablePujaError(err);}
 }
 async function deletePandalOnline(id){
@@ -799,10 +848,12 @@ async function deletePandalOnline(id){
     const f=backend.f,batch=f.writeBatch(backend.pandal);
     batch.delete(pandalDoc('pandals',id));batch.set(pandalDoc('deleted_pandals',id),{deletedAt:timestamp()});
     await batch.commit();
+    catalogState.remote.delete(id);catalogState.tombstones.add(id);
     return;
   }
   if(p && canDeletePandal(p)){
     await backend.f.deleteDoc(pandalDoc('pandals',id));
+    catalogState.remote.delete(id);
     return;
   }
   throw Error('Only the administrator or the user who marked this spot can delete it.');
@@ -813,5 +864,38 @@ async function updatePandalOnline(p){
     const deleted=await tx.get(pandalDoc('deleted_pandals',p.id));if(deleted.exists())throw Error('Pandal has been deleted.');
     tx.set(pandalDoc('pandals',p.id),normalizePujaPandal(p));
   });
+  publishCommittedSpot(p);
 }
 
+
+// Existing administrator authorization is required; never overwrite a cloud record or resurrect a deleted one.
+let builtInSyncBusy=false;
+async function seedMissingBuiltInSpots(){
+  if(!requirePujaAdmin()||builtInSyncBusy)return;
+  if(!confirm('Sync missing built-in locations to Firestore? Existing records and deletions will be preserved.'))return;
+  builtInSyncBusy=true;
+  const button=$p('admin-sync-builtins');
+  if(button)button.disabled=true;
+  let created=0;
+  try{
+    const f=backend.f;
+    for(let i=0;i<MASTER_DEFAULT_SPOTS.length;i+=10){
+      const batch=MASTER_DEFAULT_SPOTS.slice(i,i+10);
+      const committed=await f.runTransaction(backend.pandal,async tx=>{
+        const checked=await Promise.all(batch.map(async p=>{
+          const ref=pandalDoc('pandals',p.id);
+          const [existing,deleted]=await Promise.all([tx.get(ref),tx.get(pandalDoc('deleted_pandals',p.id))]);
+          return {p,ref,skip:existing.exists()||deleted.exists()};
+        }));
+        const added=[];
+        for(const {p,ref,skip} of checked){if(!skip){const spot=normalizePujaPandal(p);tx.set(ref,spot);added.push(spot);}}
+        return added;
+      });
+      created+=committed.length;
+      if(committed.length)publishCommittedSpots(committed);
+      if(button)button.textContent='Syncing '+Math.min(i+10,MASTER_DEFAULT_SPOTS.length)+' / '+MASTER_DEFAULT_SPOTS.length;
+    }
+    showToast('Built-in catalog synced · '+created+' missing locations added.');
+  }catch(err){showToast('Sync stopped after '+created+' additions: '+readablePujaError(err));}
+  finally{builtInSyncBusy=false;if(button){button.disabled=false;button.textContent='Sync missing built-in locations';}}
+}

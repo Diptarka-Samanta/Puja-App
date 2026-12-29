@@ -8,20 +8,20 @@ const {PujaArt}=globalThis;
 const edge=fs.readFileSync('supabase/functions/puja-accounts/index.ts','utf8');
 const policy=stripTypeScriptTypes(edge.slice(edge.indexOf('const LEGACY_AVATARS'),edge.indexOf('const REWARDS')));
 const backend=vm.runInNewContext(policy+'\n({avatarRequiredXP, frameRequiredXP, publicFrame, googlePhoto, privateJpeg, publicAvatar})',{URL,atob});
-test('194 unique avatars (50 PNG, 144 original), exact client/server unlock requirements',()=>{
-  assert.equal(PujaArt.avatars.length,194);
-  assert.equal(new Set(PujaArt.avatars.map(a=>a.id)).size,194);
-  for(const a of PujaArt.avatars){assert.equal(backend.avatarRequiredXP(a.id),a.xp);if(a.src)assert.match(PujaArt.emblem(a.id),/<img/);else{assert.ok(PujaArt.keys.includes(a.motif));assert.match(PujaArt.emblem(a.id),/<svg/);}}
+test('50 unique PNG avatars, exact client/server unlock requirements',()=>{
+  assert.equal(PujaArt.avatars.length,50);
+  assert.equal(new Set(PujaArt.avatars.map(a=>a.id)).size,50);
+  for(const a of PujaArt.avatars){assert.equal(backend.avatarRequiredXP(a.id),a.xp);assert.match(PujaArt.emblem(a.id),/<img/);}
   assert.equal(backend.avatarRequiredXP('em:r:invalid'),null);
   assert.equal(backend.avatarRequiredXP('em:z:diya'),null);
 });
 test('all concrete place categories have valid artwork',()=>{
   const ids=[...Object.keys(PujaArt.existing).filter(id=>id!=='pandal'),...PujaArt.extras.map(x=>x[0])];
   assert.ok(ids.length>=107);assert.equal(new Set(ids).size,ids.length);
-  for(const id of ids){assert.ok(PujaArt.keys.includes(PujaArt.markerValue(id).slice(4)));assert.match(PujaArt.marker(id),/<(?:svg|img)/);}
+  for(const id of ids){assert.match(PujaArt.markerValue(id),/^art:(png_|avatar_)/);assert.match(PujaArt.marker(id),/<img/);}
   assert.doesNotMatch(PujaArt.marker('other','<img src=x onerror=alert(1)>'),/onerror/);
   assert.equal(PujaArt.marker('food','🥟'),PujaArt.marker('food'));
-  assert.notEqual(PujaArt.marker('food','art:leaf'),PujaArt.marker('food'));
+  assert.equal(PujaArt.marker('food','art:leaf'),PujaArt.marker('food'));
 });
 test('photos are not exposed by leaderboard, spoofed Google host and image strings denied',()=>{
   const google='https://lh3.googleusercontent.com/a/example';
@@ -63,7 +63,12 @@ test('all 181 uploaded paths exist and are individually registered',()=>{
   assert.equal(PujaArt.markerDefaults.size,100);
   assert.notEqual(PujaArt.marker('temple_durga','art:png_durga_temple_alt'),PujaArt.marker('temple_durga'));
   assert.equal(PujaArt.marker('medical','art:pill'),PujaArt.marker('medical'));
-  assert.match(PujaArt.marker('pandal_durga'),/<svg/);
+  assert.match(PujaArt.marker('pandal_durga'),/<img/);
+  assert.ok(PujaArt.marker('pandal_durga').includes('designer_10_r1_c1.png'));
+  assert.equal(PujaArt.keys.length,125);
+  assert.equal(PujaArt.resolveAvatar('em:a:durga',0),'png:a:diya');
+  assert.equal(PujaArt.resolveAvatar('em:a:durga',1000),'png:r:durga');
+  assert.match(PujaArt.emblem('em:a:durga'),/<img/);
 });
 test('six frames, validated exact server IDs, safe public output and XP thresholds',()=>{
   assert.equal(backend.frameRequiredXP(''),0);

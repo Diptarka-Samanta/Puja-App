@@ -13,7 +13,7 @@ class Element{
 const nodes=new Map([
  'profile-avatar-options','profile-avatar-tier','profile-avatar-count','profile-avatar-preview','profile-avatar-selection','profile-frame-options','profile-frame-count','avatar-google','quick-emoji-bar','edit-quick-emoji-bar','edit-marker-emoji','edit-marker-emoji-preview','edit-category','add-marker-emoji','add-marker-emoji-preview','add-category','expanded-marker-filters'
 ].map(id=>[id,new Element()]));
-nodes.get('profile-avatar-tier').value='png-a';nodes.get('edit-category').value='temple_durga';nodes.get('add-category').value='medical';
+nodes.get('profile-avatar-tier').value='all';nodes.get('edit-category').value='temple_durga';nodes.get('add-category').value='medical';
 const browser={addEventListener(){},getElementById:id=>nodes.get(id)||null,querySelectorAll:()=>[],createElement:tag=>new Element(tag)};
 const store=new Map();const ctx=vm.createContext({console,window:browser,document:browser,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},URL,TextEncoder,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,atob,confirm:()=>true});
 for(const script of ['puja-art.js','app.js','accounts.js']){
@@ -23,7 +23,7 @@ for(const script of ['puja-art.js','app.js','accounts.js']){
 const run=s=>vm.runInContext(s,ctx);
 run("profile={avatar:'png:a:cat',avatarFrame:'',displayName:'Test'};stats={xp:0};selectedAvatar=profile.avatar;selectedFrame='';renderAvatarOptions();renderQuickEmojiBars();renderExpandedMarkerFilters();");
 const opts=nodes.get('profile-avatar-options'),frames=nodes.get('profile-frame-options'),pins=nodes.get('edit-quick-emoji-bar');
-assert.equal(opts.children.length,10);assert.equal(frames.children.length,7);
+assert.equal(opts.children.length,50);assert.equal(opts.children.filter(b=>b.disabled).length,40);assert.equal(frames.children.length,7);
 assert.equal(frames.children.filter(b=>b.disabled).length,5);
 frames.children.find(b=>b.title.startsWith('Bronze')).onclick();
 assert.equal(run('selectedFrame'),'bronze');
@@ -36,7 +36,7 @@ opts.children.find(b=>b.title.startsWith('Maa Durga')).onclick();
 assert.equal(run('selectedAvatar'),'png:r:durga');
 frames.children.find(b=>b.title.startsWith('Diamond')).onclick();
 assert.equal(run('selectedFrame'),'diamond');
-assert.equal(pins.children.filter(b=>b.dataset.group!=='legacy').length,125);
+assert.equal(pins.children.length,125);assert.ok(pins.children.every(b=>b.innerHTML.includes('<img')));
 pins.children.find(b=>b.title==='Durga Temple · Alternate artwork').onclick();
 assert.equal(nodes.get('edit-marker-emoji').value,'art:png_durga_temple_alt');
 assert.ok(nodes.get('edit-marker-emoji-preview').innerHTML.includes('designer_13_r1_c5.png'));

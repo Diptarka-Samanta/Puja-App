@@ -26,7 +26,7 @@
 
     <!-- Custom Festive Stylesheet -->
     <link rel="stylesheet" href="./styles.css?v=22.0" />
-    <link rel="stylesheet" href="./accounts.css?v=4" />
+    <link rel="stylesheet" href="./accounts.css?v=5" />
 
     <!-- Critical Inline Styles for Festive Puja Subcategories Drawer (immune to CSS cache) -->
     <style id="puja-subcategories-critical-styles">
@@ -2009,7 +2009,7 @@
               </div>
               <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
                 <input type="hidden" id="edit-marker-emoji" value="art:durga" />
-                <span style="font-size:11px; color:#475569; line-height:1.35;">Choose a PNG or original icon. The place category controls map filters.</span>
+                <span style="font-size:11px; color:#475569; line-height:1.35;">Choose an uploaded PNG marker. The place category controls map filters.</span>
               </div>
               <div class="quick-emoji-scroll" id="edit-quick-emoji-bar"></div>
             </div>
@@ -2116,7 +2116,7 @@
                     <option value="jam">🔥 Very High / Jam</option>
                   </select>
                   <label class="crowd-wait-label">Wait (mins)
-                    <input type="number" id="edit-pandal-wait" class="form-input" min="0" max="300" placeholder="0" value="0" />
+                    <input type="number" id="edit-pandal-wait" class="form-input" min="0" max="600" placeholder="0" value="0" />
                   </label>
                 </div>
                 <div class="crowd-panel auto">
@@ -2239,7 +2239,7 @@
               </div>
               <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
                 <input type="hidden" id="add-marker-emoji" value="art:durga" />
-                <span style="font-size:11.5px; color:#475569; line-height:1.35;">Choose a PNG or original icon. The place category controls map filters.</span>
+                <span style="font-size:11.5px; color:#475569; line-height:1.35;">Choose an uploaded PNG marker. The place category controls map filters.</span>
               </div>
               <div class="quick-emoji-scroll" id="quick-emoji-bar"></div>
             </div>
@@ -2393,7 +2393,7 @@
 
       <div id="modal-cloud-sync" class="modal-overlay">
         <div class="modal-card"><div class="modal-header"><h3>Cloud sync</h3><button class="close-btn" onclick="closeCloudModal()">✕</button></div>
-          <div class="modal-body"><p id="modal-cloud-status">Connecting…</p><p id="cloud-pandals-count"></p><p>Public catalog uses Firebase Firestore; private accounts use Supabase PostgreSQL. Edits appear after moderator approval.</p><button class="btn-festive" onclick="initCloudSync()">Reconnect</button></div>
+          <div class="modal-body"><p id="modal-cloud-status">Connecting…</p><p id="cloud-pandals-count"></p><p>Public catalog uses Firebase Firestore; private accounts use Supabase PostgreSQL. Saved locations update live; protected changes appear after administrator approval.</p><button class="btn-festive" onclick="initCloudSync()">Reconnect</button></div>
         </div>
       </div>
       <div id="modal-profile" class="modal-overlay">
@@ -2403,7 +2403,7 @@
             <div class="puja-id-row"><div><small>Your unique account ID</small><code id="profile-uid"></code></div><button type="button" class="puja-secondary" onclick="copyPujaId()">Copy</button></div>
             <div class="puja-profile-stats"><div><small>Earned points</small><strong id="profile-xp">0 XP</strong></div><div><small>Accepted</small><strong id="profile-approved">0</strong></div><div><small>Pending</small><strong id="profile-pending">0</strong></div></div>
             <progress id="profile-progress" max="100" value="0"></progress><p id="profile-next" class="puja-muted"></p>
-            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div class="puja-avatar-preview-row"><div id="profile-avatar-preview"></div><div><strong id="profile-avatar-selection">Selected avatar</strong><p class="puja-muted">Your personal photo is only shown to you. Collectible emblems appear on the public leaderboard.</p></div></div><div class="puja-avatar-personal"><button type="button" id="avatar-google" class="puja-secondary" onclick="chooseGoogleAvatar()" hidden>Use Google photo</button><label class="puja-secondary avatar-upload-label">Upload photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" onchange="chooseDeviceAvatar(event)"></label></div><label>Collection<select id="profile-avatar-tier" onchange="renderAvatarOptions()"><optgroup label="Illustrated PNG collection"><option value="png-a">Starter · Free</option><option value="png-b">Copper · 250 XP</option><option value="png-g">Gold · 500 XP</option><option value="png-r">Royal · 1,000 XP</option></optgroup><optgroup label="Original emblems"><option value="a">Alpona · Free</option><option value="b">Copper · 250 XP</option><option value="g">Gold · 500 XP</option><option value="r">Royal · 1,000 XP</option></optgroup></select></label><p class="puja-muted" id="profile-avatar-count"></p><div id="profile-avatar-options"></div><label>Choose an avatar frame</label><p class="puja-muted" id="profile-frame-count"></p><div id="profile-frame-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
+            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div class="puja-avatar-preview-row"><div id="profile-avatar-preview"></div><div><strong id="profile-avatar-selection">Selected avatar</strong><p class="puja-muted">Your personal photo is only shown to you. Collectible emblems appear on the public leaderboard.</p></div></div><div class="puja-avatar-personal"><button type="button" id="avatar-google" class="puja-secondary" onclick="chooseGoogleAvatar()" hidden>Use Google photo</button><label class="puja-secondary avatar-upload-label">Upload photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" onchange="chooseDeviceAvatar(event)"></label></div><label>Collection<select id="profile-avatar-tier" onchange="renderAvatarOptions()"><option value="all" selected>All 50 avatars</option><option value="png-a">Starter · Free</option><option value="png-b">Copper · 250 XP</option><option value="png-g">Gold · 500 XP</option><option value="png-r">Royal · 1,000 XP</option></select></label><p class="puja-muted" id="profile-avatar-count"></p><div id="profile-avatar-options"></div><label>Choose an avatar frame</label><p class="puja-muted" id="profile-frame-count"></p><div id="profile-frame-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
             <h3>Your achievements</h3><div id="profile-badges"></div>
             <h3>Earn XP</h3><div class="puja-reward-grid"><span>New spot <b>+50</b></span><span>Photo <b>+15</b></span><span>Correction <b>+20</b></span><span>Crowd <b>+10</b></span><span>Queue <b>+10</b></span><span>Rating <b>+5</b></span><span>Duplicate <b>+20</b></span></div>
             <p class="puja-muted">Only accepted contributions earn points. Open any spot to submit updates, or use Add Spot for a missing location.</p>
@@ -2434,6 +2434,7 @@
               <input type="text" id="admin-manager-search" class="form-input" placeholder="Search pandals to delete by name, zone, or club..." oninput="renderAdminManagerList()" style="flex: 1;" />
               <button type="button" onclick="renderAdminManagerList()" class="btn-secondary" style="padding: 8px 14px; font-size: 11px;">Refresh</button>
             </div>
+            <div class="puja-muted" style="margin-bottom:12px;"><button type="button" id="admin-sync-builtins" class="btn-secondary" onclick="seedMissingBuiltInSpots()">Sync missing built-in locations</button><p>One-time sync for bundled locations. Existing records and deletions are preserved.</p></div>
             <div id="admin-manager-count-bar" style="font-size: 11.5px; font-weight: 700; color: #64748b; margin-bottom: 10px;">
               Loading pandals...
             </div>
@@ -2811,8 +2812,8 @@
 
     <!-- Pure Vanilla Application Logic -->
     <script src="./account-config.js"></script>
-    <script src="./puja-art.js?v=2"></script>
-    <script src="./app.js?v=24.0"></script>
-    <script src="./accounts.js?v=4"></script>
+    <script src="./puja-art.js?v=3"></script>
+    <script src="./app.js?v=25.0"></script>
+    <script src="./accounts.js?v=5"></script>
   </body>
 </html>

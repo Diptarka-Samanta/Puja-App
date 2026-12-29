@@ -675,7 +675,7 @@ function categoryMatches(p, act) {
 }
 function pinArt(category, value) {return PujaArt.marker(category==='pandal'?'pandal_durga':category, value);}
 function pinValue(category, value) {
-  return typeof value==='string'&&value.startsWith('art:')&&PujaArt.keys.includes(value.slice(4))?value:PujaArt.markerValue(category);
+  return PujaArt.markerValue(category,value);
 }
 function setPinArtPreview(el, category, value) {
   if(!el)return;
@@ -1756,6 +1756,7 @@ let currentFilter = 'all';
 let currentZone = 'all';
 let searchQuery = '';
 let selectedPandal = null;
+let editLocationDraft=null, editLocationTarget=null, editLocationEpoch=0, editCoverBusy=false;
 
 // ----------------------------------------------------------------------------
 // 3. Storage Utilities & Image Resolution
@@ -1829,13 +1830,8 @@ function sanitizePandalImages(p) {
 
 function getPandalMainImage(pandal) {
   if (!pandal) return DEFAULT_DURGA_IDOL_IMG;
-  // If community hopper uploaded photos exist, the newest uploaded photo is always at userPhotos[0]!
-  if (Array.isArray(pandal.userPhotos) && pandal.userPhotos.length > 0 && pandal.userPhotos[0] && pandal.userPhotos[0].url) {
-    return pandal.userPhotos[0].url;
-  }
-  if (pandal.thumbnail && !pandal.thumbnail.includes('1601055283742')) {
-    return pandal.thumbnail;
-  }
+  if (pandal.thumbnail && !pandal.thumbnail.includes('1601055283742')) return pandal.thumbnail;
+  if (Array.isArray(pandal.userPhotos) && pandal.userPhotos[0]?.url) return pandal.userPhotos[0].url;
   if (Array.isArray(pandal.images) && pandal.images.length > 0 && pandal.images[0] && !pandal.images[0].includes('1601055283742')) {
     return pandal.images[0];
   }
@@ -3439,7 +3435,7 @@ function openPandalDetail(pandal) {
   const cat = selectedPandal.category || 'pandal';
   const cfg = MARKER_CATEGORY_CONFIG[cat] || MARKER_CATEGORY_CONFIG.pandal;
 
-  const displayName = selectedPandal.pujaName || selectedPandal.name;
+  const displayName = selectedPandal.name || selectedPandal.pujaName;
   const pinEmoji = pinArt(cat,selectedPandal.customEmoji||selectedPandal.icon);
   const titleEl = document.getElementById('modal-detail-title');
   if (titleEl) {
@@ -4641,6 +4637,7 @@ function autoDetectLandmarkFromNearest(mode) {
 
 async function autoDetectLocationAndLandmark(mode) {
   const isEdit = mode === 'edit';
+  const editEpoch=editLocationEpoch;
   const btn = document.getElementById(isEdit ? 'btn-edit-loc-finder' : 'btn-add-loc-finder');
   if (btn) btn.innerHTML = '⏳ Finding...';
 
@@ -4674,7 +4671,7 @@ async function autoDetectLocationAndLandmark(mode) {
 
     // 3. Fallback to existing pandal location if editing
     if (!resolvedCoords && isEdit && selectedPandal && selectedPandal.location) {
-      resolvedCoords = selectedPandal.location;
+      resolvedCoords = editLocationDraft||selectedPandal.location;
     }
 
     // 4. Fallback to district coords if adding a new spot with no location yet
@@ -4688,7 +4685,8 @@ async function autoDetectLocationAndLandmark(mode) {
 
     // Update location state for current edit/add spot
     if (isEdit && selectedPandal && resolvedCoords) {
-      selectedPandal.location = resolvedCoords;
+      if(editEpoch!==editLocationEpoch||!editLocationTarget)return;
+      editLocationDraft={lat:resolvedCoords.lat,lng:resolvedCoords.lng};
     } else if (resolvedCoords) {
       manualPinLocation = resolvedCoords;
       const coordDisplay = document.getElementById('add-coord-display');
@@ -4816,6 +4814,7 @@ function openEditPandalModal(pandalId) {
   }
 
   const p = selectedPandal;
+  editLocationEpoch++;editLocationTarget=p.id;editLocationDraft=null;
   const editIdEl = document.getElementById('edit-pandal-id');
   if (editIdEl) editIdEl.value = p.id;
   const targetNameEl = document.getElementById('edit-pandal-target-name');
@@ -4880,6 +4879,7 @@ function useCurrentLocationForEdit() {
 }
 
 function closeEditPandalModal() {
+  editLocationEpoch++;editLocationTarget=null;editLocationDraft=null;
   const modal = document.getElementById('modal-edit-pandal');
   if (modal) modal.classList.remove('active');
   const panel = document.getElementById('edit-cat-dropdown-panel');
@@ -4892,10 +4892,12 @@ async function submitEditPandal(e) {
   e?.preventDefault();
   if (!requirePujaAccount()) return;
   const p = pandals.find(x => x.id === document.getElementById('edit-pandal-id').value);
-  if (!p) return;
+  if (!p) return showToast('This location no longer exists.');
+  if(editCoverBusy)return showToast('Please wait for the cover photo to finish preparing.');
   const button = document.querySelector('#modal-edit-pandal button[type="submit"]');
   if (button?.disabled) return;
-  if (button) button.disabled = true;
+  if (button) {button.disabled = true;button.textContent='Saving…';}
+  try {
   const v = (id, max=200) => safePujaText(document.getElementById(id)?.value, max);
   const category = document.getElementById('edit-category')?.value || p.category || 'pandal_durga';
   const cfg = MARKER_CATEGORY_CONFIG[category] || MARKER_CATEGORY_CONFIG.pandal_durga;
@@ -4917,26 +4919,30 @@ async function submitEditPandal(e) {
     estimatedQueueMins: Math.max(0, Math.min(600, Number(document.getElementById('edit-pandal-wait').value) || 0))
   };
   const cover = document.getElementById('edit-pandal-cover').value.trim();
-  if (cover && cover !== p.thumbnail) data.thumbnail = safePujaImage(cover);
-  try {
+  if (cover && cover !== p.thumbnail){if(!safePujaImage(cover))throw Error('Choose a valid HTTPS image or a smaller image file.');data.thumbnail=cover;}
+  if(editLocationTarget===p.id&&editLocationDraft)data.location={...editLocationDraft};
     await submitContribution('edit', p, data);
     closeEditPandalModal();
   } catch (err) { showToast(readablePujaError(err)); }
-  finally { if (button) button.disabled = false; }
+  finally { if (button) {button.disabled = false;button.textContent='Save & Sync Updates';} }
 }
 
 async function handleEditCoverFile(e) {
   const file = e.target.files && e.target.files[0];
-  if (!file) return;
+  if (!file||editCoverBusy) return;
+  editCoverBusy=true;const epoch=editLocationEpoch;
   try {
     showToast('⏳ Compressing cover image...');
-    const compressed = await compressImageFile(file, 1000, 0.8);
+    let compressed = await compressImageFile(file, 750, 0.65);
+    if(!safePujaImage(compressed))compressed=await compressImageFile(file,500,0.5);
+    if(!safePujaImage(compressed))throw Error('Image is too large. Choose a smaller photo.');
+    if(epoch!==editLocationEpoch)return;
     const input = document.getElementById('edit-pandal-cover');
     if (input) input.value = compressed;
     showToast('📸 Cover photo ready! Tap "Save Changes" to upload.');
   } catch (err) {
-    console.error('Error preparing cover file:', err);
-  }
+    showToast('Could not prepare cover: '+readablePujaError(err));
+  }finally{editCoverBusy=false; e.target.value='';}
 }
 
 // ----------------------------------------------------------------------------
@@ -5462,7 +5468,7 @@ function clearActiveRoute() {
 // ----------------------------------------------------------------------------
 const NON_PUJA_CATEGORIES=new Set(Object.keys(MARKER_CATEGORY_CONFIG).filter(c=>!sacredCategory(c)));
 const PIN_CATEGORY_ITEMS=['other','pandal_durga',...Object.keys(MARKER_CATEGORY_CONFIG).filter(c=>!['other','pandal','pandal_durga'].includes(c))].map(c=>[c,PujaArt.markerValue(c),MARKER_CATEGORY_CONFIG[c].label]);
-const QUICK_PIN_EMOJIS=PujaArt.keys.map(key=>'art:'+key);
+const QUICK_PIN_EMOJIS=PujaArt.pngMarkers.map(asset=>'art:'+asset.id);
 const CROWD_LEVEL_META = {
   low: { label: '🟢 Light Crowd', waitMins: 5 },
   moderate: { label: '🟡 Moderate Crowd', waitMins: 20 },
@@ -5503,7 +5509,7 @@ function renderQuickEmojiBars() {
       b.className = 'emoji-chip-btn';
       b.innerHTML = pinArt('other',emoji);
       const asset=PujaArt.markerById.get(emoji.slice(4));
-      b.title=asset?.name||emoji.slice(4).replaceAll('_',' ');b.setAttribute('aria-label','Marker '+b.title);b.dataset.group=asset?.group||'legacy';b.dataset.art=emoji;b.setAttribute('aria-pressed','false');
+      b.title=asset.name;b.setAttribute('aria-label','Marker '+b.title);b.dataset.group=asset.group;b.dataset.art=emoji;b.setAttribute('aria-pressed','false');
       const name=document.createElement('span');name.textContent=b.title;b.append(name);
       b.onclick = () => fn(emoji);
       bar.appendChild(b);
@@ -5511,7 +5517,7 @@ function renderQuickEmojiBars() {
     const controls=document.createElement('div');controls.className='puja-marker-picker-controls';
     const search=document.createElement('input');search.type='search';search.className='form-input';search.placeholder='Search marker artwork';search.setAttribute('aria-label','Search marker artwork');
     const group=document.createElement('select');group.className='form-input';group.setAttribute('aria-label','Marker artwork group');
-    for(const [value,label] of [['all','All artwork'],['temple','Temples'],['food','Food'],['shop','Shops'],['health','Medical'],['facilities','Facilities'],['travel','Transport'],['culture','Culture'],['legacy','Original icons']]){
+    for(const [value,label] of [['all','All artwork'],['temple','Temples'],['food','Food'],['shop','Shops'],['health','Medical'],['facilities','Facilities'],['travel','Transport'],['culture','Culture']]){
       const opt=document.createElement('option');opt.value=value;opt.textContent=label;group.append(opt);
     }
     function filter(){const q=search.value.toLowerCase().trim();for(const b of bar.children)b.hidden=!(b.title.toLowerCase().includes(q)&&(group.value==='all'||group.value===b.dataset.group));}
@@ -6134,6 +6140,11 @@ function closeAddModal() {
 async function submitNewPandal(e) {
   e.preventDefault();
   if (!requirePujaAccount()) return;
+  const submit=e.target.querySelector('button[type="submit"]');
+  if(submit?.disabled)return;
+  const previousLabel=submit?.textContent;
+  if(submit){submit.disabled=true;submit.textContent='Saving…';}
+  try{
   const rawCat = (document.getElementById('add-category') ? document.getElementById('add-category').value : 'pandal_durga') || 'pandal_durga';
   const category = (rawCat === 'pandal' || !rawCat) ? 'pandal_durga' : rawCat;
   const pujaType = category === 'pandal_durga' ? 'durga' : (category.startsWith('pandal_') ? category.replace('pandal_', '') : category);
@@ -6166,11 +6177,10 @@ async function submitNewPandal(e) {
 
   const validLat = Number(loc.lat);
   const validLng = Number(loc.lng);
-  const safeLoc = {
-    lat: isNaN(validLat) ? 22.5726 : validLat,
-    lng: isNaN(validLng) ? 88.3639 : validLng
-  };
+  if(!Number.isFinite(validLat)||!Number.isFinite(validLng)||Math.abs(validLat)>90||Math.abs(validLng)>180)throw Error('Please select a valid map location.');
+  const safeLoc = {lat:validLat,lng:validLng};
 
+  if(hasCustomImg&&!safePujaImage(imgUrl))throw Error('Choose a valid HTTPS image or smaller photo.');
   const authorName = currentAuth.name;
 
   const customEmoji=pinValue(category,document.getElementById('add-marker-emoji')?.value);
@@ -6214,15 +6224,18 @@ async function submitNewPandal(e) {
     isHeritage: false
   };
 
-  const submit = e.target.querySelector('button[type="submit"]');
-  if (submit?.disabled) return;
-  if (submit) submit.disabled = true;
-  try {
     await submitContribution('new', newPandal, newPandal);
     closeAddModal();
     switchTab('map');
+    // A newly saved marker must not be hidden by an active category/famous/crowd filter.
+    activeMapCategories.clear();activeMapCategories.add('all');currentMapCategoryFilter='all';
+    isFamousFilterActive=false;isTrafficFilterActive=false;
+    document.getElementById('btn-famous-filter')?.classList.remove('active-famous');
+    document.getElementById('btn-traffic-filter')?.classList.remove('active');
+    const trafficCircle=document.getElementById('tool-traffic-circle');if(trafficCircle)trafficCircle.textContent='🚦';
+    try{updateCategoryFilterUI();renderPandalMarkers();}catch(err){console.warn('Marker saved; filter refresh failed:',err);}
   } catch (err) { showToast(readablePujaError(err)); }
-  finally { if (submit) submit.disabled = false; }
+  finally { if (submit) {submit.disabled = false;submit.textContent=previousLabel;} }
 }
 
 // ----------------------------------------------------------------------------
