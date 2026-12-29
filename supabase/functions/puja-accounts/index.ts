@@ -8,8 +8,15 @@ const LEGACY_AVATARS = ["🪔","🌺","🌸","🐚","🦚","🐯","🦉","🌙",
 const DEFAULT_AVATAR = "em:a:diya";
 const AVATAR_MOTIFS = new Set("diya lotus shankha trishul chakra durga kali ganesha shiva krishna lakshmi saraswati jagannath lion tiger owl peacock mouse bull swan garuda makara serpent damaru veena mace bow sword bell kalash crown temple chariot dhak alpana dhunuchi".split(" "));
 const AVATAR_TIERS: Record<string,number> = {a:0,b:250,g:500,r:1000};
+const PNG_AVATAR_XP = new Map<string,number>([["png:a:cat",0],["png:b:trishul",250],["png:b:chakra",250],["png:b:gada",250],["png:b:bow",250],["png:b:sword",250],["png:g:vajra",500],["png:g:parashu",500],["png:b:spear",250],["png:a:diya",0],["png:a:lotus",0],["png:a:shankha",0],["png:b:damaru",250],["png:b:veena",250],["png:a:bell",0],["png:b:kalash",250],["png:g:crown",500],["png:b:rudraksha",250],["png:a:tulsi",0],["png:b:temple",250],["png:b:ratha",250],["png:a:dhak",0],["png:a:alpana",0],["png:b:dhunuchi",250],["png:g:shankha_sound",500],["png:r:durga",1000],["png:r:kali",1000],["png:r:ganesha",1000],["png:r:shiva",1000],["png:r:krishna",1000],["png:r:lakshmi",1000],["png:r:saraswati",1000],["png:r:jagannath",1000],["png:g:hanuman",500],["png:r:rama",1000],["png:r:radha",1000],["png:g:kartik",500],["png:g:lion",500],["png:g:tiger",500],["png:b:owl",250],["png:a:peacock",0],["png:a:mouse",0],["png:g:nandi",500],["png:g:swan",500],["png:g:garuda",500],["png:g:makara",500],["png:g:cobra",500],["png:g:elephant",500],["png:g:horse",500],["png:b:dog",250]]);
+const FRAME_XP = new Map<string,number>([["bronze",0],["silver",250],["gold",500],["emerald",1000],["amethyst",2500],["diamond",5000]]);
+function frameRequiredXP(value: unknown): number | null {
+  return value === "" ? 0 : typeof value === "string" ? FRAME_XP.get(value) ?? null : null;
+}
+function publicFrame(value: unknown): string { return typeof value === "string" && FRAME_XP.has(value) ? value : ""; }
 function avatarRequiredXP(value: unknown): number | null {
   if(typeof value!=="string")return null;
+  if(PNG_AVATAR_XP.has(value))return PNG_AVATAR_XP.get(value)!;
   const match=/^em:([abgr]):([a-z]+)$/.exec(value);
   return match && AVATAR_MOTIFS.has(match[2]) ? AVATAR_TIERS[match[1]] : null;
 }
@@ -152,7 +159,7 @@ async function createFirebaseUser(email: string, password: string, displayName: 
   if (!data.localId) throw Object.assign(Error("Firebase did not return a user ID."), { status: 502 });
   return data.localId;
 }
-const profileOut = (p:any, googlePicture:string|null=null) => ({uid:p.uid,displayName:p.display_name,avatar:p.avatar,googlePicture});
+const profileOut = (p:any, googlePicture:string|null=null) => ({uid:p.uid,displayName:p.display_name,avatar:p.avatar,avatarFrame:publicFrame(p.avatar_frame),googlePicture});
 const receiptOut = (r:any) => ({id:r.submission_id,uid:r.uid,type:r.contribution_type,targetId:r.pandal_id,targetName:r.target_name,status:r.status,points:r.points,createdAt:{seconds:Math.floor(Date.parse(r.created_at)/1000)||0}});
 const required = (r:any) => { if(r.error) throw Error("Database operation failed"); return r.data; };
 Deno.serve(async (req) => {
@@ -167,8 +174,8 @@ Deno.serve(async (req) => {
     const db=createClient(Deno.env.get("SUPABASE_URL")!,secret,{auth:{persistSession:false,autoRefreshToken:false}});
     // Only public nicknames, avatar and approved XP are visible on leaderboard.
     if(body.action==="leaderboard"){
-      const rows=required(await db.from("puja_leaderboard").select("display_name,avatar,xp,approved").order("xp",{ascending:false}).limit(50));
-      return out({rows:rows.map((r:any)=>({displayName:r.display_name,avatar:publicAvatar(r.avatar),xp:Number(r.xp),approved:Number(r.approved)}))});
+      const rows=required(await db.from("puja_leaderboard").select("display_name,avatar,xp,approved,avatar_frame").order("xp",{ascending:false}).limit(50));
+      return out({rows:rows.map((r:any)=>({displayName:r.display_name,avatar:publicAvatar(r.avatar),avatarFrame:publicFrame(r.avatar_frame),xp:Number(r.xp),approved:Number(r.approved)}))});
     }
     // Step 1: Send 6-digit email verification code (no password yet).
     if(body.action==="send-otp"){
@@ -249,7 +256,7 @@ Deno.serve(async (req) => {
         return out({error:err?.message||"Could not create account."},err?.status||502);
       }
       await db.from("email_otps").delete().eq("email",email);
-      await db.from("profiles").upsert({uid,display_name:text(row.display_name,48)||"Puja Hopper",avatar:DEFAULT_AVATAR},{onConflict:"uid",ignoreDuplicates:true});
+      await db.from("profiles").upsert({uid,display_name:text(row.display_name,48)||"Puja Hopper",avatar:"png:a:diya"},{onConflict:"uid",ignoreDuplicates:true});
       return out({ok:true,uid,email,displayName:row.display_name});
     }
     const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
@@ -264,7 +271,7 @@ Deno.serve(async (req) => {
     const googlePicture=claims.firebase?.sign_in_provider==="google.com"?googlePhoto(claims.picture):null;
     if(body.action==="session"){
       const existing=required(await db.from("profiles").select("*").eq("uid",uid).maybeSingle());
-      if(!existing)required(await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:DEFAULT_AVATAR},{onConflict:"uid",ignoreDuplicates:true}));
+      if(!existing)required(await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:"png:a:diya"},{onConflict:"uid",ignoreDuplicates:true}));
       const [p,plans,stats,receipts]=await Promise.all([
         db.from("profiles").select("*").eq("uid",uid).single(),
         db.from("plans").select("items").eq("uid",uid).maybeSingle(),
@@ -290,7 +297,17 @@ Deno.serve(async (req) => {
       }else if(!LEGACY_AVATARS.includes(avatar)&&!privateJpeg(avatar)){
         return out({error:"Invalid profile avatar."},400);
       }
-      const p=required(await db.from("profiles").update({display_name:name,avatar}).eq("uid",uid).select().single());
+      const update: Record<string,unknown>={display_name:name,avatar};
+      if(Object.hasOwn(body,"avatarFrame")){
+        const frameXP=frameRequiredXP(body.avatarFrame);
+        if(frameXP===null)return out({error:"Invalid avatar frame."},400);
+        if(frameXP>0){
+          const row=required(await db.from("puja_leaderboard").select("xp").eq("uid",uid).maybeSingle());
+          if(Number(row?.xp||0)<frameXP)return out({error:"Earn more approved contribution XP to unlock this frame."},403);
+        }
+        update.avatar_frame=body.avatarFrame;
+      }
+      const p=required(await db.from("profiles").update(update).eq("uid",uid).select().single());
       return out({profile:profileOut(p,googlePicture)});
     }
     if(body.action==="plans"){

@@ -109,15 +109,213 @@
     {id:'g',name:'Gold',xp:500,color:'#ffe5a0',bg:'#503c16'},
     {id:'r',name:'Royal',xp:1000,color:'#a9f3f5',bg:'#173b4b'}
   ];
-  const avatars = tiers.flatMap(t=>motifs.map(([motif,name])=>({...t,id:'em:'+t.id+':'+motif,tier:t.name,motif,name})));
+  const legacyAvatars = tiers.flatMap(t=>motifs.map(([motif,name])=>({...t,id:'em:'+t.id+':'+motif,tier:t.name,motif,name})));
+  // Source coordinates refer to the original uploaded PNGs (no renamed or duplicated artwork).
+  const pngAvatars = [
+    ["png:a:cat","Sacred Cat",0,"designer_9_10/designer_9_r1_c1.png","symbols"],
+    ["png:b:trishul","Trishul",250,"designer_9_10/designer_9_r1_c2.png","symbols"],
+    ["png:b:chakra","Sudarshan Chakra",250,"designer_9_10/designer_9_r1_c3.png","symbols"],
+    ["png:b:gada","Gada (Mace)",250,"designer_9_10/designer_9_r1_c4.png","symbols"],
+    ["png:b:bow","Dhanush (Bow)",250,"designer_9_10/designer_9_r1_c5.png","symbols"],
+    ["png:b:sword","Khadga (Sword)",250,"designer_9_10/designer_9_r2_c1.png","symbols"],
+    ["png:g:vajra","Vajra",500,"designer_9_10/designer_9_r2_c2.png","symbols"],
+    ["png:g:parashu","Parashu (Axe)",500,"designer_9_10/designer_9_r2_c3.png","symbols"],
+    ["png:b:spear","Shakti (Spear)",250,"designer_9_10/designer_9_r2_c4.png","symbols"],
+    ["png:a:diya","Diya",0,"designer_9_10/designer_9_r2_c5.png","symbols"],
+    ["png:a:lotus","Padma (Lotus)",0,"designer_9_10/designer_9_r3_c1.png","symbols"],
+    ["png:a:shankha","Shankha",0,"designer_9_10/designer_9_r3_c2.png","symbols"],
+    ["png:b:damaru","Damaru",250,"designer_9_10/designer_9_r3_c3.png","symbols"],
+    ["png:b:veena","Veena",250,"designer_9_10/designer_9_r3_c4.png","symbols"],
+    ["png:a:bell","Ghanta",0,"designer_9_10/designer_9_r3_c5.png","symbols"],
+    ["png:b:kalash","Kalash",250,"designer_9_10/designer_9_r4_c1.png","symbols"],
+    ["png:g:crown","Mukut",500,"designer_9_10/designer_9_r4_c2.png","symbols"],
+    ["png:b:rudraksha","Rudraksha Mala",250,"designer_9_10/designer_9_r4_c3.png","symbols"],
+    ["png:a:tulsi","Tulsi",0,"designer_9_10/designer_9_r4_c4.png","symbols"],
+    ["png:b:temple","Mandir",250,"designer_9_10/designer_9_r4_c5.png","symbols"],
+    ["png:b:ratha","Ratha",250,"designer_9_10/designer_9_r5_c1.png","symbols"],
+    ["png:a:dhak","Dhak",0,"designer_9_10/designer_9_r5_c2.png","symbols"],
+    ["png:a:alpana","Alpona",0,"designer_9_10/designer_9_r5_c3.png","symbols"],
+    ["png:b:dhunuchi","Dhunuchi",250,"designer_9_10/designer_9_r5_c4.png","symbols"],
+    ["png:g:shankha_sound","Sounding Shankha",500,"designer_9_10/designer_9_r5_c5.png","symbols"],
+    ["png:r:durga","Maa Durga",1000,"designer_9_10/designer_10_r1_c1.png","divine"],
+    ["png:r:kali","Maa Kali",1000,"designer_9_10/designer_10_r1_c2.png","divine"],
+    ["png:r:ganesha","Ganesha",1000,"designer_9_10/designer_10_r1_c3.png","divine"],
+    ["png:r:shiva","Mahadev",1000,"designer_9_10/designer_10_r1_c4.png","divine"],
+    ["png:r:krishna","Krishna",1000,"designer_9_10/designer_10_r1_c5.png","divine"],
+    ["png:r:lakshmi","Maa Lakshmi",1000,"designer_9_10/designer_10_r2_c1.png","divine"],
+    ["png:r:saraswati","Maa Saraswati",1000,"designer_9_10/designer_10_r2_c2.png","divine"],
+    ["png:r:jagannath","Jagannath",1000,"designer_9_10/designer_10_r2_c3.png","divine"],
+    ["png:g:hanuman","Hanuman",500,"designer_9_10/designer_10_r2_c4.png","divine"],
+    ["png:r:rama","Shri Rama",1000,"designer_9_10/designer_10_r2_c5.png","divine"],
+    ["png:r:radha","Radha",1000,"designer_9_10/designer_10_r3_c1.png","divine"],
+    ["png:g:kartik","Kartik",500,"designer_9_10/designer_10_r3_c2.png","divine"],
+    ["png:g:lion","Singha (Lion)",500,"designer_9_10/designer_10_r3_c3.png","divine"],
+    ["png:g:tiger","Bagh (Tiger)",500,"designer_9_10/designer_10_r3_c4.png","divine"],
+    ["png:b:owl","Pecha (Owl)",250,"designer_9_10/designer_10_r3_c5.png","divine"],
+    ["png:a:peacock","Mayur (Peacock)",0,"designer_9_10/designer_10_r4_c1.png","divine"],
+    ["png:a:mouse","Mushak (Mouse)",0,"designer_9_10/designer_10_r4_c2.png","divine"],
+    ["png:g:nandi","Nandi",500,"designer_9_10/designer_10_r4_c3.png","divine"],
+    ["png:g:swan","Hamsa (Swan)",500,"designer_9_10/designer_10_r4_c4.png","divine"],
+    ["png:g:garuda","Garuda",500,"designer_9_10/designer_10_r4_c5.png","divine"],
+    ["png:g:makara","Makara",500,"designer_9_10/designer_10_r5_c1.png","divine"],
+    ["png:g:cobra","Naga (Cobra)",500,"designer_9_10/designer_10_r5_c2.png","divine"],
+    ["png:g:elephant","Elephant",500,"designer_9_10/designer_10_r5_c3.png","divine"],
+    ["png:g:horse","Horse",500,"designer_9_10/designer_10_r5_c4.png","divine"],
+    ["png:b:dog","Dog",250,"designer_9_10/designer_10_r5_c5.png","divine"]
+  ].map(([id,name,xp,src,collection])=>({id,name,xp,src,collection,tier:tiers.find(t=>t.xp===xp).name}));
+  const frames = [
+    ["bronze","Bronze",0,"designer_8/designer_8_r1_c1.png"],
+    ["silver","Silver",250,"designer_8/designer_8_r1_c2.png"],
+    ["gold","Gold",500,"designer_8/designer_8_r1_c3.png"],
+    ["emerald","Emerald",1000,"designer_8/designer_8_r2_c1.png"],
+    ["amethyst","Amethyst",2500,"designer_8/designer_8_r2_c2.png"],
+    ["diamond","Diamond",5000,"designer_8/designer_8_r2_c3.png"]
+  ].map(([id,name,xp,src])=>({id,name,xp,src}));
+  const pngMarkers = [
+    ["png_pandal_art","Festival Art Installation","theme_pandal","culture","others/designer_11_r1_c1.png",false],
+    ["png_music_event","Music Stage","music_stage","culture","others/designer_11_r1_c2.png",false],
+    ["png_photo_spot","Photo Spot","photo_point","culture","others/designer_11_r1_c3.png",false],
+    ["png_art_gallery","Art Gallery","exhibition","culture","others/designer_11_r1_c4.png",false],
+    ["png_dhak_performance","Dhak Performance","dhak_stage","culture","others/designer_11_r1_c5.png",false],
+    ["png_immersion","Visarjan Ghat","immersion_ghat","culture","others/designer_11_r2_c1.png",false],
+    ["png_featured_place","Featured Place","featured_place","culture","others/designer_11_r2_c2.png",false],
+    ["png_volunteer_desk","Volunteer Desk","temporary_camp","facilities","others/designer_11_r2_c3.png",false],
+    ["png_handicraft_fair","Handicraft Fair","handicraft_fair","culture","others/designer_11_r2_c4.png",false],
+    ["png_kids_zone","Kids Zone","kids_zone","culture","others/designer_11_r2_c5.png",false],
+    ["png_food_court","Food Court","food_court","food","others/designer_11_r3_c1.png",false],
+    ["png_juice_stall","Juice Stall","juice_stall","food","others/designer_11_r3_c2.png",false],
+    ["png_recycling","Recycling Point","recycling","facilities","others/designer_11_r3_c3.png",false],
+    ["png_security_check","Security Check","security_check","facilities","others/designer_11_r3_c4.png",false],
+    ["png_cctv","CCTV Point","cctv","facilities","others/designer_11_r3_c5.png",false],
+    ["png_wifi","Wi-Fi Hotspot","wifi","facilities","others/designer_11_r4_c1.png",false],
+    ["png_accessibility_help","Accessibility Help Desk","accessibility_help","facilities","others/designer_11_r4_c2.png",false],
+    ["png_donation","Donation Box","donation","facilities","others/designer_11_r4_c3.png",false],
+    ["png_media_zone","Media Zone","media_zone","culture","others/designer_11_r4_c4.png",false],
+    ["png_emergency_alert","Emergency Alert Point","emergency_alert","health","others/designer_11_r4_c5.png",false],
+    ["png_generator","Generator / Power Point","generator","facilities","others/designer_11_r5_c1.png",false],
+    ["png_rain_shelter","Rain Shelter","rain_shelter","facilities","others/designer_11_r5_c2.png",false],
+    ["png_bicycle_parking","Bicycle Parking","bicycle_parking","travel","others/designer_11_r5_c3.png",false],
+    ["png_accessible_entry","Accessible Entry","accessible_entry","facilities","others/designer_11_r5_c4.png",false],
+    ["png_eco_zone","Eco Zone","eco_zone","culture","others/designer_11_r5_c5.png",false],
+    ["png_fire_service","Fire Service","fire_station","facilities","others/designer_12_r1_c1.png",false],
+    ["png_lost_found","Lost & Found","lost_found","facilities","others/designer_12_r1_c2.png",false],
+    ["png_information","Information Desk","helpdesk","facilities","others/designer_12_r1_c3.png",false],
+    ["png_toilet","Public Toilet","toilet","facilities","others/designer_12_r1_c4.png",false],
+    ["png_atm","ATM / Cash Point","atm","facilities","others/designer_12_r1_c5.png",false],
+    ["png_rest_area","Rest Area","rest_area","facilities","others/designer_12_r2_c1.png",false],
+    ["png_phone_charging","Phone Charging","charging","facilities","others/designer_12_r2_c2.png",false],
+    ["png_entrance","Entrance","entry_gate","facilities","others/designer_12_r2_c3.png",false],
+    ["png_exit","Exit","exit_gate","facilities","others/designer_12_r2_c4.png",false],
+    ["png_queue","Queue Point","queue_point","facilities","others/designer_12_r2_c5.png",false],
+    ["png_ticket_counter","Ticket Counter","ticket_counter","facilities","others/designer_12_r3_c1.png",false],
+    ["png_hotel","Hotel / Guest House","hotel","facilities","others/designer_12_r3_c2.png",false],
+    ["png_help_camp","Help Camp","help_camp","facilities","others/designer_12_r3_c3.png",false],
+    ["png_petrol_pump","Petrol Pump","petrol","travel","others/designer_12_r3_c4.png",false],
+    ["png_car_parking","Car Parking","parking","travel","others/designer_12_r3_c5.png",false],
+    ["png_bike_parking","Motorbike Parking","bike_parking","travel","others/designer_12_r4_c1.png",false],
+    ["png_bus_stop","Bus Stop","bus_stop","travel","others/designer_12_r4_c2.png",false],
+    ["png_railway_station","Railway Station","rail_station","travel","others/designer_12_r4_c3.png",false],
+    ["png_auto_stand","Auto / Taxi Stand","taxi","travel","others/designer_12_r4_c4.png",false],
+    ["png_metro_station","Metro Station","metro","travel","others/designer_12_r4_c5.png",false],
+    ["png_ferry","Ferry Ghat","ferry","travel","others/designer_12_r5_c1.png",false],
+    ["png_bridge","Bridge","bridge","travel","others/designer_12_r5_c2.png",false],
+    ["png_fair","Mela / Fair","mela","culture","others/designer_12_r5_c3.png",false],
+    ["png_cultural_stage","Cultural Stage","activity","culture","others/designer_12_r5_c4.png",false],
+    ["png_park","Park / Garden","park","culture","others/designer_12_r5_c5.png",false],
+    ["png_scripture_alt","Sacred Scripture / Reading · Alternate artwork","scripture","temple","others/designer_13_r1_c1.png",true],
+    ["png_hindu_temple_alt","Hindu Temple · Alternate artwork","temple","temple","others/designer_13_r1_c2.png",true],
+    ["png_shiva_temple_alt","Shiva Temple · Alternate artwork","temple_shiva","temple","others/designer_13_r1_c3.png",true],
+    ["png_kali_temple_alt","Kali Temple · Alternate artwork","temple_kali","temple","others/designer_13_r1_c4.png",true],
+    ["png_durga_temple_alt","Durga Temple · Alternate artwork","temple_durga","temple","others/designer_13_r1_c5.png",true],
+    ["png_krishna_temple_alt","Krishna Temple · Alternate artwork","temple_krishna","temple","others/designer_13_r2_c1.png",true],
+    ["png_ganesh_temple_alt","Ganesh Temple · Alternate artwork","temple_ganesh","temple","others/designer_13_r2_c2.png",true],
+    ["png_hanuman_temple_alt","Hanuman Temple · Alternate artwork","temple_hanuman","temple","others/designer_13_r2_c3.png",true],
+    ["png_jain_temple_alt","Jain Temple · Alternate artwork","temple_jain","temple","others/designer_13_r2_c4.png",true],
+    ["png_buddhist_stupa_alt","Buddhist Stupa · Alternate artwork","temple_buddhist","temple","others/designer_13_r2_c5.png",true],
+    ["png_jagannath_temple_alt","Jagannath Temple · Alternate artwork","temple_jagannath","temple","others/designer_13_r3_c1.png",true],
+    ["png_ram_temple_alt","Ram Temple · Alternate artwork","temple_ram","temple","others/designer_13_r3_c2.png",true],
+    ["png_lakshmi_temple_alt","Lakshmi Temple · Alternate artwork","temple_lakshmi","temple","others/designer_13_r3_c3.png",true],
+    ["png_heritage_site_alt","Heritage Shrine · Alternate artwork","temple_heritage","temple","others/designer_13_r3_c4.png",true],
+    ["png_meditation_center_alt","Meditation Centre / Ashram · Alternate artwork","ashram","temple","others/designer_13_r3_c5.png",true],
+    ["png_bengali_restaurant_alt","Bengali Restaurant · Alternate artwork","food","food","others/designer_13_r4_c1.png",true],
+    ["png_food_stall_alt","Food Stall · Alternate artwork","streetfood","food","others/designer_13_r4_c2.png",true],
+    ["png_ice_cream_alt","Ice Cream Shop · Alternate artwork","icecream","food","others/designer_13_r4_c3.png",true],
+    ["png_tea_shop_alt","Tea / Coffee Shop · Alternate artwork","cafe","food","others/designer_13_r4_c4.png",true],
+    ["png_sweet_shop_alt","Sweet Shop · Alternate artwork","sweetshop","food","others/designer_13_r4_c5.png",true],
+    ["png_bakery_alt","Bakery · Alternate artwork","bakery","food","others/designer_13_r5_c1.png",true],
+    ["png_fast_food_alt","Fast Food Outlet · Alternate artwork","fastfood","food","others/designer_13_r5_c2.png",true],
+    ["png_bhog_alt","Bhog / Prasad · Alternate artwork","bhog","food","others/designer_13_r5_c3.png",true],
+    ["png_restaurant_alt","Restaurant · Alternate artwork","restaurant","food","others/designer_13_r5_c4.png",true],
+    ["png_grocery_alt","Grocery Shop · Alternate artwork","grocery","shop","others/designer_13_r5_c5.png",true],
+    ["png_scripture","Sacred Scripture / Reading","scripture","temple","others/designer_14_r1_c1.png",false],
+    ["png_hindu_temple","Hindu Temple","temple","temple","others/designer_14_r1_c2.png",false],
+    ["png_shiva_temple","Shiva Temple","temple_shiva","temple","others/designer_14_r1_c3.png",false],
+    ["png_kali_temple","Kali Temple","temple_kali","temple","others/designer_14_r1_c4.png",false],
+    ["png_durga_temple","Durga Temple","temple_durga","temple","others/designer_14_r1_c5.png",false],
+    ["png_krishna_temple","Krishna Temple","temple_krishna","temple","others/designer_14_r2_c1.png",false],
+    ["png_ganesh_temple","Ganesh Temple","temple_ganesh","temple","others/designer_14_r2_c2.png",false],
+    ["png_hanuman_temple","Hanuman Temple","temple_hanuman","temple","others/designer_14_r2_c3.png",false],
+    ["png_jain_temple","Jain Temple","temple_jain","temple","others/designer_14_r2_c4.png",false],
+    ["png_buddhist_stupa","Buddhist Stupa","temple_buddhist","temple","others/designer_14_r2_c5.png",false],
+    ["png_jagannath_temple","Jagannath Temple","temple_jagannath","temple","others/designer_14_r3_c1.png",false],
+    ["png_ram_temple","Ram Temple","temple_ram","temple","others/designer_14_r3_c2.png",false],
+    ["png_lakshmi_temple","Lakshmi Temple","temple_lakshmi","temple","others/designer_14_r3_c3.png",false],
+    ["png_heritage_site","Heritage Shrine","temple_heritage","temple","others/designer_14_r3_c4.png",false],
+    ["png_meditation_center","Meditation Centre / Ashram","ashram","temple","others/designer_14_r3_c5.png",false],
+    ["png_bengali_restaurant","Bengali Restaurant","food","food","others/designer_14_r4_c1.png",false],
+    ["png_food_stall","Food Stall","streetfood","food","others/designer_14_r4_c2.png",false],
+    ["png_ice_cream","Ice Cream Shop","icecream","food","others/designer_14_r4_c3.png",false],
+    ["png_tea_shop","Tea / Coffee Shop","cafe","food","others/designer_14_r4_c4.png",false],
+    ["png_sweet_shop","Sweet Shop","sweetshop","food","others/designer_14_r4_c5.png",false],
+    ["png_bakery","Bakery","bakery","food","others/designer_14_r5_c1.png",false],
+    ["png_fast_food","Fast Food Outlet","fastfood","food","others/designer_14_r5_c2.png",false],
+    ["png_bhog","Bhog / Prasad","bhog","food","others/designer_14_r5_c3.png",false],
+    ["png_restaurant","Restaurant","restaurant","food","others/designer_14_r5_c4.png",false],
+    ["png_grocery","Grocery Shop","grocery","shop","others/designer_14_r5_c5.png",false],
+    ["png_book_shop","Book Shop / Stall","bookstall","shop","others/designer_15_r1_c1.png",false],
+    ["png_print_shop","Print / Xerox Shop","xerox","shop","others/designer_15_r1_c2.png",false],
+    ["png_fish_market","Fish Market","fish_market","shop","others/designer_15_r1_c3.png",false],
+    ["png_vegetable_market","Vegetable Market","fruitshop","shop","others/designer_15_r1_c4.png",false],
+    ["png_bazaar","Local Bazaar","market","shop","others/designer_15_r1_c5.png",false],
+    ["png_supermarket","Supermarket","supermarket","shop","others/designer_15_r2_c1.png",false],
+    ["png_shopping_mall","Shopping Mall","mall","shop","others/designer_15_r2_c2.png",false],
+    ["png_general_shop","General Shop","department_store","shop","others/designer_15_r2_c3.png",false],
+    ["png_clothing_shop","Clothing / Saree Shop","clothes","shop","others/designer_15_r2_c4.png",false],
+    ["png_jewellery_shop","Jewellery Shop","jewellery","shop","others/designer_15_r2_c5.png",false],
+    ["png_shoe_shop","Footwear Shop","footwear","shop","others/designer_15_r3_c1.png",false],
+    ["png_electronics_shop","Electronics Shop","electronics","shop","others/designer_15_r3_c2.png",false],
+    ["png_puja_shop","Puja Samagri Shop","puja_shop","shop","others/designer_15_r3_c3.png",false],
+    ["png_flower_shop","Flower Shop","flower_shop","shop","others/designer_15_r3_c4.png",false],
+    ["png_gift_shop","Gift Shop","gift_shop","shop","others/designer_15_r3_c5.png",false],
+    ["png_camera_shop","Camera Shop","camera_shop","shop","others/designer_15_r4_c1.png",false],
+    ["png_mobile_shop","Mobile Shop","mobile_shop","shop","others/designer_15_r4_c2.png",false],
+    ["png_stationery","Stationery","stationery","shop","others/designer_15_r4_c3.png",false],
+    ["png_pharmacy","Pharmacy / Medical Shop","medical","health","others/designer_15_r4_c4.png",false],
+    ["png_hospital","Hospital","hospital","health","others/designer_15_r4_c5.png",false],
+    ["png_clinic","Doctor / Clinic","clinic","health","others/designer_15_r5_c1.png",false],
+    ["png_first_aid","First Aid Booth","first_aid","health","others/designer_15_r5_c2.png",false],
+    ["png_ambulance","Ambulance Point","ambulance","health","others/designer_15_r5_c3.png",false],
+    ["png_drinking_water","Drinking Water","water","facilities","others/designer_15_r5_c4.png",false],
+    ["png_police","Police Assistance","police","facilities","others/designer_15_r5_c5.png",false]
+  ].map(([id,name,category,group,src,alternate])=>({id,name,category,group,src,alternate}));
+  const avatars = [...pngAvatars,...legacyAvatars];
   const byId = new Map(avatars.map(a=>[a.id,a]));
+  const frameById = new Map(frames.map(a=>[a.id,a]));
+  const markerById = new Map(pngMarkers.map(a=>[a.id,a]));
+  const markerDefaults = new Map(pngMarkers.filter(a=>!a.alternate).map(a=>[a.category,a]));
+  function imageTag(src,cls){return '<img class="'+cls+'" src="./'+src+'" alt="" decoding="async" loading="lazy" draggable="false">';}
+  function frameImage(id){const frame=frameById.get(id);return frame?imageTag(frame.src,'puja-frame-image'):'';}
+  function avatarCollection(a){return (a.src?'png-':'')+a.id.split(':')[1];}
+
   const old = {'🪔':'diya','🌺':'flower','🌸':'lotus','🐚':'shankha','🦚':'peacock','🐯':'tiger','🦉':'owl','🌙':'moon','⭐':'sun','🎨':'alpana','🧭':'chakra','👤':'diya'};
   function glyph(key, cls='puja-glyph'){
     const p=art[Object.hasOwn(art,key)?key:'pin'];
     return '<svg class="'+cls+'" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>';
   }
   function emblem(value){
-    const a=byId.get(value) || {motif:Object.hasOwn(old,value)?old[value]:'diya',color:'#ffd1a0',bg:'#772e33',tier:'Alpona'};
+    const png=byId.get(value);
+    if(png?.src)return '<span class="puja-emblem puja-png-emblem">'+imageTag(png.src,'puja-avatar-image')+'</span>';
+    const a=png || {motif:Object.hasOwn(old,value)?old[value]:'diya',color:'#ffd1a0',bg:'#772e33',tier:'Alpona'};
     return '<span class="puja-emblem puja-emblem-'+a.tier.toLowerCase()+'" style="--em-ink:'+a.color+';--em-bg:'+a.bg+'">'+glyph(a.motif)+'</span>';
   }
   // Category IDs are stable, while the artwork may be upgraded without changing data.
@@ -130,18 +328,27 @@
   ];
   // A flute is a small, purpose-drawn companion glyph.
   art.flute='M4 35 L40 5 44 10 8 40Z M15 29 L18 31 M22 23 L25 25 M29 17 L32 19 M36 11 L39 13';
+  const knownCategories=new Set([...Object.keys(existing),...extras.map(x=>x[0])]);
+  for(const m of pngMarkers){
+    if(!knownCategories.has(m.category)){extras.push([m.category,m.name,'pin',m.group]);knownCategories.add(m.category);}
+  }
   const markerKeys=new Map(Object.entries(existing));
   extras.forEach(([id,,key])=>markerKeys.set(id,key));
   const groupColors={puja:'#ab342b',temple:'#a06525',food:'#b8581c',shop:'#187867',health:'#b82b43',facilities:'#475d9b',travel:'#28738a',culture:'#87488d'};
   function marker(category, value){
     const custom=typeof value==='string' && value.startsWith('art:') ? value.slice(4) : '';
-    return glyph(Object.hasOwn(art,custom)?custom:(markerKeys.get(category)||'pin'));
+    const explicit=markerById.get(custom);
+    if(explicit)return imageTag(explicit.src,'puja-marker-image');
+    const previous=markerKeys.get(category)||'pin';
+    // Existing saved category-default SVG values upgrade automatically; distinct custom SVGs stay intact.
+    const png=(!custom||custom===previous||!Object.hasOwn(art,custom))?markerDefaults.get(category):null;
+    return png?imageTag(png.src,'puja-marker-image'):glyph(Object.hasOwn(art,custom)?custom:previous);
   }
-  function markerValue(category){return 'art:'+(markerKeys.get(category)||'pin');}
+  function markerValue(category){return 'art:'+(markerDefaults.get(category)?.id||markerKeys.get(category)||'pin');}
   function safePhoto(value){
     if(typeof value!=='string')return false;
     if(value.length<=52000 && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value))return true;
     try{const u=new URL(value);return value.length<=1024&&u.protocol==='https:'&&/^lh[0-9]+\.googleusercontent\.com$/.test(u.hostname)&&!u.username&&!u.password&&!u.port;}catch{return false;}
   }
-  root.PujaArt=Object.freeze({avatars,tiers,byId,motifs,extras,existing,groupColors,marker,glyph,emblem,markerValue,safePhoto,keys:Object.keys(art)});
+  root.PujaArt=Object.freeze({avatars,tiers,byId,motifs,extras,existing,groupColors,marker,glyph,emblem,markerValue,safePhoto,pngAvatars,legacyAvatars,frames,frameById,frameImage,avatarCollection,pngMarkers,markerById,markerDefaults,keys:[...markerById.keys(),...Object.keys(art)]});
 })(typeof window!=='undefined'?window:globalThis);

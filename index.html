@@ -26,7 +26,7 @@
 
     <!-- Custom Festive Stylesheet -->
     <link rel="stylesheet" href="./styles.css?v=22.0" />
-    <link rel="stylesheet" href="./accounts.css?v=3" />
+    <link rel="stylesheet" href="./accounts.css?v=4" />
 
     <!-- Critical Inline Styles for Festive Puja Subcategories Drawer (immune to CSS cache) -->
     <style id="puja-subcategories-critical-styles">
@@ -2009,7 +2009,7 @@
               </div>
               <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
                 <input type="hidden" id="edit-marker-emoji" value="art:durga" />
-                <span style="font-size:11px; color:#475569; line-height:1.35;">Choose an original symbol below</span>
+                <span style="font-size:11px; color:#475569; line-height:1.35;">Choose a PNG or original icon. The place category controls map filters.</span>
               </div>
               <div class="quick-emoji-scroll" id="edit-quick-emoji-bar"></div>
             </div>
@@ -2239,7 +2239,7 @@
               </div>
               <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
                 <input type="hidden" id="add-marker-emoji" value="art:durga" />
-                <span style="font-size:11.5px; color:#475569; line-height:1.35;">Choose an original symbol for this location.</span>
+                <span style="font-size:11.5px; color:#475569; line-height:1.35;">Choose a PNG or original icon. The place category controls map filters.</span>
               </div>
               <div class="quick-emoji-scroll" id="quick-emoji-bar"></div>
             </div>
@@ -2403,7 +2403,7 @@
             <div class="puja-id-row"><div><small>Your unique account ID</small><code id="profile-uid"></code></div><button type="button" class="puja-secondary" onclick="copyPujaId()">Copy</button></div>
             <div class="puja-profile-stats"><div><small>Earned points</small><strong id="profile-xp">0 XP</strong></div><div><small>Accepted</small><strong id="profile-approved">0</strong></div><div><small>Pending</small><strong id="profile-pending">0</strong></div></div>
             <progress id="profile-progress" max="100" value="0"></progress><p id="profile-next" class="puja-muted"></p>
-            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div class="puja-avatar-preview-row"><div id="profile-avatar-preview"></div><div><strong id="profile-avatar-selection">Selected avatar</strong><p class="puja-muted">Your personal photo is only shown to you. Collectible emblems appear on the public leaderboard.</p></div></div><div class="puja-avatar-personal"><button type="button" id="avatar-google" class="puja-secondary" onclick="chooseGoogleAvatar()" hidden>Use Google photo</button><label class="puja-secondary avatar-upload-label">Upload photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" onchange="chooseDeviceAvatar(event)"></label></div><label>Collection<select id="profile-avatar-tier" onchange="renderAvatarOptions()"><option value="a">Alpona · Free</option><option value="b">Copper · 250 XP</option><option value="g">Gold · 500 XP</option><option value="r">Royal · 1,000 XP</option></select></label><p class="puja-muted" id="profile-avatar-count"></p><div id="profile-avatar-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
+            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div class="puja-avatar-preview-row"><div id="profile-avatar-preview"></div><div><strong id="profile-avatar-selection">Selected avatar</strong><p class="puja-muted">Your personal photo is only shown to you. Collectible emblems appear on the public leaderboard.</p></div></div><div class="puja-avatar-personal"><button type="button" id="avatar-google" class="puja-secondary" onclick="chooseGoogleAvatar()" hidden>Use Google photo</button><label class="puja-secondary avatar-upload-label">Upload photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" onchange="chooseDeviceAvatar(event)"></label></div><label>Collection<select id="profile-avatar-tier" onchange="renderAvatarOptions()"><optgroup label="Illustrated PNG collection"><option value="png-a">Starter · Free</option><option value="png-b">Copper · 250 XP</option><option value="png-g">Gold · 500 XP</option><option value="png-r">Royal · 1,000 XP</option></optgroup><optgroup label="Original emblems"><option value="a">Alpona · Free</option><option value="b">Copper · 250 XP</option><option value="g">Gold · 500 XP</option><option value="r">Royal · 1,000 XP</option></optgroup></select></label><p class="puja-muted" id="profile-avatar-count"></p><div id="profile-avatar-options"></div><label>Choose an avatar frame</label><p class="puja-muted" id="profile-frame-count"></p><div id="profile-frame-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
             <h3>Your achievements</h3><div id="profile-badges"></div>
             <h3>Earn XP</h3><div class="puja-reward-grid"><span>New spot <b>+50</b></span><span>Photo <b>+15</b></span><span>Correction <b>+20</b></span><span>Crowd <b>+10</b></span><span>Queue <b>+10</b></span><span>Rating <b>+5</b></span><span>Duplicate <b>+20</b></span></div>
             <p class="puja-muted">Only accepted contributions earn points. Open any spot to submit updates, or use Add Spot for a missing location.</p>
@@ -2811,8 +2811,8 @@
 
     <!-- Pure Vanilla Application Logic -->
     <script src="./account-config.js"></script>
-    <script src="./puja-art.js?v=1"></script>
-    <script src="./app.js?v=23.0"></script>
-    <script src="./accounts.js?v=3"></script>
+    <script src="./puja-art.js?v=2"></script>
+    <script src="./app.js?v=24.0"></script>
+    <script src="./accounts.js?v=4"></script>
   </body>
 </html>
