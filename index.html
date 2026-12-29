@@ -1,0 +1,2814 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Durga Puja Parikrama Bengal — Live GPS Pandal Hopper</title>
+    <meta name="description" content="Live GPS Durga Puja pandal hopper map across West Bengal. Dynamic movement tracking, shortest road routes, crowd traffic, and itinerary planner. Zero Node.js required." />
+    
+    <!-- Cache Control for Mobile Browsers & GitHub Pages -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+
+    <!-- Open Graph for sharing on WhatsApp / Social Media -->
+    <meta property="og:title" content="Durga Puja Parikrama Bengal — Live GPS Hopper" />
+    <meta property="og:description" content="Explore top Durga Puja pandals in Kolkata, Howrah, Hooghly, Nadia, and Siliguri with dynamic live GPS tracking and shortest distance calculator." />
+    <meta property="og:type" content="website" />
+
+    <!-- Google Fonts: Cinzel & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Mapbox GL JS CSS (CDN) -->
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css" rel="stylesheet" />
+
+    <!-- Custom Festive Stylesheet -->
+    <link rel="stylesheet" href="./styles.css?v=22.0" />
+    <link rel="stylesheet" href="./accounts.css?v=1" />
+
+    <!-- Critical Inline Styles for Festive Puja Subcategories Drawer (immune to CSS cache) -->
+    <style id="puja-subcategories-critical-styles">
+      .puja-subcategories-drawer {
+        display: none !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 27, 75, 0.95) 100%) !important;
+        border: 1.5px solid rgba(250, 204, 21, 0.4) !important;
+        border-radius: 14px !important;
+        padding: 10px 10px 12px 10px !important;
+        margin-top: 6px !important;
+        margin-bottom: 6px !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+        backdrop-filter: blur(14px) !important;
+        -webkit-backdrop-filter: blur(14px) !important;
+      }
+      .puja-subcategories-drawer.open {
+        display: flex !important;
+      }
+      .puja-sub-header {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        padding-bottom: 8px !important;
+        border-bottom: 1px dashed rgba(250, 204, 21, 0.3) !important;
+      }
+      .puja-sub-header-left {
+        display: flex !important;
+        flex-direction: column !important;
+      }
+      .puja-sub-title {
+        font-size: 12px !important;
+        font-weight: 800 !important;
+        color: #fef08a !important;
+        text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
+        letter-spacing: 0.2px !important;
+      }
+      .puja-sub-subtitle {
+        font-size: 9.5px !important;
+        color: #cbd5e1 !important;
+        margin-top: 1px !important;
+      }
+      .puja-sub-quick-actions {
+        display: flex !important;
+        gap: 5px !important;
+        flex-wrap: wrap !important;
+      }
+      .puja-sub-pill-btn {
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        font-size: 10.5px !important;
+        font-weight: 700 !important;
+        padding: 4px 10px !important;
+        border-radius: 999px !important;
+        background: rgba(255, 255, 255, 0.14) !important;
+        border: 1px solid rgba(250, 204, 21, 0.5) !important;
+        color: #fef08a !important;
+        cursor: pointer !important;
+        transition: all 0.16s ease !important;
+        font-family: inherit !important;
+        line-height: 1.2 !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2) !important;
+      }
+      .puja-sub-pill-btn:hover, .puja-sub-pill-btn:focus-visible {
+        background: #facc15 !important;
+        color: #0f172a !important;
+        border-color: #fef08a !important;
+        transform: translateY(-1px) !important;
+        box-shadow: 0 4px 10px rgba(250, 204, 21, 0.4) !important;
+      }
+      .puja-sub-cards-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 6px !important;
+        max-height: 300px !important;
+        overflow-y: auto !important;
+        padding-right: 3px !important;
+      }
+      @media (max-width: 480px) {
+        .puja-sub-cards-grid {
+          grid-template-columns: 1fr !important;
+          max-height: 260px !important;
+        }
+      }
+      .filter-sub-card {
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+        background: rgba(255, 255, 255, 0.08) !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.18) !important;
+        border-radius: 12px !important;
+        padding: 8px 10px !important;
+        cursor: pointer !important;
+        text-align: left !important;
+        color: #ffffff !important;
+        outline: none !important;
+        font-family: inherit !important;
+        transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+        box-sizing: border-box !important;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
+        width: 100% !important;
+      }
+      .filter-sub-card:hover {
+        background: rgba(255, 255, 255, 0.18) !important;
+        border-color: #facc15 !important;
+        transform: translateY(-1px) !important;
+        box-shadow: 0 4px 12px rgba(250, 204, 21, 0.25) !important;
+      }
+      .filter-sub-card.active {
+        background: linear-gradient(135deg, rgba(234, 88, 12, 0.4) 0%, rgba(185, 28, 28, 0.65) 100%) !important;
+        border-color: #facc15 !important;
+        box-shadow: 0 4px 14px rgba(250, 204, 21, 0.35), inset 0 0 10px rgba(250, 204, 21, 0.18) !important;
+      }
+      .filter-sub-card .chip-custom-radio {
+        width: 15px !important;
+        height: 15px !important;
+        border-radius: 50% !important;
+        border: 1.5px solid #facc15 !important;
+        background: rgba(9, 30, 66, 0.6) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex-shrink: 0 !important;
+      }
+      .filter-sub-card .chip-custom-radio::after {
+        content: '' !important;
+        width: 6px !important;
+        height: 6px !important;
+        border-radius: 50% !important;
+        background: #facc15 !important;
+        transform: scale(0) !important;
+        transition: transform 0.15s ease !important;
+      }
+      .filter-sub-card.active .chip-custom-radio {
+        background: #facc15 !important;
+        border-color: #ffffff !important;
+        box-shadow: 0 0 7px rgba(250, 204, 21, 0.7) !important;
+      }
+      .filter-sub-card.active .chip-custom-radio::after {
+        background: #0f172a !important;
+        transform: scale(1) !important;
+      }
+      .filter-sub-card .sub-card-icon,
+      .filter-sub-card .filter-card-icon {
+        font-size: 17px !important;
+        line-height: 1 !important;
+        flex-shrink: 0 !important;
+        filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5)) !important;
+      }
+      .filter-sub-card .sub-card-text,
+      .filter-sub-card .filter-card-details {
+        display: flex !important;
+        flex-direction: column !important;
+        min-width: 0 !important;
+        flex: 1 !important;
+        overflow: hidden !important;
+      }
+      .filter-sub-card .sub-card-name,
+      .filter-sub-card .filter-card-name {
+        font-size: 11.5px !important;
+        font-weight: 800 !important;
+        color: #ffffff !important;
+        line-height: 1.25 !important;
+        display: flex !important;
+        align-items: center !important;
+        flex-wrap: wrap !important;
+        gap: 3px !important;
+      }
+      .filter-sub-card .bengali-label {
+        font-size: 9.5px !important;
+        font-weight: 600 !important;
+        background: rgba(250, 204, 21, 0.22) !important;
+        color: #fef08a !important;
+        padding: 1px 5px !important;
+        border-radius: 4px !important;
+        border: 1px solid rgba(250, 204, 21, 0.35) !important;
+        white-space: nowrap !important;
+      }
+      .filter-sub-card .sub-card-desc,
+      .filter-sub-card .filter-card-hint {
+        font-size: 9.5px !important;
+        color: #e2e8f0 !important;
+        line-height: 1.2 !important;
+        margin-top: 2px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
+      .durga-face-svg {
+        display: block !important;
+        filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5)) !important;
+      }
+      .marker-pin-durga .durga-face-svg {
+        width: 23px !important;
+        height: 23px !important;
+      }
+    </style>
+
+    <!-- Dedicated Styles for Authentic Bengal Dhak Player -->
+    <style>
+      @keyframes pulse-dot {
+        0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
+        70% { transform: scale(1.08); box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+        100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+      }
+      @keyframes dhak-bar-anim {
+        0%, 100% { height: 4px; }
+        50% { height: 18px; }
+      }
+      .dhak-player-container {
+        background: linear-gradient(135deg, #fff7ed, #fef2f2) !important;
+        border: 1.5px solid #fca5a5 !important;
+        border-radius: 16px !important;
+        padding: 14px !important;
+        margin-bottom: 16px !important;
+        box-shadow: 0 4px 12px rgba(185, 28, 28, 0.08) !important;
+      }
+      .dhak-player-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+      }
+      .dhak-player-info {
+        display: flex !important;
+        align-items: center !important;
+        gap: 10px !important;
+      }
+      .dhak-icon-badge {
+        width: 42px !important;
+        height: 42px !important;
+        border-radius: 12px !important;
+        background: linear-gradient(135deg, #b91c1c, #d97706) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 22px !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 8px rgba(185, 28, 28, 0.25) !important;
+        flex-shrink: 0 !important;
+      }
+      .dhak-icon-badge.playing {
+        animation: pulse-dot 1.2s infinite !important;
+      }
+      .dhak-visualizer-bars {
+        display: flex !important;
+        align-items: flex-end !important;
+        gap: 2.5px !important;
+        height: 20px !important;
+        margin-top: 4px !important;
+      }
+      .dhak-bar {
+        width: 3.5px !important;
+        height: 4px !important;
+        background: #dc2626 !important;
+        border-radius: 3px !important;
+        transition: height 0.2s ease !important;
+      }
+      .dhak-visualizer-bars.active .dhak-bar:nth-child(1) { animation: dhak-bar-anim 0.6s infinite ease-in-out !important; }
+      .dhak-visualizer-bars.active .dhak-bar:nth-child(2) { animation: dhak-bar-anim 0.45s infinite ease-in-out 0.15s !important; }
+      .dhak-visualizer-bars.active .dhak-bar:nth-child(3) { animation: dhak-bar-anim 0.7s infinite ease-in-out 0.1s !important; }
+      .dhak-visualizer-bars.active .dhak-bar:nth-child(4) { animation: dhak-bar-anim 0.5s infinite ease-in-out 0.25s !important; }
+      .dhak-track-selector {
+        display: flex !important;
+        gap: 8px !important;
+        margin-top: 12px !important;
+        padding-top: 10px !important;
+        border-top: 1px dashed #fecaca !important;
+      }
+      .dhak-track-pill {
+        flex: 1 !important;
+        background: #ffffff !important;
+        border: 1.5px solid #fecaca !important;
+        color: #991b1b !important;
+        border-radius: 10px !important;
+        padding: 7px 10px !important;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        cursor: pointer !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        transition: all 0.2s ease !important;
+        font-family: inherit !important;
+        text-align: left !important;
+      }
+      .dhak-track-pill:hover {
+        background: #fee2e2 !important;
+        border-color: #f87171 !important;
+      }
+      .dhak-track-pill.active-track {
+        background: linear-gradient(135deg, #b91c1c, #991b1b) !important;
+        border-color: #7f1d1d !important;
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(185, 28, 28, 0.25) !important;
+      }
+      .dhak-track-pill .track-subtitle {
+        font-size: 9.5px !important;
+        opacity: 0.85 !important;
+        font-weight: 500 !important;
+        margin-top: 2px !important;
+      }
+      .dhak-controls-row {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        margin-top: 10px !important;
+      }
+      .dhak-vol-container {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        flex: 1 !important;
+      }
+      .dhak-vol-label {
+        font-size: 11.5px !important;
+        color: #7f1d1d !important;
+        font-weight: 700 !important;
+      }
+      .dhak-vol-slider {
+        flex: 1 !important;
+        max-width: 140px !important;
+        height: 6px !important;
+        border-radius: 5px !important;
+        accent-color: #dc2626 !important;
+        cursor: pointer !important;
+      }
+      .btn-festive.btn-playing {
+        background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+        box-shadow: 0 0 10px rgba(220, 38, 38, 0.5) !important;
+      }
+    </style>
+  </head>
+  <body data-active-tab="map" class="puja-front-visible">
+    <main id="puja-landing" class="puja-landing">
+      <nav class="puja-front-nav"><div class="puja-wordmark"><span><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13Q12 16 22 13C20 24 4 24 2 13ZM12 2Q5 11 12 11Q18 11 12 2ZM4 6l2 2M20 6l-2 2"/></svg></span><div><strong>Pandal Hopper</strong><small>Durga Puja Parikrama Bengal</small></div></div><button class="puja-nav-login" onclick="showSignIn('login')">Sign in</button></nav>
+      <section class="puja-hero">
+        <div class="puja-hero-copy">
+          <div class="puja-eyebrow">✦ &nbsp; শুভ দুর্গাপূজা &nbsp; · &nbsp; SHUBHO DURGA PUJA</div>
+          <h1>Explore the spirit<br>of <em>Bengal.</em></h1>
+          <p>Find Durga Puja pandals across West Bengal, plan your route, and share your discoveries with the community.</p>
+          <div class="puja-actions"><button class="puja-primary" onclick="showSignIn('signup')">Create account &nbsp; →</button><button class="puja-secondary" onclick="enterGuest()">Explore as guest</button></div>
+        </div>
+        <img class="festival-art" src="puja.webp" alt="Durga above a glowing pandal and crowds celebrating in Kolkata" />
+      </section>
+      <div class="puja-front-features"><div><span><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg></span><strong>Discover</strong><small>Pandals & festival spots</small></div><div><span><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2.5 5.5L8 16l2.5-5.5Z"/></svg></span><strong>Navigate</strong><small>Routes & visit planning</small></div><div><span><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9a7 7 0 1 1-14 0 7 7 0 1 1 14 0M8 15l-1 7 5-3 5 3-1-7M10 9l1.5 1.5L14 8"/></svg></span><strong>Contribute</strong><small>Earn community badges</small></div></div>
+      <section id="puja-front-auth" class="puja-auth-layer" hidden>
+        <div class="puja-auth-card">
+          <button class="puja-back" type="button" onclick="showLanding()">← Back to home</button>
+          <div class="puja-auth-symbol">🪔</div>
+          <h2 id="account-heading">Welcome back</h2>
+          <p class="puja-muted">Your personal parikrama, contributions and achievements.</p>
+          <div class="puja-auth-tabs"><button class="active" type="button" id="account-mode-login" onclick="switchUserMode('login')">Sign in</button><button type="button" id="account-mode-signup" onclick="switchUserMode('signup')">Create account</button></div>
+          <div id="signup-stepper" class="puja-stepper" hidden aria-label="Account setup steps">
+            <span id="step-pill-email" class="active">1. Email</span>
+            <span id="step-pill-code">2. Code</span>
+            <span id="step-pill-password">3. Password</span>
+          </div>
+          <form id="account-form" onsubmit="handleUserLogin(event)">
+            <label id="account-name-row" hidden>Display name<input id="account-name" maxlength="48" autocomplete="name" placeholder="Your festival nickname"></label>
+            <label id="account-email-row">Email address<input type="email" id="account-email" required autocomplete="email" placeholder="you@example.com"></label>
+            <div id="signup-verified-email-row" class="puja-email-chip" hidden>
+              <div>
+                <small id="signup-email-status">Code sent to</small>
+                <strong id="signup-email-preview"></strong>
+              </div>
+              <button type="button" class="puja-back" onclick="resetSignupStep()">Change</button>
+            </div>
+            <label id="account-otp-row" hidden>Verification code<input type="text" id="account-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Enter 6-digit code" class="puja-otp-input"></label>
+            <div id="account-otp-links" class="puja-auth-links" hidden>
+              <span class="puja-muted" id="otp-hint">Check your inbox (and spam folder).</span>
+              <button type="button" id="btn-resend-otp" onclick="resendSignupOtp()">Resend code</button>
+            </div>
+            <label id="account-password-row">Password<input type="password" id="account-password" required autocomplete="current-password" placeholder="Your password"></label>
+            <label id="account-confirm-row" hidden>Confirm password<input type="password" id="account-password-confirm" autocomplete="new-password" placeholder="Re-enter your password"></label>
+            <div id="account-password-links" class="puja-auth-links"><button type="button" id="btn-toggle-password" onclick="togglePujaPassword(this)">Show password</button><button type="button" id="btn-forgot-password" onclick="resetPujaPassword()">Forgot password?</button></div>
+            <p id="account-message" role="status" aria-live="polite" hidden></p>
+            <button id="account-submit" type="submit" class="puja-primary">Sign in</button>
+          </form>
+          <div class="puja-auth-divider"><span>or</span></div>
+          <button id="btn-google-signin" type="button" class="puja-google-btn" onclick="signInWithPujaGoogle()">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+          <div id="verification-actions" hidden><p class="puja-muted">Verify the email link to activate your profile.</p><button type="button" class="puja-secondary" onclick="checkPujaVerification()">I verified my email</button><button type="button" class="puja-back" onclick="resendPujaVerification()">Resend verification email</button><button type="button" class="puja-back" onclick="signOutPuja()">Use another account</button></div>
+          <button type="button" id="account-switch-user" class="puja-guest-link" onclick="signOutPuja()" hidden>Sign out / use another account</button><button type="button" class="puja-guest-link" onclick="enterGuest()">Continue without an account</button>
+        </div>
+      </section>
+      <footer class="puja-front-footer"><span>Made for the people of Bengal</span><span>Community-powered · Explore responsibly</span></footer>
+    </main>
+    <div id="app-container" hidden inert>
+      
+      <!-- 1. Top Festive Navbar (Matching UI Mockup) -->
+      <header id="main-navbar">
+        <div class="nav-brand">
+          <div class="brand-icon-circle">
+            <span>🪔</span>
+          </div>
+          <div class="brand-titles">
+            <div class="brand-title-row">
+              <h1 class="brand-name">Pandal Hopper</h1>
+              <span class="badge-live">WEST BENGAL LIVE</span>
+            </div>
+            <p class="brand-subtitle">
+              <span>📍</span> <span id="header-pandal-count">17</span> Famous Pujo Pandals on Map
+            </p>
+          </div>
+        </div>
+
+        <!-- Top Right Single Capsule Button (Matching Image 1) -->
+        <button type="button" id="header-account-button" class="puja-header-profile" onclick="openAuthModal()">Sign in</button>
+        <div class="top-right-capsule-container">
+          <div id="btn-toolbox-capsule" class="toolbox-capsule-btn" onclick="toggleToolboxWindow(event)" role="button" tabindex="0" title="Open Interactive Tools Window">
+            <span class="capsule-grip">⋮⋮</span>
+            <span class="capsule-clock">
+              <span class="clock-icon">🕒</span>
+              <span id="live-clock-text">11:24:57 AM</span>
+            </span>
+            <span class="capsule-divider">|</span>
+            <span class="capsule-weather">
+              <span class="weather-icon" id="live-weather-icon">☀️</span>
+              <span id="live-weather-text">26°C</span>
+            </span>
+            <span class="capsule-divider">|</span>
+            <div class="capsule-audio-btn" id="capsule-audio-btn" onclick="event.stopPropagation(); toggleFestiveSong();" title="Toggle Festive Dhak Sound">
+              <span id="capsule-sound-icon">🔇</span>
+            </div>
+            <div class="capsule-arrow-btn" id="capsule-arrow-btn" onclick="event.stopPropagation(); toggleToolboxWindow(event);" title="Click > to Open Tools Window">
+              <span class="capsule-arrow" id="capsule-arrow-icon">›</span>
+            </div>
+          </div>
+
+          <!-- Interactive Tool Box Window (Matching Image 2 Hand-Drawn Sketch) -->
+          <div id="toolbox-window" class="toolbox-card-window">
+            <!-- Header Section -->
+            <div class="toolbox-header">
+              <!-- Left: Avatar & Login/Signup (Role Switcher) -->
+              <div class="toolbox-profile-card" onclick="openAuthModal()" title="Open your profile">
+                <div class="toolbox-avatar-box" id="toolbox-avatar-box">
+                  <span id="toolbox-avatar-icon">👤</span>
+                </div>
+                <div class="toolbox-profile-info">
+                  <span class="toolbox-profile-name" id="toolbox-profile-name">User Mode</span>
+                  <span class="toolbox-role-tag" id="toolbox-role-tag">login / signup</span>
+                </div>
+              </div>
+
+              <!-- Right: Cloud Status & Close Button -->
+              <div class="toolbox-cloud-meta">
+                <button class="toolbox-cloud-status-pill" onclick="openCloudModal()" title="Firebase Firestore Live Sync">
+                  <span class="cloud-indicator-dot" id="toolbox-cloud-indicator"></span>
+                  <span id="toolbox-cloud-text">cloud: connecting</span>
+                </button>
+                <button class="toolbox-close-btn" onclick="closeToolboxWindow()" title="Close Tool Box">✕</button>
+              </div>
+            </div>
+
+            <!-- View 1: Main Tools Grid -->
+            <div id="toolbox-view-main">
+              <!-- Festive Tithi & Song Quick Banner -->
+              <div class="toolbox-banner-bar">
+                <div class="banner-item" onclick="openPanjikaModal()" title="View Durga Puja Tithi Calendar">
+                  <span class="banner-icon">🪔</span>
+                  <span class="banner-text" id="toolbox-tithi-text">Durga Puja 2026 • Live Parikrama</span>
+                </div>
+                <button class="banner-audio-toggle" id="btn-toolbox-audio-toggle" onclick="toggleFestiveSong()" title="Toggle Dhak Music">
+                  <span id="toolbox-dhak-status">🥁 Play Dhak Beats</span>
+                </button>
+              </div>
+
+              <!-- Two-Column Interactive Tool Grid (Matching Hand-Drawn Wireframe) -->
+              <div class="toolbox-grid">
+                <!-- Column 1 (Left - Round Tool Buttons) -->
+                <div class="toolbox-col">
+                  <!-- 1. Pet Pujo (Food, Sweets & Groceries) -->
+                  <button class="tool-tile tile-round" onclick="openPetPujoModal()" title="Pet Pujo — Nearest Biryani, Rolls & Sweets">
+                    <div class="tile-icon-circle icon-amber">🍛</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Pet Pujo (Food)</span>
+                      <span class="tile-desc">Biryani, Rolls & Mishti</span>
+                    </div>
+                  </button>
+
+                  <!-- 2. Medical & Emergency Services -->
+                  <button class="tool-tile tile-round" onclick="openMedicalModal()" title="24x7 Pharmacies, Hospitals & SOS">
+                    <div class="tile-icon-circle icon-crimson">🏥</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Medical 24x7</span>
+                      <span class="tile-desc">Pharmacies, SSKM & SOS</span>
+                    </div>
+                  </button>
+
+                  <!-- 3. Calendar / Time / Song -->
+                  <button class="tool-tile tile-round" onclick="openPanjikaModal()" title="Durga Puja Panjika & Festive Music">
+                    <div class="tile-icon-circle icon-gold">🥁</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Puja Panjika & Dhak</span>
+                      <span class="tile-desc">Live rhythm & Tithi timing</span>
+                    </div>
+                  </button>
+
+                  <!-- 4. My Location -->
+                  <button class="tool-tile tile-round" onclick="handleToolMyLocation()" title="Center GPS on my location">
+                    <div class="tile-icon-circle icon-blue">📍</div>
+                    <div class="tile-content">
+                      <span class="tile-title">My GPS Location</span>
+                      <span class="tile-desc">Pinpoint & auto-follow</span>
+                    </div>
+                  </button>
+
+                  <!-- 5. Distance / Route -->
+                  <button class="tool-tile tile-round" onclick="handleToolDistanceRoute()" title="Shortest route navigation">
+                    <div class="tile-icon-circle icon-emerald">🧭</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Route Navigator</span>
+                      <span class="tile-desc">A ➔ B road directions</span>
+                    </div>
+                  </button>
+
+                  <!-- 6. Pin Point Pandal Location -->
+                  <button class="tool-tile tile-round" onclick="handleToolPinPandal()" title="Pin point pandal location on map">
+                    <div class="tile-icon-circle icon-gold">🪔</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Pin Pandal Location</span>
+                      <span class="tile-desc">Drop pin & add puja</span>
+                    </div>
+                  </button>
+                </div>
+
+                <!-- Column 2 (Right - Boxed Tool Buttons) -->
+                <div class="toolbox-col">
+                  <!-- 1. Smart Hopper Tour Planner -->
+                  <button class="tool-tile tile-square" onclick="handleToolItinerary()" title="Smart Pandal Hopper Tour Planner">
+                    <div class="tile-icon-box icon-purple">📅</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Hopper Planner</span>
+                      <span class="tile-desc">Smart tour & break scheduler</span>
+                    </div>
+                  </button>
+
+                  <!-- 2. Leaderboard -->
+                  <button class="tool-tile tile-square" onclick="openLeaderboardModal()" title="Top Pandals Leaderboard">
+                    <div class="tile-icon-box icon-gold">📊</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Top Leaderboard</span>
+                      <span class="tile-desc">Most visited & top rated</span>
+                    </div>
+                  </button>
+
+                  <!-- 3. Highest Contributors -->
+                  <button class="tool-tile tile-square" onclick="openContributorsModal()" title="Community Contributors Leaderboard">
+                    <div class="tile-icon-box icon-blue">👑</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Top Contributors</span>
+                      <span class="tile-desc">Hoppers adding new pujas</span>
+                    </div>
+                  </button>
+
+                  <!-- 4. Admin: Delete Unnecessary Pandals -->
+                  <button class="tool-tile tile-square tile-admin" id="btn-tool-admin-manager" hidden onclick="handleToolAdminManager()" title="Admin: Delete Unnecessary Pandals">
+                    <div class="tile-icon-box icon-red" id="tool-admin-icon-box">🗑️</div>
+                    <div class="tile-content">
+                      <span class="tile-title" id="tool-admin-title">Delete Pandals</span>
+                      <span class="tile-desc" id="tool-admin-desc">Admin deletion panel</span>
+                    </div>
+                  </button>
+                  <button class="tool-tile tile-square tile-admin" id="btn-review-contributions" hidden onclick="openModeration()">
+                    <div class="tile-icon-box icon-red">✅</div><div class="tile-text"><span class="tile-title">Moderation</span><span class="tile-desc">Review contributions</span></div>
+                  </button>
+
+                  <!-- 5. Change Map Style & 3D -->
+                  <button class="tool-tile tile-square" onclick="openMapStylesModal()" title="Choose from 7 Mapbox Styles & 3D Perspective">
+                    <div class="tile-icon-box icon-indigo">🗺️</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Map Styles & 3D</span>
+                      <span class="tile-desc" id="tool-current-style-label">Map View</span>
+                    </div>
+                  </button>
+
+                  <!-- 6. Filter Option (Opens Full Filter Panel) -->
+                  <button class="tool-tile tile-square" id="btn-tool-open-filters" onclick="openToolboxFilterView()" title="Filter markings shown on map">
+                    <div class="tile-icon-box icon-amber">🎯</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Filter</span>
+                      <span class="tile-desc" id="tool-filter-summary">Pandals, food, stalls & fair</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- View 2: Dedicated Filter Panel (Turns the whole box into a filter panel) -->
+            <div id="toolbox-view-filter" class="toolbox-filter-view" style="display: none;">
+              <div class="toolbox-filter-header">
+                <button type="button" class="btn-toolbox-back" onclick="closeToolboxFilterView()" title="Back to tools">
+                  <span class="back-arrow">←</span> <span>Back</span>
+                </button>
+                <div class="filter-header-text">
+                  <span class="filter-header-title">🎯 Map Spot Filters</span>
+                  <span class="filter-header-subtitle">Select single or multiple markings</span>
+                </div>
+              </div>
+
+              <div class="toolbox-filter-content">
+                <div class="filter-cards-list">
+                  <!-- 1. All Spots -->
+                  <button type="button" class="filter-radio-card active" role="checkbox" aria-checked="true" data-cat="all" onclick="handleToolboxFilterToggle('all', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">🌟</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">All Spots</span>
+                      <span class="filter-card-hint">Show all pandals, food, stalls & carnivals</span>
+                    </div>
+                  </button>
+
+                  <!-- 2. Puja Pandals & Temples (Expandable Sub-categories for Durga, Kali, Temples, Saraswati, Laxmi, Ratha Jatra, etc.) -->
+                  <div class="filter-card-expandable-wrap" id="puja-pandals-filter-group">
+                    <button type="button" class="filter-radio-card filter-card-parent" role="checkbox" aria-checked="false" data-cat="pandal" onclick="handleToolboxFilterToggle('pandal', event)">
+                      <span class="chip-custom-radio"></span>
+                      <span class="filter-card-icon">🪔</span>
+                      <div class="filter-card-details">
+                        <div class="filter-card-name-row">
+                          <span class="filter-card-name">Puja Pandals & Temples</span>
+                          <span class="puja-count-badge" id="puja-pandals-badge-counter">12 Types</span>
+                        </div>
+                        <span class="filter-card-hint">Durga, Kali, Temples, Ratha Jatra, Saraswati & more</span>
+                      </div>
+                      <span class="btn-expand-subcategories" id="btn-toggle-puja-sub" onclick="togglePujaSubcategories(event)" title="Expand or collapse Puja & Temple markings">
+                        <span class="expand-icon" id="puja-sub-arrow">▼</span>
+                      </span>
+                    </button>
+
+                    <!-- Subcategories Drawer under Puja Pandals -->
+                    <div class="puja-subcategories-drawer open" id="puja-subcategories-drawer">
+                      <div class="puja-sub-header">
+                        <div class="puja-sub-header-left">
+                          <span class="puja-sub-title">✨ Select Specific Celebrations & Mandirs</span>
+                          <span class="puja-sub-subtitle">Custom spiritual markers appear on map for each puja</span>
+                        </div>
+                      </div>
+
+                      <div class="puja-sub-cards-grid">
+                        <!-- 1. Durga Puja (Golden Lamp Icon) -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_durga" onclick="handleToolboxFilterToggle('pandal_durga', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon durga-icon" title="Durga Puja">🪔</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Durga Puja <span class="bengali-label">দুর্গাপূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Sacred golden lamp • Heritage & theme Durgotsav</span>
+                          </div>
+                        </button>
+
+                        <!-- 2. Kali Puja -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_kali" onclick="handleToolboxFilterToggle('pandal_kali', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon kali-icon">🌺</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Kali Puja <span class="bengali-label">কালীপূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Crimson flame • Barasat, Naihati & midnight Shakti</span>
+                          </div>
+                        </button>
+
+                        <!-- 3. Historic Temples & Mandirs -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="temple" onclick="handleToolboxFilterToggle('temple', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon temple-icon">🛕</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Temples & Mandirs <span class="bengali-label">ঐতিহাসিক মন্দির</span></span>
+                            <span class="filter-card-hint sub-card-desc">Terracotta shikhara • Dakshineswar, Kalighat & Belur Math</span>
+                          </div>
+                        </button>
+
+                        <!-- 4. Saraswati Puja -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_saraswati" onclick="handleToolboxFilterToggle('pandal_saraswati', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon saraswati-icon">🎻</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Saraswati Puja <span class="bengali-label">সরস্বতী পূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Basanti golden aura • Sacred Veena, swan & learning</span>
+                          </div>
+                        </button>
+
+                        <!-- 5. Laxmi Puja -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_laxmi" onclick="handleToolboxFilterToggle('pandal_laxmi', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon laxmi-icon">🪙</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Laxmi Puja <span class="bengali-label">লক্ষ্মী পূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Kojagori purnima • Alpona, Dhaner Shish & wealth</span>
+                          </div>
+                        </button>
+
+                        <!-- 6. Jagannath Ratha Jatra -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_ratha" onclick="handleToolboxFilterToggle('pandal_ratha', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon ratha-icon">🚩</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Ratha Jatra <span class="bengali-label">জগন্নাথ রথযাত্রা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Sacred chariot wheel • Mahesh, ISKCON & yatra</span>
+                          </div>
+                        </button>
+
+                        <!-- 7. Ganesh Puja -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_ganesh" onclick="handleToolboxFilterToggle('pandal_ganesh', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon ganesh-icon">🐘</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Ganesh Puja <span class="bengali-label">গণেশ পূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Marigold orange • Modak bhog & Siddhivinayak</span>
+                          </div>
+                        </button>
+
+                        <!-- 8. Shivaratri & Shiva Temples -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_shiva" onclick="handleToolboxFilterToggle('pandal_shiva', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon shiva-icon">🔱</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Shiva Puja & Mandir <span class="bengali-label">শিবপূজা / মহাদেব</span></span>
+                            <span class="filter-card-hint sub-card-desc">Cosmic blue aura • Tarakeswar, Damru & Shivalinga</span>
+                          </div>
+                        </button>
+
+                        <!-- 9. Jagaddhatri Puja -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_jagaddhatri" onclick="handleToolboxFilterToggle('pandal_jagaddhatri', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon jagaddhatri-icon">🦁</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Jagaddhatri Puja <span class="bengali-label">জগদ্ধাত্রী পূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Royal lion gold • Chandannagar lighting spectacle</span>
+                          </div>
+                        </button>
+
+                        <!-- 10. Kartik Puja -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_kartik" onclick="handleToolboxFilterToggle('pandal_kartik', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon kartik-icon">🦚</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Kartik Puja <span class="bengali-label">কার্তিক পূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Peacock emerald • Katwa & Bansberia colorful mela</span>
+                          </div>
+                        </button>
+
+                        <!-- 11. Vishwakarma Puja -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="pandal_vishwakarma" onclick="handleToolboxFilterToggle('pandal_vishwakarma', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon vishwakarma-icon">⚙️</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Vishwakarma Puja <span class="bengali-label">বিশ্বকর্মা পূজা</span></span>
+                            <span class="filter-card-hint sub-card-desc">Artisan azure • Flying kites, workshops & mechanics</span>
+                          </div>
+                        </button>
+
+                        <!-- 12. Bonedi Bari Heritage Pujos -->
+                        <button type="button" class="filter-radio-card filter-sub-card" role="checkbox" aria-checked="false" data-cat="bonedi" onclick="handleToolboxFilterToggle('bonedi', event)">
+                          <span class="chip-custom-radio"></span>
+                          <span class="filter-card-icon sub-card-icon bonedi-icon">🏛️</span>
+                          <div class="filter-card-details sub-card-text">
+                            <span class="filter-card-name sub-card-name">Bonedi Bari Pujos <span class="bengali-label">বনেদি বাড়ির ঐতিহ্য</span></span>
+                            <span class="filter-card-hint sub-card-desc">Thakur Dalan • Sovabazar, Sabarna & centuries history</span>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 3. Food Hubs -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="food" onclick="handleToolboxFilterToggle('food', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">🍛</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Food Hubs</span>
+                      <span class="filter-card-hint">Biryani, restaurants, dhabas & dining</span>
+                    </div>
+                  </button>
+
+                  <!-- 4. Food Stalls -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="streetfood" onclick="handleToolboxFilterToggle('streetfood', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">🥟</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Food Stalls</span>
+                      <span class="filter-card-hint">Kathi rolls, chowmein, momos & fuchka</span>
+                    </div>
+                  </button>
+
+                  <!-- 5. Festivals Fair Market / Mela -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="mela" onclick="handleToolboxFilterToggle('mela', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">🎡</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Festivals Fair Market (Mela)</span>
+                      <span class="filter-card-hint">Nagordola, rides, carnival games & toy stalls</span>
+                    </div>
+                  </button>
+
+                  <!-- 6. Grocery & Water Points -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="grocery" onclick="handleToolboxFilterToggle('grocery', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">🛒</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Grocery & Water</span>
+                      <span class="filter-card-hint">Drinking water points & 24x7 convenience</span>
+                    </div>
+                  </button>
+
+                  <!-- 7. Ice Cream & Sweets -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="icecream" onclick="handleToolboxFilterToggle('icecream', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">🍦</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Ice Cream & Sweets</span>
+                      <span class="filter-card-hint">Kulfi, cones, falooda & traditional mishti</span>
+                    </div>
+                  </button>
+
+                  <!-- 8. Book Stalls -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="bookstall" onclick="handleToolboxFilterToggle('bookstall', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">📚</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Book Stalls</span>
+                      <span class="filter-card-hint">Boi mela, pujabarshiki, comics & magazines</span>
+                    </div>
+                  </button>
+
+                  <!-- 9. Medical 24x7 -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="medical" onclick="handleToolboxFilterToggle('medical', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">💊</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Medical & Pharmacy 24x7</span>
+                      <span class="filter-card-hint">Emergency pharmacies, first aid & clinics</span>
+                    </div>
+                  </button>
+
+                  <!-- 10. Other / Custom Location Emojis -->
+                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="other" onclick="handleToolboxFilterToggle('other', event)">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon">📍</span>
+                    <div class="filter-card-details">
+                      <span class="filter-card-name">Other / Custom Emojis</span>
+                      <span class="filter-card-hint">Community added custom markers & emojis</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. Main Viewport -->
+      <main id="main-viewport">
+        <!-- Leaflet / Mapbox Canvas -->
+        <div id="map"></div>
+
+        <!-- Floating Action Pills Overlay (Pin Pandal, My Pinpoint, Styles & 3D + Multi-Category Filters) -->
+        <div id="map-top-overlay">
+          <div class="overlay-row-1">
+            <!-- Pin Spot Orange Pill -->
+            <button class="overlay-pill-orange" onclick="startPinningMode()" title="Pin a Location on Map">
+              <span>📍</span> Pin on Map
+            </button>
+
+            <!-- My Pinpoint Blue Pill -->
+            <button class="overlay-pill-blue" onclick="recenterMap()" title="Center on My Location">
+              <span>📍</span> My Location
+            </button>
+
+            <!-- Map View Pill (Unified with 3D & Cartography Styles) -->
+            <button class="overlay-pill-purple" onclick="openMapStylesModal()" title="Map View & 3D Cartography Options">
+              <span>🗺️</span> <span id="overlay-style-label">Map View</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Real-Time Radar Coverage & Scale Ratio HUD Badge (Single-line, positioned right of (i) button above crowd legend, auto-fading) -->
+        <div id="map-radar-ratio-badge" class="map-radar-ratio-badge single-line" title="Live Scale Ratio & Real-World Coverage (Fades out when idle)">
+          <span class="ratio-pill-item ratio-pill-scale" id="radar-ratio-val">1:417</span>
+          <span class="ratio-pill-divider">•</span>
+          <span class="ratio-pill-item ratio-pill-measure" id="radar-ratio-radius">ø 13m (r = 6m)</span>
+        </div>
+
+        <!-- Bottom-Left Floating Live Crowd Legend -->
+        <div class="map-crowd-legend">
+          <span class="legend-title">● Live Crowd:</span>
+          <span class="legend-item"><span class="legend-dot dot-smooth"></span> Smooth</span>
+          <span class="legend-item"><span class="legend-dot dot-moderate"></span> Moderate</span>
+          <span class="legend-item"><span class="legend-dot dot-packed"></span> Packed</span>
+        </div>
+
+        <!-- Bottom-Right Clean Zoom Controls -->
+        <div class="map-zoom-controls">
+          <button class="zoom-btn" onclick="mapZoomIn()" title="Zoom In">+</button>
+          <button class="zoom-btn" onclick="mapZoomOut()" title="Zoom Out">−</button>
+        </div>
+
+        <!-- Top Toast Notification -->
+        <div id="gps-toast">📍 Live GPS updated</div>
+
+        <!-- GPS Permission Warning Alert Banner -->
+        <div id="gps-alert-banner">
+          <span style="font-size: 16px;">⚠️</span>
+          <span id="gps-alert-text">Location access needed for live GPS.</span>
+          <button onclick="recenterMap()" style="background:#fff; color:#b91c1c; border:none; padding:4px 10px; border-radius:999px; font-weight:800; font-size:10px; cursor:pointer;">
+            Enable GPS
+          </button>
+        </div>
+
+        <!-- Pinning Mode Floating Action Bar (clean single-row: title + Cancel only) -->
+        <div id="pinning-active-banner">
+          <div class="pinning-header-row">
+            <div class="pinning-header-left">
+              <span style="font-size:16px; animation:bounce 1s infinite; flex-shrink:0;">📍</span>
+              <div style="min-width:0; overflow:hidden;">
+                <strong class="pinning-title">Drop Pin on Map</strong>
+                <span class="pinning-subtitle">Tap anywhere on map to place pin</span>
+              </div>
+            </div>
+            <button type="button" onclick="cancelPinningMode()" class="btn-exit-pinning" title="Cancel pin mode">
+              ✕ Cancel
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Road Navigation Route Banner -->
+        <div id="active-route-banner">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="route-banner-mode-icon" style="font-size:18px;">🚗</span>
+            <span id="route-banner-info" style="font-size:12px; font-weight:800;">Road Route Active</span>
+          </div>
+          <div class="route-banner-actions" style="display:flex; align-items:center; gap:6px;">
+            <div class="banner-mode-quick" style="display:flex; gap:3px;">
+              <button type="button" class="banner-mode-btn active" data-mode="car" onclick="setRouteMode('car')" title="Car / Cab">🚗</button>
+              <button type="button" class="banner-mode-btn" data-mode="bike" onclick="setRouteMode('bike')" title="Bike / Two-Wheeler">🛵</button>
+              <button type="button" class="banner-mode-btn" data-mode="walk" onclick="setRouteMode('walk')" title="Walking">🚶</button>
+              <button type="button" class="banner-mode-btn" data-mode="bus" onclick="setRouteMode('bus')" title="Bus / Transit">🚌</button>
+            </div>
+            <button type="button" onclick="clearActiveRoute()" style="background:rgba(255,255,255,0.25); color:#fff; border:none; padding:4px 10px; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer;">
+              Exit ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- Matrix 5-Distance Concentric Circles Map Banner -->
+        <div id="matrix-radar-map-banner" class="matrix-radar-banner" style="display:none;">
+          <div class="radar-banner-info">
+            <span class="radar-pulse-dot"></span>
+            <div>
+              <strong id="radar-banner-title">🎯 5 Concentric Radar Circles</strong>
+              <span id="radar-banner-sub">500m to 900m from Location A</span>
+            </div>
+          </div>
+          <div class="radar-banner-actions">
+            <button type="button" class="btn-radar-pill" onclick="switchTab('finder'); switchFinderSubtab('matrix');" title="Open Nearest Pandals Matrix">
+              📋 Pandals Matrix
+            </button>
+            <button type="button" class="btn-radar-close" onclick="clearMatrixRadarFromMap(true)" title="Remove circles from map">
+              ✕ Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- On-Map Road Traffic Color Legend -->
+        <div id="map-traffic-legend" class="map-traffic-legend" style="display:none;">
+          <div class="legend-header">
+            <span>🚦 <span class="legend-city-label">Kolkata </span>Traffic</span>
+            <button type="button" onclick="toggleTrafficLegend()" class="legend-close" title="Hide Legend">✕</button>
+          </div>
+          <div class="legend-items">
+            <div class="legend-item active" onclick="selectAlternativeRoute(0)" title="Select Best Road (Green • Fastest)">
+              <span class="legend-dot green"></span>
+              <span class="legend-text"><strong class="legend-name">Best</strong><span class="legend-hint"> (Fastest)</span></span>
+            </div>
+            <div class="legend-item" onclick="selectAlternativeRoute(1)" title="Select Arterial Route (Yellow • Moderate)">
+              <span class="legend-dot yellow"></span>
+              <span class="legend-text"><strong class="legend-name">Moderate</strong><span class="legend-hint"> (Arterial)</span></span>
+            </div>
+            <div class="legend-item" onclick="selectAlternativeRoute(2)" title="Select Bypass Route (Orange • Slower)">
+              <span class="legend-dot orange"></span>
+              <span class="legend-text"><strong class="legend-name">Slower</strong><span class="legend-hint"> (Bypass)</span></span>
+            </div>
+            <div class="legend-item" onclick="selectAlternativeRoute(3)" title="Select Pandal Rush Route (Red • Congested)">
+              <span class="legend-dot red"></span>
+              <span class="legend-text"><strong class="legend-name">Rush</strong><span class="legend-hint"> (Congested)</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Slide-over TAB VIEWS -->
+        
+        <!-- View A: Explore Pandals List -->
+        <section id="view-explore" class="tab-view">
+          <div class="view-header">
+            <h2>Explore Bengal Sharadotsav</h2>
+            <p>Access the 4 Puja utility hubs or browse 18+ famous pandals with crowd traffic</p>
+          </div>
+
+          <!-- The Four Feature Boxes for Pandal Hopping, Pet Pujo, Medical Emergency, Path Finder -->
+          <div class="explore-features-grid">
+            <!-- Box 1: Pandal Hopping -->
+            <div class="explore-feature-box box-hopper" onclick="openNextVisitSection('hopper')" role="button" tabindex="0">
+              <div class="box-icon-wrap icon-hopper">🪔</div>
+              <div class="box-content">
+                <div class="box-header-row">
+                  <h3 class="box-title">Pandal Hopping</h3>
+                  <span class="box-tag tag-hopper">Tour Planner</span>
+                </div>
+                <p class="box-desc">Choose area, date, time window, pandal count (3, 5, 8, 10 or custom), food & rest breaks, and travel traffic time.</p>
+                <div class="box-footer">
+                  <span class="box-cta">Plan My Tour →</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Box 2: Pet Pujo (Food) -->
+            <div class="explore-feature-box box-pet-pujo" onclick="openNextVisitSection('pet-pujo')" role="button" tabindex="0">
+              <div class="box-icon-wrap icon-pet-pujo">🍛</div>
+              <div class="box-content">
+                <div class="box-header-row">
+                  <h3 class="box-title">Pet Pujo</h3>
+                  <span class="box-tag tag-pet-pujo">Food & Sweets</span>
+                </div>
+                <p class="box-desc">Find nearest Kolkata biryani, kathi rolls, heritage mishti, and 24x7 water & snack stalls with live road routes.</p>
+                <div class="box-footer">
+                  <span class="box-cta">Find Food Spots →</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Box 3: Medical Emergency -->
+            <div class="explore-feature-box box-medical" onclick="openNextVisitSection('medical')" role="button" tabindex="0">
+              <div class="box-icon-wrap icon-medical">🏥</div>
+              <div class="box-content">
+                <div class="box-header-row">
+                  <h3 class="box-title">Medical Emergency</h3>
+                  <span class="box-tag tag-medical">24x7 SOS</span>
+                </div>
+                <p class="box-desc">24x7 pharmacies, emergency hospitals, trauma units, blood banks, and instant 1-tap SOS call helplines.</p>
+                <div class="box-footer">
+                  <span class="box-cta">Emergency Care →</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Box 4: Path Finder -->
+            <div class="explore-feature-box box-path-finder" onclick="switchTab('finder')" role="button" tabindex="0">
+              <div class="box-icon-wrap icon-path-finder">🧭</div>
+              <div class="box-content">
+                <div class="box-header-row">
+                  <h3 class="box-title">Path Finder</h3>
+                  <span class="box-tag tag-path-finder">Shortest Path</span>
+                </div>
+                <p class="box-desc">Find 2 to 3 alternative low-traffic routes between any two points with road plans, transit stopages & live GPS updates.</p>
+                <div class="box-footer">
+                  <span class="box-cta">Find Low-Traffic Route →</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section Divider: Bengal Pandals Directory -->
+          <div class="explore-section-divider">
+            <span class="divider-title">🪔 Bengal Pandals Directory</span>
+            <div class="divider-line"></div>
+          </div>
+
+          <div class="search-container">
+            <input type="text" id="search-input" class="search-input" placeholder="Search pandal, club name, or zone (e.g. Bagbazar, Kalyani)..." />
+          </div>
+
+          <div class="filter-chips">
+            <button class="filter-chip active" data-filter="all">🪔 All Pandals</button>
+            <button class="filter-chip" data-filter="nearest">📍 Nearest First</button>
+            <button class="filter-chip" data-filter="rating">★ Top Rated</button>
+            <button class="filter-chip" data-filter="visits">🔥 Most Visited</button>
+          </div>
+
+          <div id="pandal-cards-container" class="pandal-grid"></div>
+        </section>
+
+        <!-- ================================================================
+             SHORTEST PATH & MULTI-ROUTE NAVIGATOR
+             ================================================================ -->
+        <section id="view-finder" class="tab-view">
+          <div class="view-header">
+            <h2>🧭 Shortest Path & Route Finder</h2>
+            <p>Put two locations to place routes based on low traffic with 2 to 3 alternative paths, road plans, stopages, and live location updates</p>
+          </div>
+
+          <!-- Sub-Tab Switcher: Multi-Route vs Shortest Distance -->
+          <div class="finder-subtabs">
+            <button type="button" class="subtab-btn active" id="subtab-route-nav" onclick="switchFinderSubtab('nav')">
+              🚗 A ➔ B Multi-Route Navigator
+            </button>
+            <button type="button" class="subtab-btn" id="subtab-route-matrix" onclick="switchFinderSubtab('matrix')">
+              🎯 Nearest Pandals Matrix
+            </button>
+          </div>
+
+          <!-- Sub-Panel 1: Point A to Point B Route Navigator -->
+          <div id="finder-nav-section" class="finder-panel">
+            <div class="route-input-card">
+
+              <!-- Location A: Origin -->
+              <div class="route-input-group">
+                <label class="route-label">
+                  <span class="route-dot dot-origin"></span>
+                  <strong>Origin (Location A)</strong>
+                </label>
+                <!-- Location A Display -->
+                <div class="loc-picker-display" id="loc-a-display" onclick="openLocationPicker('A')">
+                  <span class="loc-picker-icon">📍</span>
+                  <span class="loc-picker-text" id="loc-a-text">My Current GPS Location</span>
+                  <span class="loc-picker-chevron">›</span>
+                </div>
+                <!-- Location A Action Buttons -->
+                <div class="loc-action-row">
+                  <button type="button" class="loc-action-btn loc-gps-btn" onclick="setLocationGPS('A')" title="Use My Live GPS Location">
+                    📍 My GPS
+                  </button>
+                  <button type="button" class="loc-action-btn loc-map-btn" id="loc-a-map-btn" onclick="startMapPickerMode('A')" title="Tap on Map to Mark Location A">
+                    🗺️ Mark on Map
+                  </button>
+                  <button type="button" class="loc-action-btn loc-search-btn" onclick="openLocationPicker('A')" title="Search Pandals or Enter Custom Location">
+                    🔍 Search / Choose
+                  </button>
+                  <button type="button" class="loc-action-btn loc-pandal-btn" onclick="openPandalPickerForRoute('A')" title="Pick from Pandal List">
+                    🪔 Pandals
+                  </button>
+                </div>
+              </div>
+
+              <!-- Swap Button -->
+              <div class="route-swap-row">
+                <button type="button" class="btn-swap-locations" onclick="swapRouteLocations()" title="Swap Origin & Destination">
+                  ⇅ Swap Origin & Destination
+                </button>
+              </div>
+
+              <!-- Location B: Destination -->
+              <div class="route-input-group">
+                <label class="route-label">
+                  <span class="route-dot dot-destination"></span>
+                  <strong>Destination (Location B)</strong>
+                </label>
+                <!-- Location B Display -->
+                <div class="loc-picker-display" id="loc-b-display" onclick="openLocationPicker('B')">
+                  <span class="loc-picker-icon">🎯</span>
+                  <span class="loc-picker-text" id="loc-b-text">Select Destination...</span>
+                  <span class="loc-picker-chevron">›</span>
+                </div>
+                <!-- Location B Action Buttons -->
+                <div class="loc-action-row">
+                  <button type="button" class="loc-action-btn loc-map-btn" id="loc-b-map-btn" onclick="startMapPickerMode('B')" title="Tap on Map to Mark Location B">
+                    🗺️ Mark on Map
+                  </button>
+                  <button type="button" class="loc-action-btn loc-search-btn" onclick="openLocationPicker('B')" title="Search Pandals or Enter Custom Location">
+                    🔍 Search / Choose
+                  </button>
+                  <button type="button" class="loc-action-btn loc-pandal-btn" onclick="openPandalPickerForRoute('B')" title="Pick from Pandal List">
+                    🪔 Pandals
+                  </button>
+                </div>
+              </div>
+
+              <!-- Travel Mode Selector -->
+              <div class="route-mode-row">
+                <span style="font-size: 11px; font-weight: 700; color: #64748b;">Travel Mode:</span>
+                <div class="route-mode-chips">
+                  <button type="button" class="mode-chip active" data-mode="car" onclick="setRouteMode('car')">🚗 Car / Cab</button>
+                  <button type="button" class="mode-chip" data-mode="bike" onclick="setRouteMode('bike')">🛵 Bike</button>
+                  <button type="button" class="mode-chip" data-mode="walk" onclick="setRouteMode('walk')">🚶 Walk</button>
+                  <button type="button" class="mode-chip" data-mode="bus" onclick="setRouteMode('bus')">🚌 Bus</button>
+                </div>
+              </div>
+
+              <button type="button" class="btn-festive btn-find-routes" onclick="calculateAndDisplayMultiRoutes()">
+                ⚡ Find Low-Traffic Routes & Stopages
+              </button>
+            </div>
+
+            <!-- Multi-Route Options Cards (Route 1, Route 2, Route 3) -->
+            <div id="multi-routes-results" style="display:none; margin-top: 16px;">
+              <h4 style="font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+                <span>🚦 Alternative Routes Found</span>
+                <span id="route-traffic-notice" style="font-size: 11px; color: #059669; font-weight: 700;">🟢 Low Traffic Priority</span>
+              </h4>
+
+              <div id="routes-cards-list" class="routes-list-grid"></div>
+
+              <!-- Selected Route Stopages & Road Plan Breakdown -->
+              <div id="route-stopages-card" class="stopages-card" style="margin-top: 16px;">
+                <div class="stopages-header">
+                  <span style="font-size: 20px;">🗺️</span>
+                  <div>
+                    <h4 id="stopages-title" style="margin: 0; font-size: 13.5px; font-weight: 800; color: #0f172a;">Road Plan & Key Transit Stopages</h4>
+                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #64748b;">Intermediate flyovers, crossings, and metro hubs</p>
+                  </div>
+                </div>
+                <div id="stopages-timeline-list" class="stopages-timeline"></div>
+
+                <!-- Navigation CTAs -->
+                <div style="display: flex; gap: 10px; margin-top: 14px;">
+                  <button type="button" class="btn-festive" onclick="startSelectedRouteNavigation()" style="flex: 2; justify-content: center; padding: 11px; font-weight: 800;">
+                    🚀 Start Live GPS Navigation
+                  </button>
+                  <button type="button" class="btn-secondary" onclick="previewSelectedRouteOnMap()" style="flex: 1; justify-content: center; padding: 11px;">
+                    🗺️ Show on Map
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-Panel 2: Nearest Pandals Matrix with Distance Rings -->
+          <div id="finder-matrix-section" class="finder-panel" style="display:none;">
+            <!-- Origin Location A & Distance Configuration Card -->
+            <div class="matrix-radar-config-card">
+              <!-- Point A Origin Header -->
+              <div class="matrix-config-group">
+                <div class="matrix-group-label">
+                  <span class="route-dot dot-origin"></span>
+                  <strong>Origin Radar Center (Location A)</strong>
+                </div>
+                <div class="loc-picker-display" id="matrix-loc-a-display" onclick="openLocationPicker('A')" title="Change Origin Point A">
+                  <span class="loc-picker-icon" id="matrix-loc-a-icon">📍</span>
+                  <span class="loc-picker-text" id="matrix-loc-a-text">My Current GPS Location</span>
+                  <span class="loc-picker-chevron">›</span>
+                </div>
+                <div class="loc-action-row">
+                  <button type="button" class="loc-action-btn loc-gps-btn" onclick="setLocationGPS('A'); onMatrixOriginChanged();" title="Use Live GPS for Point A">
+                    📍 My GPS
+                  </button>
+                  <button type="button" class="loc-action-btn loc-map-btn" id="matrix-loc-a-map-btn" onclick="startMapPickerMode('A')" title="Tap on Map to Mark Location A">
+                    🗺️ Mark on Map
+                  </button>
+                  <button type="button" class="loc-action-btn loc-search-btn" onclick="openLocationPicker('A')" title="Search / Choose Location A">
+                    🔍 Search / Choose
+                  </button>
+                  <button type="button" class="loc-action-btn loc-pandal-btn" onclick="openPandalPickerForRoute('A')" title="Pick a Pandal as Point A">
+                    🪔 Pandals
+                  </button>
+                </div>
+              </div>
+
+              <!-- Distance Input Section -->
+              <div class="matrix-distance-input-section">
+                <div class="matrix-dist-header">
+                  <div class="matrix-dist-title-box">
+                    <span class="matrix-dist-icon">🎯</span>
+                    <div>
+                      <h4 class="matrix-dist-heading">Base Distance (Circle 1 Radius)</h4>
+                      <p class="matrix-dist-sub">Sets Circle 1. Next 4 circles expand outward in +100m rings up to 5 circles</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="matrix-input-row">
+                  <div class="matrix-input-field-wrap">
+                    <input type="number" id="matrix-base-dist-input" class="matrix-dist-input" value="500" min="50" max="50000" step="50" oninput="onMatrixDistanceInputChange()" onchange="onMatrixDistanceInputChange()" placeholder="500">
+                    <span class="matrix-input-unit-badge" id="matrix-input-unit-label">meters</span>
+                  </div>
+                  <div class="matrix-unit-toggles">
+                    <button type="button" class="matrix-unit-btn active" id="matrix-unit-m" onclick="setMatrixDistanceUnit('m')">Meters (m)</button>
+                    <button type="button" class="matrix-unit-btn" id="matrix-unit-km" onclick="setMatrixDistanceUnit('km')">Kilometers (km)</button>
+                  </div>
+                </div>
+
+                <!-- Distance Presets -->
+                <div class="matrix-presets-row">
+                  <span class="matrix-presets-label">⚡ Quick Presets:</span>
+                  <div class="matrix-presets-chips">
+                    <button type="button" class="matrix-preset-chip" onclick="applyMatrixPreset(300, 'm')">300m</button>
+                    <button type="button" class="matrix-preset-chip active" onclick="applyMatrixPreset(500, 'm')">500m</button>
+                    <button type="button" class="matrix-preset-chip" onclick="applyMatrixPreset(800, 'm')">800m</button>
+                    <button type="button" class="matrix-preset-chip" onclick="applyMatrixPreset(1, 'km')">1 km</button>
+                    <button type="button" class="matrix-preset-chip" onclick="applyMatrixPreset(2, 'km')">2 km</button>
+                    <button type="button" class="matrix-preset-chip" onclick="applyMatrixPreset(3, 'km')">3 km</button>
+                  </div>
+                </div>
+
+                <!-- Interactive 5 Concentric Rings Preview Grid -->
+                <div class="matrix-rings-indicator-grid" id="matrix-rings-indicator">
+                  <!-- Dynamically populated in JS -->
+                </div>
+
+                <!-- Action CTAs -->
+                <div class="matrix-cta-row">
+                  <button type="button" class="btn-festive btn-mark-circles" onclick="drawMatrixRadarCirclesOnMap(true)" title="Draw 5 concentric circles on the map and view pandals">
+                    <span>🗺️</span> Mark 5 Circles on Map & Explore
+                  </button>
+                  <button type="button" class="btn-secondary btn-clear-circles" id="btn-matrix-clear-map" onclick="clearMatrixRadarFromMap(true)" style="display:none;" title="Remove radar circles from map">
+                    ✕ Clear Map Circles
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter Tabs across Circles -->
+            <div id="matrix-ring-filters-wrap" class="matrix-filters-wrap"></div>
+
+            <!-- List of Pandals Grouped by Circles -->
+            <div id="finder-results-container"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             NEXT VISIT PLANNING HUB (HOPPER, PET PUJO, MEDICAL 24x7, CHECKLIST)
+             ================================================================ -->
+        <section id="view-itinerary" class="tab-view">
+          <div class="view-header">
+            <h2>📅 Next Visit — Festive Hub</h2>
+            <p>Complete Durga Puja expedition manager: Hopper Tour Planner, Pet Pujo Food & Sweets, 24x7 Medical Emergency, and Saved Checklist</p>
+          </div>
+
+          <!-- Sub-Tab Switcher: 4 Work Suites inside Next Visit -->
+          <div class="next-visit-subtabs">
+            <button type="button" class="nv-subtab-btn active" id="nv-subtab-hopper" onclick="switchNextVisitTab('hopper')">
+              <span class="nv-tab-icon">🪔</span>
+              <span class="nv-tab-label">Pandal Hopper</span>
+            </button>
+            <button type="button" class="nv-subtab-btn" id="nv-subtab-petpujo" onclick="switchNextVisitTab('pet-pujo')">
+              <span class="nv-tab-icon">🍛</span>
+              <span class="nv-tab-label">Pet Pujo</span>
+            </button>
+            <button type="button" class="nv-subtab-btn" id="nv-subtab-medical" onclick="switchNextVisitTab('medical')">
+              <span class="nv-tab-icon">🏥</span>
+              <span class="nv-tab-label">Medical 24x7</span>
+            </button>
+            <button type="button" class="nv-subtab-btn" id="nv-subtab-saved" onclick="switchNextVisitTab('saved')">
+              <span class="nv-tab-icon">📋</span>
+              <span class="nv-tab-label">My Checklist</span>
+              <span class="nv-badge" id="itinerary-badge" style="display:none;"></span>
+            </button>
+          </div>
+
+          <!-- ============================================================
+               Sub-Panel 1: Smart Hopper Tour Planner
+               ============================================================ -->
+          <div id="nv-panel-hopper" class="nv-panel active">
+            <div class="trip-planner-form-card">
+              <!-- Row 1: Area & Date -->
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="planner-label">📍 Choose Area / Zone *</label>
+                  <select id="plan-area-select" class="form-select">
+                    <option value="all">🌟 All Bengal & Kolkata (Iconic Heritage)</option>
+                    <option value="North Kolkata">North Kolkata (Bagbazar, Sovabazar, College Sq)</option>
+                    <option value="South Kolkata">South Kolkata (Ekdalia, Suruchi, Maddox, Naktala)</option>
+                    <option value="Central Kolkata">Central Kolkata (Santosh Mitra, College Sq)</option>
+                    <option value="Salt Lake & East">Salt Lake, Lake Town & Sreebhumi</option>
+                    <option value="Howrah & Hooghly">Howrah & Hooghly (Belur, Chandannagar, Bally)</option>
+                    <option value="Nadia">Nadia (Kalyani ITI More)</option>
+                    <option value="Siliguri">Siliguri & North Bengal</option>
+                    <option value="Burdwan">Durgapur & Burdwan</option>
+                    <option value="Midnapore">Midnapore & Other Bengal</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label class="planner-label">📅 Festive Date *</label>
+                  <select id="plan-date-select" class="form-select">
+                    <option value="Oct 16 - Maha Sasthi">Maha Sasthi (Oct 16, 2026)</option>
+                    <option value="Oct 17 - Maha Saptami" selected>Maha Saptami (Oct 17, 2026)</option>
+                    <option value="Oct 18 - Maha Ashtami">Maha Ashtami & Sandhi Puja (Oct 18)</option>
+                    <option value="Oct 19 - Maha Nabami">Maha Nabami (Oct 19, 2026)</option>
+                    <option value="Oct 20 - Bijoya Dashami">Bijoya Dashami (Oct 20, 2026)</option>
+                    <option value="Oct 15 - Maha Panchami">Panchami Darshan (Oct 15)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Row 2: Start & End Time -->
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label class="planner-label">⏰ Start Time *</label>
+                  <input type="time" id="plan-start-time" class="form-input" value="16:00" />
+                </div>
+                <div class="form-group">
+                  <label class="planner-label">🏁 End Time *</label>
+                  <input type="time" id="plan-end-time" class="form-input" value="23:00" />
+                </div>
+              </div>
+
+              <!-- Row 3: Number of Pandals (Optional / Presets) -->
+              <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <label class="planner-label" style="margin-bottom:0;">🎯 Number of Pandals (Optional)</label>
+                  <span id="plan-count-preview-label" style="font-size:11px; color:#b91c1c; font-weight:700;">5 Pandals</span>
+                </div>
+                <div class="count-presets-row">
+                  <button type="button" class="preset-count-btn" data-count="3" onclick="setPlannerPandalCount(3)">3</button>
+                  <button type="button" class="preset-count-btn active" data-count="5" onclick="setPlannerPandalCount(5)">5 (Balanced)</button>
+                  <button type="button" class="preset-count-btn" data-count="8" onclick="setPlannerPandalCount(8)">8 (Mega Tour)</button>
+                  <button type="button" class="preset-count-btn" data-count="10" onclick="setPlannerPandalCount(10)">10 (Pro)</button>
+                  <div style="display:flex; align-items:center; gap:4px; margin-left:auto;">
+                    <span style="font-size:11px; color:#64748b;">Custom:</span>
+                    <input type="number" id="plan-custom-count" min="1" max="25" placeholder="Qty" style="width:54px; padding:6px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:12px; font-weight:bold; text-align:center;" oninput="handleCustomPandalCount(this.value)" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 4: Route Optimization & Selection Strategy -->
+              <div class="form-group">
+                <label class="planner-label">🔀 Selection & Route Strategy</label>
+                <div class="strategy-selector-row">
+                  <label class="strategy-radio-card active" id="strategy-card-shortest">
+                    <input type="radio" name="plan-strategy" value="shortest" checked onchange="updateStrategyUi()" />
+                    <div>
+                      <strong>⚡ Shortest Road Route</strong>
+                      <span>Optimized sequence (minimal driving & walking)</span>
+                    </div>
+                  </label>
+                  <label class="strategy-radio-card" id="strategy-card-random">
+                    <input type="radio" name="plan-strategy" value="random" onchange="updateStrategyUi()" />
+                    <div>
+                      <strong>🎲 Surprise Me / Random Input</strong>
+                      <span>Adventurous mix of iconic pujas</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Row 5: Breaks (Food Break & Rest Break) -->
+              <div class="planner-breaks-box">
+                <label class="planner-label" style="margin-bottom:8px;">☕ Breaks & Refreshments</label>
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                  <div class="break-toggle-row">
+                    <label class="break-checkbox-label">
+                      <input type="checkbox" id="plan-include-food-break" checked onchange="toggleBreakOption('food')" />
+                      <span>🍛 <strong>Food Break (Pet Pujo)</strong> — Biryani, Rolls or Dinner</span>
+                    </label>
+                    <select id="plan-food-break-duration" class="form-select break-select">
+                      <option value="30">30 mins</option>
+                      <option value="45" selected>45 mins (Recommended)</option>
+                      <option value="60">60 mins</option>
+                    </select>
+                  </div>
+
+                  <div class="break-toggle-row">
+                    <label class="break-checkbox-label">
+                      <input type="checkbox" id="plan-include-tea-break" checked onchange="toggleBreakOption('tea')" />
+                      <span>☕ <strong>Chai & Rest Break</strong> — Street snacks & breathing room</span>
+                    </label>
+                    <select id="plan-tea-break-duration" class="form-select break-select">
+                      <option value="15">15 mins</option>
+                      <option value="20" selected>20 mins (Recommended)</option>
+                      <option value="30">30 mins</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 6: Travel Mode & Traffic Computation -->
+              <div class="form-group" style="margin-top:14px;">
+                <label class="planner-label">🚗 Travel Mode (Calculates Route Traffic)</label>
+                <div class="travel-mode-chips">
+                  <label class="travel-chip active" id="travel-chip-car">
+                    <input type="radio" name="plan-travel-mode" value="car" checked onchange="updateTravelModeUi()" />
+                    <span>🚗 Car / Cab (~18 km/h + evening delay)</span>
+                  </label>
+                  <label class="travel-chip" id="travel-chip-bike">
+                    <input type="radio" name="plan-travel-mode" value="bike" onchange="updateTravelModeUi()" />
+                    <span>🛵 Bike / Scooter (~26 km/h, lane nimble)</span>
+                  </label>
+                  <label class="travel-chip" id="travel-chip-walk">
+                    <input type="radio" name="plan-travel-mode" value="walk" onchange="updateTravelModeUi()" />
+                    <span>🚶 Walk (~4.5 km/h, beats jams)</span>
+                  </label>
+                  <label class="travel-chip" id="travel-chip-bus">
+                    <input type="radio" name="plan-travel-mode" value="bus" onchange="updateTravelModeUi()" />
+                    <span>🚌 Bus / Transit (~12 km/h + wait)</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Generate CTA Button -->
+              <button type="button" class="btn-festive btn-generate-plan" onclick="generateHopperTripPlan()">
+                ✨ Generate Optimized Tour Plan
+              </button>
+            </div>
+
+            <!-- Generated Plan Results Card (Dynamic Output) -->
+            <div id="planner-results-card" style="display:none; margin-top:20px;">
+              <!-- Summary Metrics Header -->
+              <div class="plan-summary-banner">
+                <div class="plan-summary-left">
+                  <span style="font-size:28px;">🪔</span>
+                  <div>
+                    <h3 id="plan-result-title" style="margin:0; font-size:16px; font-weight:800; color:#fff;">Maha Saptami Tour Schedule</h3>
+                    <p id="plan-result-subtitle" style="margin:2px 0 0 0; font-size:11.5px; color:#fef08a;">Calculated with live crowd queues & road traffic</p>
+                  </div>
+                </div>
+                <div id="plan-fit-badge" class="plan-fit-badge">
+                  ✅ Fits Perfect
+                </div>
+              </div>
+
+              <!-- Metric Badges Row -->
+              <div class="plan-metrics-grid">
+                <div class="metric-box">
+                  <span class="metric-val" id="metric-total-pandals">5</span>
+                  <span class="metric-lbl">Pandals</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-val" id="metric-total-dist">12.4 km</span>
+                  <span class="metric-lbl">Total Road</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-val" id="metric-total-duration">5h 45m</span>
+                  <span class="metric-lbl">Total Duration</span>
+                </div>
+                <div class="metric-box">
+                  <span class="metric-val" id="metric-completion-time">10:45 PM</span>
+                  <span class="metric-lbl">Completion</span>
+                </div>
+              </div>
+
+              <!-- Step-by-Step Timeline Cards List -->
+              <div class="timeline-container">
+                <h4 style="font-size:13px; font-weight:800; color:#0f172a; margin-bottom:12px;">Step-by-Step Tour Timetable</h4>
+                <div id="plan-timeline-list" class="timeline-items-wrap"></div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="plan-action-bar">
+                <button type="button" class="btn-festive" onclick="viewPlannedTourOnLiveMap()" style="flex:2; justify-content:center; padding:12px; font-weight:800;">
+                  🗺️ Show Tour on Live Map
+                </button>
+                <button type="button" class="btn-secondary" onclick="savePlanToSavedChecklist()" style="flex:1.5; justify-content:center; padding:12px; font-weight:700;">
+                  💾 Save to Checklist
+                </button>
+                <button type="button" class="btn-secondary" onclick="shareGeneratedTripPlan()" style="padding:12px; font-size:14px;" title="Share Tour Schedule">
+                  📲
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============================================================
+               Sub-Panel 2: Pet Pujo (Food, Sweets & Groceries)
+               ============================================================ -->
+          <div id="nv-panel-pet-pujo" class="nv-panel" style="display:none;">
+            <!-- Search & Map Layer Toggle -->
+            <div class="section-controls-row">
+              <div class="search-input-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="section-pet-pujo-search" class="search-input" placeholder="Search biryani, Arsalan, kathi roll, sweet, grocery, tea..." oninput="renderSectionPetPujoList()" />
+              </div>
+              <button type="button" onclick="toggleMapFoodLayer()" id="btn-section-toggle-food-layer" class="btn-secondary btn-layer-toggle" title="Show or hide food pins on map">
+                🗺️ Food on Map
+              </button>
+            </div>
+
+            <!-- Category Filter Chips -->
+            <div class="pet-pujo-chips" id="section-pet-pujo-chips">
+              <button class="filter-chip active" data-pujo-cat="all" onclick="filterSectionPetPujoCat('all', this)">🍽️ All Places (21+)</button>
+              <button class="filter-chip" data-pujo-cat="restaurant" onclick="filterSectionPetPujoCat('restaurant', this)">🍛 Biryani & Mughlai</button>
+              <button class="filter-chip" data-pujo-cat="streetfood" onclick="filterSectionPetPujoCat('streetfood', this)">🌯 Street Food & Rolls</button>
+              <button class="filter-chip" data-pujo-cat="mishti" onclick="filterSectionPetPujoCat('mishti', this)">🍬 Heritage Mishti</button>
+              <button class="filter-chip" data-pujo-cat="grocery" onclick="filterSectionPetPujoCat('grocery', this)">🛒 24x7 Grocery & Water</button>
+              <button class="filter-chip" data-pujo-cat="cafe" onclick="filterSectionPetPujoCat('cafe', this)">☕ Heritage Cafes</button>
+            </div>
+
+            <div id="section-pet-pujo-count-bar" class="section-count-bar">
+              Locating culinary hotspots across Kolkata & Bengal...
+            </div>
+
+            <!-- Food Places Grid -->
+            <div id="section-pet-pujo-list" class="pet-pujo-grid"></div>
+          </div>
+
+          <!-- ============================================================
+               Sub-Panel 3: Important Medical Services & Emergency
+               ============================================================ -->
+          <div id="nv-panel-medical" class="nv-panel" style="display:none;">
+            <!-- SOS Emergency Quick Call Grid (1-Tap Direct Phone Call) -->
+            <div class="medical-sos-grid">
+              <a href="tel:108" class="sos-call-card sos-ambulance">
+                <span class="sos-icon">🚑</span>
+                <div class="sos-info">
+                  <strong>108 / 102</strong>
+                  <span>Emergency Ambulance</span>
+                </div>
+                <span class="sos-tap">Tap to Call 📞</span>
+              </a>
+              <a href="tel:100" class="sos-call-card sos-police">
+                <span class="sos-icon">👮</span>
+                <div class="sos-info">
+                  <strong>100 / 112</strong>
+                  <span>Police Control Room</span>
+                </div>
+                <span class="sos-tap">Tap to Call 📞</span>
+              </a>
+              <a href="tel:03322143230" class="sos-call-card sos-lalbazar">
+                <span class="sos-icon">🚨</span>
+                <div class="sos-info">
+                  <strong>033-2214-3230</strong>
+                  <span>Lalbazar Puja Control</span>
+                </div>
+                <span class="sos-tap">Tap to Call 📞</span>
+              </a>
+              <a href="tel:1090" class="sos-call-card sos-women">
+                <span class="sos-icon">🌸</span>
+                <div class="sos-info">
+                  <strong>1090</strong>
+                  <span>Women Safety Helpline</span>
+                </div>
+                <span class="sos-tap">Tap to Call 📞</span>
+              </a>
+            </div>
+
+            <!-- Search & Map Layer Toggle -->
+            <div class="section-controls-row">
+              <div class="search-input-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="section-medical-search" class="search-input" placeholder="Search 24x7 pharmacy, SSKM, Apollo, medicine shop, trauma..." oninput="renderSectionMedicalList()" />
+              </div>
+              <button type="button" onclick="toggleMapMedicalLayer()" id="btn-section-toggle-medical-layer" class="btn-secondary btn-layer-toggle" title="Show or hide medical pins on map">
+                🗺️ Medical on Map
+              </button>
+            </div>
+
+            <!-- Filter Chips -->
+            <div class="medical-chips" id="section-medical-chips">
+              <button class="filter-chip active" data-med-cat="all" onclick="filterSectionMedicalCat('all', this)">🏥 All Services (17+)</button>
+              <button class="filter-chip" data-med-cat="pharmacy" onclick="filterSectionMedicalCat('pharmacy', this)">💊 24x7 Pharmacies</button>
+              <button class="filter-chip" data-med-cat="hospital" onclick="filterSectionMedicalCat('hospital', this)">🚑 Emergency Hospitals</button>
+              <button class="filter-chip" data-med-cat="blood_bank" onclick="filterSectionMedicalCat('blood_bank', this)">🩸 Blood Banks & Oxygen</button>
+              <button class="filter-chip" data-med-cat="helpline" onclick="filterSectionMedicalCat('helpline', this)">📞 Helplines</button>
+            </div>
+
+            <div id="section-medical-count-bar" class="section-count-bar">
+              Locating 24x7 medical facilities & emergency centers...
+            </div>
+
+            <!-- Medical Grid -->
+            <div id="section-medical-list" class="medical-grid"></div>
+          </div>
+
+          <!-- ============================================================
+               Sub-Panel 4: Saved Checklist of Planned Pandals
+               ============================================================ -->
+          <div id="nv-panel-saved" class="nv-panel" style="display:none;">
+            <div class="checklist-header-box" style="margin-bottom:14px; background:#fff; border:1.5px solid var(--border-light); border-radius:16px; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <h4 style="margin:0; font-size:14px; font-weight:800; color:#0f172a;">📋 My Saved Pandal Itinerary</h4>
+                <p style="margin:2px 0 0 0; font-size:11px; color:#64748b;">Tick off pandals as you visit them live</p>
+              </div>
+              <button type="button" class="btn-secondary" onclick="switchNextVisitTab('hopper')" style="padding:6px 12px; font-size:11px; font-weight:700;">
+                + Add via Tour Planner
+              </button>
+            </div>
+            <div id="itinerary-container"></div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- 4. Bottom Navigation Bar (Strictly 5 items matching mockup) -->
+      <nav id="bottom-navigation">
+        <button class="bottom-nav-item active" data-tab="map" onclick="switchTab('map')">
+          <span class="nav-icon">🗺️</span>
+          <span class="nav-label">Live Map</span>
+        </button>
+
+        <button class="bottom-nav-item" data-tab="explore" onclick="switchTab('explore')">
+          <span class="nav-icon">☰</span>
+          <span class="nav-label">Explore</span>
+        </button>
+
+        <!-- Center Raised Circular Button (Pin the Pandal) -->
+        <button class="bottom-nav-fab" onclick="startPinningMode()" title="Pin the Pandal" type="button">
+          <div class="fab-circle">
+            <svg class="fab-plus-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="9" stroke="#ffffff" stroke-width="2.3" />
+              <path d="M12 7.5V16.5M7.5 12H16.5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <span class="fab-label">Pin the Pandal</span>
+        </button>
+
+        <button class="bottom-nav-item" data-tab="finder" onclick="switchTab('finder')">
+          <span class="nav-icon">🧭</span>
+          <span class="nav-label">Shortest Path</span>
+        </button>
+
+        <button class="bottom-nav-item" data-tab="itinerary" onclick="switchTab('itinerary')">
+          <span class="nav-icon">📅</span>
+          <span class="nav-label">Next Visit</span>
+        </button>
+      </nav>
+
+      <!-- 5. Modals -->
+
+      <!-- Modal 1: Pandal Details Sheet -->
+      <div id="modal-pandal-detail" class="modal-overlay">
+        <div class="modal-card">
+          <div class="modal-drag-handle"></div>
+          <div class="modal-header">
+            <h3 id="modal-detail-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:80%;">Pandal Details</h3>
+            <button class="close-btn" onclick="closePandalDetail()">✕</button>
+          </div>
+          <div class="modal-body">
+            <!-- Cover Photo with Google Maps style Photo Count & Quick Add button -->
+            <div class="modal-cover-wrap" style="position:relative; border-radius:16px; overflow:hidden; background:#0f172a;">
+              <img id="modal-detail-img" src="" alt="Pandal Photo" onclick="openCoverPhotoInLightbox()" style="width:100%; height:200px; object-fit:cover; display:block; cursor:zoom-in;" title="Click to view & zoom photo" />
+              <span id="modal-detail-photo-badge" class="badge-photo-count" onclick="scrollToGallery()" title="View all community photos">
+                📷 0 Photos
+              </span>
+              <span class="badge-tap-zoom" onclick="openCoverPhotoInLightbox()" title="Click to view & zoom high-resolution photo">
+                🔍 Tap to Zoom
+              </span>
+              <button type="button" class="btn-cover-add-photo" onclick="openAddPhotoModal()" title="Upload a photo to this pandal">
+                📸 + Add Photo
+              </button>
+            </div>
+            
+            <div>
+              <p id="modal-detail-puja" style="font-size:12px; font-weight:800; color:#b91c1c;"></p>
+              <h2 id="modal-detail-theme" style="font-size:16px; font-weight:800; color:#0f172a; margin:4px 0;"></h2>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px 12px; margin-top:6px;">
+                <span style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#64748b; display:block; margin-bottom:4px;">Full Location & Pandal Description</span>
+                <p id="modal-detail-desc" style="font-size:12.5px; color:#334155; line-height:1.5; white-space:pre-wrap; word-break:break-word;"></p>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; background:#f8fafc; padding:10px; border-radius:14px; border:1px solid var(--border-light); font-size:11px; font-weight:700;">
+              <span id="modal-detail-distance" style="color:#0284c7;">📍 Calculating distance...</span>
+              <span>•</span>
+              <span id="modal-detail-wait" style="color:#d97706; cursor:pointer;" onclick="openQuickQueuePrompt()" title="Submit a queue report for moderation">⏱️ ~15m queue</span>
+              <span>•</span>
+              <span id="modal-detail-rating" style="color:#f59e0b; cursor:pointer;" onclick="scrollToRatingSection()" title="Click to view ratings and rate this pandal">★ 4.9 (1,420 reviews)</span>
+            </div>
+
+            <!-- Interactive Hopper Rating Section -->
+            <div id="pandal-rating-card" class="pandal-rating-card">
+              <div class="rating-header-row">
+                <div>
+                  <span style="font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#b45309;">Collective Hopper Rating</span>
+                  <div class="rating-score-display">
+                    <span id="detail-rating-score" class="rating-big-num">4.9</span>
+                    <span style="font-size:18px; color:#f59e0b; font-weight:900;">★</span>
+                    <span id="detail-rating-count" class="rating-count-pill">(1,420 reviews)</span>
+                  </div>
+                </div>
+                <div id="user-rating-status-pill" class="user-rating-pill">
+                  ⭐ Not rated yet
+                </div>
+              </div>
+
+              <!-- Interactive 1-5 Star Voting Bar -->
+              <div style="margin-top:10px; border-top:1px dashed #fcd34d; padding-top:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:12px; font-weight:800; color:#92400e;">Rate this Pandal:</span>
+                  <span id="interactive-star-hint" class="star-hint-label">Tap any star to rate</span>
+                </div>
+                <div class="star-rating-selector" id="star-rating-selector">
+                  <span class="interactive-star" data-val="1" onclick="submitPandalRating(1)" onmouseenter="previewStarHover(1)" onmouseleave="resetStarHover()" title="1 Star - Poor">★</span>
+                  <span class="interactive-star" data-val="2" onclick="submitPandalRating(2)" onmouseenter="previewStarHover(2)" onmouseleave="resetStarHover()" title="2 Stars - Fair">★</span>
+                  <span class="interactive-star" data-val="3" onclick="submitPandalRating(3)" onmouseenter="previewStarHover(3)" onmouseleave="resetStarHover()" title="3 Stars - Good">★</span>
+                  <span class="interactive-star" data-val="4" onclick="submitPandalRating(4)" onmouseenter="previewStarHover(4)" onmouseleave="resetStarHover()" title="4 Stars - Very Good">★</span>
+                  <span class="interactive-star" data-val="5" onclick="submitPandalRating(5)" onmouseenter="previewStarHover(5)" onmouseleave="resetStarHover()" title="5 Stars - Divine Darshan!">★</span>
+                </div>
+                <div id="user-rated-feedback" style="display:none; margin-top:5px; font-size:11.5px; color:#15803d; font-weight:700;"></div>
+              </div>
+            </div>
+
+            <p id="modal-detail-address" style="font-size:11px; color:#64748b;">🚩 Address</p>
+
+            <!-- Quick Actions: Directions, Add Photo, Edit Details, Schedule, Share -->
+            <div class="detail-actions-row">
+              <button type="button" onclick="startNavigationTo(selectedPandal)" class="btn-festive" style="flex:1.2; justify-content:center; padding:10px 12px; font-size:12px;">
+                🚗 Directions
+              </button>
+              <button type="button" onclick="openAddPhotoModal()" class="btn-festive-amber" style="flex:1.1; justify-content:center; padding:10px 12px; font-size:12px;" title="Upload your picture of this pandal">
+                📸 Add Photo
+              </button>
+              <button type="button" onclick="openEditPandalModal()" class="btn-secondary" style="flex:1; justify-content:center; padding:10px 12px; font-size:12px;" title="Edit details of this pandal">
+                ✏️ Edit Info
+              </button>
+              <button type="button" onclick="addToItinerary()" class="btn-secondary" style="padding:10px 12px; font-size:12px;" title="Schedule Visit">
+                📅
+              </button>
+              <button type="button" onclick="shareCurrentPandal()" class="btn-secondary" style="padding:10px 12px; font-size:12px;" title="Share Pandal">
+                📲
+              </button>
+            </div>
+
+            <!-- Google Maps Style "Photos from Visitors & Hoppers" Section -->
+            <div class="community-photos-section" id="community-photos-section" style="margin-top:16px; border-top:1.5px solid var(--border-light); padding-top:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <div>
+                  <h4 style="font-size:14px; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:6px;">
+                    <span>📸</span> Community Photos
+                    <span id="gallery-count-badge" class="badge-pill-count">0</span>
+                  </h4>
+                  <p style="font-size:11px; color:#64748b; margin-top:1px;">Live visitor pictures synced across Bengal</p>
+                </div>
+                <button type="button" onclick="openAddPhotoModal()" class="btn-mini-add-photo">
+                  + Upload Photo
+                </button>
+              </div>
+
+              <!-- Photo Gallery Grid / Carousel -->
+              <div id="modal-gallery-container" class="community-gallery-grid"></div>
+            </div>
+
+            <div class="puja-actions puja-detail-actions"><button class="puja-secondary" onclick="reportPujaCrowd()">Report crowd</button><button class="puja-secondary" onclick="openQuickQueuePrompt()">Report queue</button><button class="puja-secondary" onclick="reportPujaDuplicate()">Report duplicate</button></div>
+            <!-- Admin Delete Button (Only active for Admin panel) -->
+            <button id="btn-admin-delete-pandal" type="button" onclick="deleteCurrentPandal()" class="btn-danger-admin" style="display:none; width:100%; margin-top:14px; padding:10px; justify-content:center; align-items:center; gap:6px;">
+              🗑️ Delete This Pandal (Admin Privileges)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Upload User Picture for Pandal (Google Maps Style) -->
+      <div id="modal-add-photo" class="modal-overlay">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3 style="display:flex; align-items:center; gap:8px;">
+              <span>📸</span> Contribute Pandal Picture
+            </h3>
+            <button class="close-btn" onclick="closeAddPhotoModal()">✕</button>
+          </div>
+          <form onsubmit="submitUserPhoto(event)" class="modal-body">
+            <!-- Target Pandal Info Banner -->
+            <div style="background: linear-gradient(135deg, rgba(185, 28, 28, 0.08), rgba(217, 119, 6, 0.08)); border: 1.5px solid rgba(217, 119, 6, 0.3); padding: 10px 14px; border-radius: 14px;">
+              <span style="font-size: 11px; font-weight: 700; color: #b91c1c; text-transform: uppercase;">Pandal Location:</span>
+              <h4 id="add-photo-pandal-name" style="font-size: 14px; font-weight: 800; color: #0f172a; margin-top: 2px;">Bagbazar Sarbojanin</h4>
+            </div>
+
+            <!-- Urgent Hopper Community Camera Warning Banner -->
+            <div class="camera-contribution-banner">
+              <div class="camera-banner-header">
+                <div class="camera-banner-icon-pulse">📸</div>
+                <div>
+                  <h4 class="camera-banner-title">Are you at this pandal right now?</h4>
+                  <p class="camera-banner-subtitle">
+                    Please open your <strong>device camera</strong> and snap a live darshan photo! Fresh live captures help fellow hoppers across Bengal know the real-time crowd and idol beauty.
+                  </p>
+                </div>
+              </div>
+              <div class="camera-banner-actions">
+                <button type="button" class="btn-open-live-camera" onclick="triggerDeviceCamera()">
+                  <span>📷</span> Open Device Camera (Live Snap)
+                </button>
+                <button type="button" class="btn-open-gallery" onclick="triggerDeviceGallery()">
+                  <span>🖼️</span> Pick from Gallery / Files
+                </button>
+              </div>
+            </div>
+
+            <!-- Fast Cloud Sync Info Badge -->
+            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; font-size: 11px; color: #15803d;">
+              <span style="font-size: 16px;">⚡</span>
+              <div>
+                <strong>Community photo:</strong> Images are compressed and submitted for moderator approval before appearing on the map.
+              </div>
+            </div>
+
+            <!-- Upload Source Tabs: Device File or Image Link -->
+            <div class="photo-source-tabs">
+              <button type="button" id="tab-btn-file" class="photo-tab-btn active" onclick="switchPhotoSource('file')">
+                📷 Live Camera / File
+              </button>
+              <button type="button" id="tab-btn-url" class="photo-tab-btn" onclick="switchPhotoSource('url')">
+                🔗 Image URL
+              </button>
+            </div>
+
+            <!-- Option 1: File/Camera Upload Dropzone -->
+            <div id="photo-file-section" class="form-group" style="margin-top:8px;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Contribute Live Photo *</label>
+              <div class="photo-dropzone" onclick="triggerDeviceCamera()" style="cursor:pointer;">
+                <span style="font-size:32px;">📸</span>
+                <span style="font-size:13px; font-weight:800; color:#b91c1c;">Tap to Open Camera or Select Photo</span>
+                <span style="font-size:11px; color:#64748b;">Supports camera capture & all image formats (auto-compressed)</span>
+              </div>
+              <!-- Native device camera trigger (capture="environment" targets mobile rear camera) -->
+              <input type="file" id="photo-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoFileSelected(event)" />
+              <!-- Native gallery/file picker -->
+              <input type="file" id="photo-file-input" accept="image/*" style="display:none;" onchange="handlePhotoFileSelected(event)" />
+            </div>
+
+            <!-- Option 2: Image URL Input -->
+            <div id="photo-url-section" class="form-group" style="display:none; margin-top:8px;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Web Image Link / Direct URL *</label>
+              <input type="url" id="photo-url-input" class="form-input" placeholder="https://... or any image link" oninput="handlePhotoUrlInput(event)" />
+            </div>
+
+            <!-- Live Image Preview Container -->
+            <div id="photo-preview-wrap" style="display:none; margin-top:8px; position:relative; border-radius:14px; overflow:hidden; border:2px dashed #f59e0b; max-height:220px; background:#0f172a;">
+              <img id="photo-preview-img" src="" alt="Photo Preview" style="width:100%; max-height:220px; object-fit:contain; display:block;" />
+              <span style="position:absolute; bottom:8px; left:8px; background:rgba(0,0,0,0.7); color:#fff; font-size:10px; font-weight:700; padding:3px 8px; border-radius:6px;">📸 Ready to Upload</span>
+              <button type="button" onclick="clearPhotoSelection()" style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.7); color:#fff; border:none; border-radius:50%; width:28px; height:28px; cursor:pointer; font-size:13px; font-weight:bold;">✕</button>
+            </div>
+
+            <!-- Photo Caption -->
+            <div class="form-group" style="margin-top:10px;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Caption or Darshan Note (Optional)</label>
+              <input type="text" id="photo-caption-input" class="form-input" placeholder="e.g. Magnificent Pratima lighting at evening, queue moving fast!" />
+            </div>
+
+            <!-- Hopper / Uploader Name -->
+            <div class="form-group">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Your Name / Hopper Handle *</label>
+              <input type="text" id="photo-author-input" readonly class="form-input" placeholder="e.g. Diptarka S." required />
+              <span style="font-size:10.5px; color:#64748b; margin-top:4px; display:block;">
+                🔒 <strong>Permanent Attribution:</strong> Your hopper name is permanently tagged on this photo darshan across Bengal so no one can claim wrong credit.
+              </span>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:12px;">
+              <button type="button" class="btn-secondary" onclick="closeAddPhotoModal()" style="flex:1; justify-content:center; padding:10px;">
+                Cancel
+              </button>
+              <button type="submit" id="btn-submit-photo" class="btn-festive" style="flex:2; justify-content:center; padding:10px; font-weight:800;">
+                🚀 Upload & Broadcast Photo
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal: Edit Pandal Details -->
+      <div id="modal-edit-pandal" class="modal-overlay">
+        <div class="modal-card">
+          <div class="modal-drag-handle"></div>
+          <div class="modal-header">
+            <h3 style="display:flex; align-items:center; gap:8px;">
+              <span>✏️</span> Edit Details
+            </h3>
+            <button class="close-btn" onclick="closeEditPandalModal()">✕</button>
+          </div>
+          <form onsubmit="submitEditPandal(event)" class="modal-body">
+            <input type="hidden" id="edit-pandal-id" />
+
+            <!-- Target Location Banner -->
+            <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:8px 12px; border-radius:12px; font-size:11.5px; font-weight:700; color:#1e40af;">
+              ✏️ Editing Details for: <span id="edit-pandal-target-name" style="font-weight:800;"></span>
+            </div>
+
+            <!-- Category & Marker Dropdown (2x3 grid, Custom Marker first) -->
+            <div class="form-group" style="margin-top:8px;">
+              <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">Select Category *</label>
+              <button type="button" id="edit-cat-dropdown-btn" class="cat-dropdown-trigger" onclick="toggleCategoryDropdown('edit')">
+                <span class="cat-dropdown-current"><span id="edit-cat-current-icon">🪔</span> <span id="edit-cat-current-label">Durga Puja</span></span>
+                <span class="cat-dropdown-arrow">▾</span>
+              </button>
+              <div id="edit-cat-dropdown-panel" class="cat-dropdown-panel" hidden>
+                <div class="cat-grid-2x3" id="edit-category-grid"></div>
+              </div>
+              <input type="hidden" id="edit-category" value="pandal_durga" />
+            </div>
+
+            <!-- Marker Emoji Picker (compact, always synced with dropdown) -->
+            <div id="edit-custom-emoji-section" class="emoji-picker-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:800; color:#0f172a; margin:0;">
+                  Pin Marker Emoji <span style="font-size:11px; font-weight:500; color:#64748b;">(Shown on map pin)</span>
+                </label>
+                <span id="edit-marker-emoji-preview" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:10px; background:#fef3c7; border:1.5px solid #fde68a; font-size:20px;">🪔</span>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
+                <input type="text" id="edit-marker-emoji" class="form-input" style="font-size:18px; max-width:85px; text-align:center; padding:6px 10px; font-weight:700;" placeholder="🪔" value="🪔" oninput="updateEditPinEmojiPreview(this.value)" />
+                <span style="font-size:11px; color:#475569; line-height:1.35;">Type any emoji or pick below</span>
+              </div>
+              <div class="quick-emoji-scroll" id="edit-quick-emoji-bar"></div>
+            </div>
+
+            <div class="form-group" style="margin-top:6px;">
+              <label id="lbl-edit-name" style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Place / Spot Name *</label>
+              <input type="text" id="edit-pandal-name" class="form-input" required />
+            </div>
+
+            <div class="form-group" id="group-edit-theme">
+              <label id="lbl-edit-theme" style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Specialty / Theme / Concept</label>
+              <input type="text" id="edit-pandal-theme" class="form-input" />
+            </div>
+
+            <div class="form-group" id="group-edit-phone" style="display:none;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Phone Number (Optional)</label>
+              <input type="tel" id="edit-pandal-phone" class="form-input" maxlength="20" placeholder="e.g. +91 98765 43210" />
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:700; color:#334155; margin:0;">District / Zone *</label>
+                <button type="button" id="btn-edit-loc-finder" class="btn-location-finder-merge" onclick="autoDetectLocationAndLandmark('edit')" title="Auto-detect location and nearest pujo pandals">
+                  <span>🧭 Location Finder</span>
+                </button>
+              </div>
+              <select id="edit-pandal-zone" class="form-select" onchange="onEditDistrictChange()">
+                <option value="Kolkata">Kolkata</option>
+                <option value="North 24 Parganas">North 24 Parganas</option>
+                <option value="South 24 Parganas">South 24 Parganas</option>
+                <option value="Howrah">Howrah</option>
+                <option value="Hooghly">Hooghly (Chandannagar)</option>
+                <option value="Nadia">Nadia (Kalyani / Ranaghat)</option>
+                <option value="Murshidabad">Murshidabad</option>
+                <option value="Birbhum">Birbhum (Bolpur / Santiniketan)</option>
+                <option value="Purba Bardhaman">Purba Bardhaman (Burdwan)</option>
+                <option value="Paschim Bardhaman">Paschim Bardhaman (Durgapur / Asansol)</option>
+                <option value="Purba Medinipur">Purba Medinipur (Digha / Tamluk)</option>
+                <option value="Paschim Medinipur">Paschim Medinipur (Kharagpur)</option>
+                <option value="Jhargram">Jhargram</option>
+                <option value="Bankura">Bankura</option>
+                <option value="Purulia">Purulia</option>
+                <option value="Malda">Malda</option>
+                <option value="Uttar Dinajpur">Uttar Dinajpur</option>
+                <option value="Dakshin Dinajpur">Dakshin Dinajpur</option>
+                <option value="Jalpaiguri">Jalpaiguri</option>
+                <option value="Alipurduar">Alipurduar</option>
+                <option value="Cooch Behar">Cooch Behar</option>
+                <option value="Siliguri">Siliguri & North Bengal</option>
+                <option value="Darjeeling">Darjeeling & Kalimpong</option>
+                <option value="Other Bengal">Other Bengal</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:700; color:#334155; margin:0;">City / Area in District *</label>
+                <span style="font-size:10.5px; color:#64748b; font-weight:500;">(Type or select below)</span>
+              </div>
+              <div class="city-input-wrap">
+                <input 
+                  type="text" 
+                  id="edit-pandal-city" 
+                  class="form-input" 
+                  list="edit-city-datalist" 
+                  placeholder="Type or select City / Town / Area..." 
+                  autocomplete="off" 
+                  oninput="onCityInputChange('edit')"
+                />
+                <datalist id="edit-city-datalist"></datalist>
+              </div>
+              <div id="edit-city-quick-picks" class="city-quick-picks-container"></div>
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:700; color:#334155; margin:0;">Landmark & Road Address *</label>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" id="btn-edit-sync-address" class="btn-landmark-tool" onclick="syncAddressWithDistrictCity('edit')" title="Set address same as City and District">
+                    🔄 Same as City/Dist
+                  </button>
+                  <button type="button" id="btn-edit-nearest-landmark" class="btn-landmark-tool active" onclick="autoDetectLandmarkFromNearest('edit')" title="Auto-fill based on nearest pujo pandal description">
+                    ✨ Nearest Landmark
+                  </button>
+                </div>
+              </div>
+              <input type="text" id="edit-pandal-address" class="form-input" required placeholder="e.g. Near Sreebhumi, VIP Road, Lake Town" />
+              <div id="edit-landmark-suggestions" class="city-quick-picks-container" style="margin-top:6px;"></div>
+            </div>
+
+            <!-- Integrated Live Crowd & Wait Time Model (Manual + Automatic Density) -->
+            <div class="crowd-model-card">
+              <div class="crowd-model-header">
+                <strong>📊 Live Crowd &amp; Wait Time</strong>
+                <span class="crowd-mode-pill" id="edit-crowd-mode-pill">Auto + Manual</span>
+              </div>
+              <div class="crowd-model-grid">
+                <div class="crowd-panel">
+                  <small class="crowd-panel-title">Manual Report</small>
+                  <select id="edit-pandal-traffic" class="form-select" onchange="syncManualCrowdWait('edit')">
+                    <option value="low" selected>🟢 Light Crowd</option>
+                    <option value="moderate">🟡 Moderate Crowd</option>
+                    <option value="heavy">🔴 High Crowd</option>
+                    <option value="jam">🔥 Very High / Jam</option>
+                  </select>
+                  <label class="crowd-wait-label">Wait (mins)
+                    <input type="number" id="edit-pandal-wait" class="form-input" min="0" max="300" placeholder="0" value="0" />
+                  </label>
+                </div>
+                <div class="crowd-panel auto">
+                  <small class="crowd-panel-title">Auto Density</small>
+                  <div class="auto-crowd-readout" id="edit-auto-crowd-badge">🟢 Light Crowd</div>
+                  <small class="auto-crowd-meta" id="edit-auto-crowd-meta">0 nearby users · ~0 min</small>
+                  <button type="button" class="btn-sync-auto" onclick="applyAutoCrowdToForm('edit')">Use Auto</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group" id="group-edit-puja">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Official Title (Optional)</label>
+              <input type="text" id="edit-pandal-puja" class="form-input" placeholder="e.g. Sarbojanin Durgotsav" />
+            </div>
+
+            <div class="form-group">
+              <label id="lbl-edit-desc" style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Short Description / Timings</label>
+              <textarea id="edit-pandal-desc" class="form-textarea" rows="3"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:#334155;">Cover Photo Image Link / Upload</label>
+              <div style="display:flex; gap:8px;">
+                <input type="text" id="edit-pandal-cover" class="form-input" placeholder="https://... or choose from device" style="flex:1;" />
+                <label for="edit-cover-file-input" class="btn-secondary" style="margin:0; font-size:11px; padding:8px 12px; cursor:pointer; display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                  📁 Device
+                </label>
+                <input type="file" id="edit-cover-file-input" accept="image/*" style="display:none;" onchange="handleEditCoverFile(event)" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:12px;">
+              <button type="button" class="btn-secondary" onclick="closeEditPandalModal()" style="flex:1; justify-content:center; padding:10px;">
+                Cancel
+              </button>
+              <button type="submit" class="btn-festive" style="flex:2; justify-content:center; padding:10px; font-weight:800;">
+                💾 Save & Sync Updates
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal: Photo Lightbox (Google Maps Fullscreen Viewer) -->
+      <div id="modal-photo-lightbox" class="modal-overlay lightbox-overlay" onclick="closePhotoLightbox(event)">
+        <div class="lightbox-content" onclick="event.stopPropagation()">
+          <button class="lightbox-close-btn" onclick="closePhotoLightbox()" title="Close Lightbox">✕</button>
+          
+          <!-- Zoom Controls Floating Bar -->
+          <div class="lightbox-zoom-bar" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+            <button type="button" class="zoom-ctrl-btn" id="btn-zoom-in" onclick="event.stopPropagation(); zoomLightboxPhoto(1.3, event);" title="Zoom In (+)">
+              ➕ <span class="zoom-btn-label">Zoom In</span>
+            </button>
+            <span id="lightbox-zoom-level" class="zoom-level-pill" onclick="event.stopPropagation(); resetLightboxZoom(event);" title="Click to reset zoom">100%</span>
+            <button type="button" class="zoom-ctrl-btn" id="btn-zoom-out" onclick="event.stopPropagation(); zoomLightboxPhoto(0.77, event);" title="Zoom Out (−)">
+              ➖ <span class="zoom-btn-label">Zoom Out</span>
+            </button>
+            <button type="button" class="zoom-ctrl-btn" id="btn-zoom-reset" onclick="event.stopPropagation(); resetLightboxZoom(event);" title="Reset to Fit">
+              ↺ <span class="zoom-btn-label">Fit</span>
+            </button>
+          </div>
+
+          <div class="lightbox-img-wrap" id="lightbox-img-wrap">
+            <img id="lightbox-img" src="" alt="Enlarged Pandal Photo" draggable="false" />
+            <div class="zoom-hint-banner" id="zoom-hint-banner">
+              <span>💡 Double-tap, scroll, or pinch to zoom & drag</span>
+            </div>
+          </div>
+
+          <div class="lightbox-footer">
+            <div class="lightbox-info">
+              <h4 id="lightbox-pandal-name">Pandal Name</h4>
+              <p id="lightbox-caption">Photo Caption</p>
+            </div>
+            <div class="lightbox-meta">
+              <span id="lightbox-author" class="lightbox-badge-author">👤 Uploaded by Hopper</span>
+              <span id="lightbox-date" class="lightbox-date">Just now</span>
+              <button type="button" id="lightbox-admin-delete-btn" onclick="adminDeleteCurrentLightboxPhoto()" style="display:none; margin-top:6px; background:#dc2626; color:#fff; border:none; border-radius:8px; padding:5px 12px; font-size:11px; font-weight:800; cursor:pointer; align-items:center; gap:4px;">
+                🗑️ Delete Irrelevant Photo
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 2: Add / Pin Spot on Map (Multi-Category: Pandal, Food, Temp Stall, Mela, Medical, Grocery, Activities) -->
+      <div id="modal-add-pandal" class="modal-overlay">
+        <div class="modal-card">
+          <div class="modal-drag-handle"></div>
+          <div class="modal-header">
+            <h3 id="add-modal-heading">📍 Pin a Spot on Bengal Map</h3>
+            <button class="close-btn" onclick="closeAddModal()">✕</button>
+          </div>
+          <form onsubmit="submitNewPandal(event)" class="modal-body">
+            <div style="background:#eff6ff; padding:8px 12px; border-radius:12px; font-size:11px; font-weight:700; color:#1e40af;">
+              📍 Pinned GPS Coordinates: <span id="add-coord-display"></span>
+            </div>
+
+            <!-- Category Dropdown (2x3 box grid, Custom Marker first) -->
+            <div style="margin-top:10px;">
+              <label style="display:block; font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">Select Category *</label>
+              <button type="button" id="add-cat-dropdown-btn" class="cat-dropdown-trigger" onclick="toggleCategoryDropdown('add')">
+                <span class="cat-dropdown-current"><span id="add-cat-current-icon">🪔</span> <span id="add-cat-current-label">Durga Puja</span></span>
+                <span class="cat-dropdown-arrow">▾</span>
+              </button>
+              <div id="add-cat-dropdown-panel" class="cat-dropdown-panel" hidden>
+                <div class="cat-grid-2x3" id="pin-category-grid"></div>
+              </div>
+              <input type="hidden" id="add-category" value="pandal_durga" />
+            </div>
+
+            <!-- Custom Marker Emoji Picker (merged cleanly below dropdown) -->
+            <div class="emoji-picker-group" id="add-custom-emoji-section">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:800; color:#0f172a; margin:0;">
+                  Pin Marker Emoji <span style="font-size:11px; font-weight:500; color:#64748b;">(Shown on map pin)</span>
+                </label>
+                <span id="add-marker-emoji-preview" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:10px; background:#fef3c7; border:1.5px solid #fde68a; font-size:20px; box-shadow:0 2px 6px rgba(0,0,0,0.06);">🪔</span>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
+                <input type="text" id="add-marker-emoji" class="form-input" style="font-size:18px; max-width:85px; text-align:center; padding:6px 10px; font-weight:700;" placeholder="🪔" value="🪔" oninput="updatePinEmojiPreview(this.value)" />
+                <span style="font-size:11.5px; color:#475569; line-height:1.35;">Tap quick emoji or type any emoji from your phone keyboard!</span>
+              </div>
+              <div class="quick-emoji-scroll" id="quick-emoji-bar"></div>
+            </div>
+
+            <div class="form-group">
+              <label id="lbl-add-name">Place / Spot Name *</label>
+              <input type="text" id="add-name" class="form-input" placeholder="e.g. Spot name, stall, or pandal" required />
+            </div>
+
+            <div class="form-group" id="group-add-club">
+              <label id="lbl-add-club">Organizer</label>
+              <input type="text" id="add-club" class="form-input" placeholder="e.g. Organizer / Committee (default: Organizer)" />
+            </div>
+
+            <div class="form-group" id="group-add-phone" style="display:none;">
+              <label id="lbl-add-phone">Phone Number (Optional)</label>
+              <input type="tel" id="add-phone" class="form-input" maxlength="20" placeholder="e.g. +91 98765 43210" />
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:700; color:#334155; margin:0;">District / Zone *</label>
+                <button type="button" id="btn-add-loc-finder" class="btn-location-finder-merge" onclick="autoDetectLocationAndLandmark('add')" title="Auto-detect location and nearest pujo pandals">
+                  <span>🧭 Location Finder</span>
+                </button>
+              </div>
+              <select id="add-zone" class="form-select" onchange="onAddDistrictChange()">
+                <option value="Kolkata">Kolkata</option>
+                <option value="North 24 Parganas">North 24 Parganas</option>
+                <option value="South 24 Parganas">South 24 Parganas</option>
+                <option value="Howrah">Howrah</option>
+                <option value="Hooghly">Hooghly (Chandannagar)</option>
+                <option value="Nadia">Nadia (Kalyani / Ranaghat)</option>
+                <option value="Murshidabad">Murshidabad</option>
+                <option value="Birbhum">Birbhum (Bolpur / Santiniketan)</option>
+                <option value="Purba Bardhaman">Purba Bardhaman (Burdwan)</option>
+                <option value="Paschim Bardhaman">Paschim Bardhaman (Durgapur / Asansol)</option>
+                <option value="Purba Medinipur">Purba Medinipur (Digha / Tamluk)</option>
+                <option value="Paschim Medinipur">Paschim Medinipur (Kharagpur)</option>
+                <option value="Jhargram">Jhargram</option>
+                <option value="Bankura">Bankura</option>
+                <option value="Purulia">Purulia</option>
+                <option value="Malda">Malda</option>
+                <option value="Uttar Dinajpur">Uttar Dinajpur</option>
+                <option value="Dakshin Dinajpur">Dakshin Dinajpur</option>
+                <option value="Jalpaiguri">Jalpaiguri</option>
+                <option value="Alipurduar">Alipurduar</option>
+                <option value="Cooch Behar">Cooch Behar</option>
+                <option value="Siliguri">Siliguri & North Bengal</option>
+                <option value="Darjeeling">Darjeeling & Kalimpong</option>
+                <option value="Other Bengal">Other Bengal</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:700; color:#334155; margin:0;">City / Area in District *</label>
+                <span style="font-size:10.5px; color:#64748b; font-weight:500;">(Type or select below)</span>
+              </div>
+              <div class="city-input-wrap">
+                <input 
+                  type="text" 
+                  id="add-city" 
+                  class="form-input" 
+                  list="add-city-datalist" 
+                  placeholder="Type or select City / Town / Area..." 
+                  autocomplete="off" 
+                  oninput="onCityInputChange('add')"
+                />
+                <datalist id="add-city-datalist"></datalist>
+              </div>
+              <div id="add-city-quick-picks" class="city-quick-picks-container"></div>
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="font-size:12px; font-weight:700; color:#334155; margin:0;">Landmark & Road Address *</label>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" id="btn-add-sync-address" class="btn-landmark-tool" onclick="syncAddressWithDistrictCity('add')" title="Set address same as City and District">
+                    🔄 Same as City/Dist
+                  </button>
+                  <button type="button" id="btn-add-nearest-landmark" class="btn-landmark-tool active" onclick="autoDetectLandmarkFromNearest('add')" title="Auto-fill based on nearest pujo pandal description">
+                    ✨ Nearest Landmark
+                  </button>
+                </div>
+              </div>
+              <input type="text" id="add-address" class="form-input" placeholder="e.g. Near Sreebhumi, VIP Road, Lake Town" />
+              <div id="add-landmark-suggestions" class="city-quick-picks-container" style="margin-top:6px;"></div>
+            </div>
+
+            <!-- Integrated Live Crowd & Wait Time Model (Manual + Automatic Density) -->
+            <div class="crowd-model-card">
+              <div class="crowd-model-header">
+                <strong>📊 Live Crowd &amp; Wait Time</strong>
+                <span class="crowd-mode-pill" id="add-crowd-mode-pill">Auto + Manual</span>
+              </div>
+              <div class="crowd-model-grid">
+                <div class="crowd-panel">
+                  <small class="crowd-panel-title">Manual Report</small>
+                  <select id="add-traffic" class="form-select" onchange="syncManualCrowdWait('add')">
+                    <option value="low" selected>🟢 Light Crowd</option>
+                    <option value="moderate">🟡 Moderate Crowd</option>
+                    <option value="heavy">🔴 High Crowd</option>
+                    <option value="jam">🔥 Very High / Jam</option>
+                  </select>
+                  <label class="crowd-wait-label">Wait (mins)
+                    <input type="number" id="add-wait" class="form-input" min="0" max="300" placeholder="0" value="0" />
+                  </label>
+                </div>
+                <div class="crowd-panel auto">
+                  <small class="crowd-panel-title">Auto Density</small>
+                  <div class="auto-crowd-readout" id="add-auto-crowd-badge">🟢 Light Crowd</div>
+                  <small class="auto-crowd-meta" id="add-auto-crowd-meta">0 nearby users · ~0 min</small>
+                  <button type="button" class="btn-sync-auto" onclick="applyAutoCrowdToForm('add')">Use Auto</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group" id="group-add-theme">
+              <label id="lbl-add-theme">Specialty / Theme / Attractions</label>
+              <input type="text" id="add-theme" class="form-input" placeholder="e.g. Specialty items, attractions, or theme" />
+            </div>
+
+            <div class="form-group">
+              <label id="lbl-add-desc">Short Description / Offerings</label>
+              <textarea id="add-desc" class="form-textarea" placeholder="Tell hoppers about timings, menu, rides, or special highlights..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label>Photo (Optional: Image URL or Device Photo)</label>
+              <div style="display:flex; gap:8px;">
+                <input type="text" id="add-img" class="form-input" placeholder="https://... or choose from device" style="flex:1;" />
+                <label for="add-img-file-input" class="btn-secondary" style="margin:0; font-size:11px; padding:8px 12px; cursor:pointer; display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                  📁 Device
+                </label>
+                <input type="file" id="add-img-file-input" accept="image/*" style="display:none;" onchange="handleAddPinPhotoFile(event)" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <button type="submit" id="btn-save-pin-spot" class="btn-festive" style="flex:1; justify-content:center; padding:12px; font-weight:800;">
+                📍 Save & Pin on Map
+              </button>
+              <button type="button" onclick="closeAddModal()" class="btn-secondary" style="padding:12px;">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div id="modal-cloud-sync" class="modal-overlay">
+        <div class="modal-card"><div class="modal-header"><h3>Cloud sync</h3><button class="close-btn" onclick="closeCloudModal()">✕</button></div>
+          <div class="modal-body"><p id="modal-cloud-status">Connecting…</p><p id="cloud-pandals-count"></p><p>Public catalog uses Firebase Firestore; private accounts use Supabase PostgreSQL. Edits appear after moderator approval.</p><button class="btn-festive" onclick="initCloudSync()">Reconnect</button></div>
+        </div>
+      </div>
+      <div id="modal-profile" class="modal-overlay">
+        <div class="modal-card puja-profile-modal"><div class="modal-header"><h3>My profile</h3><button class="close-btn" onclick="closeProfile()">✕</button></div>
+          <div class="modal-body puja-profile-body">
+            <div class="puja-profile-banner"><div id="profile-avatar-large">🪔</div><div><h3 id="profile-title">Puja Hopper</h3><p id="profile-email"></p><span id="profile-badge">New Hopper</span></div><button class="puja-secondary" onclick="signOutPuja()">Sign out</button></div>
+            <div class="puja-id-row"><div><small>Your unique account ID</small><code id="profile-uid"></code></div><button type="button" class="puja-secondary" onclick="copyPujaId()">Copy</button></div>
+            <div class="puja-profile-stats"><div><small>Earned points</small><strong id="profile-xp">0 XP</strong></div><div><small>Accepted</small><strong id="profile-approved">0</strong></div><div><small>Pending</small><strong id="profile-pending">0</strong></div></div>
+            <progress id="profile-progress" max="100" value="0"></progress><p id="profile-next" class="puja-muted"></p>
+            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div id="profile-avatar-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
+            <h3>Your achievements</h3><div id="profile-badges"></div>
+            <h3>Earn XP</h3><div class="puja-reward-grid"><span>New spot <b>+50</b></span><span>Photo <b>+15</b></span><span>Correction <b>+20</b></span><span>Crowd <b>+10</b></span><span>Queue <b>+10</b></span><span>Rating <b>+5</b></span><span>Duplicate <b>+20</b></span></div>
+            <p class="puja-muted">Only accepted contributions earn points. Open any spot to submit updates, or use Add Spot for a missing location.</p>
+            <div class="puja-actions"><button class="puja-primary" onclick="closeProfile();startPinningMode()">Add a spot</button><button class="puja-secondary" onclick="closeProfile();openContributorsModal()">Leaderboard</button></div>
+            <h3>Contribution history</h3><p id="profile-history-status" class="puja-muted"></p><div id="profile-history"></div>
+          </div>
+        </div>
+      </div>
+      <div id="modal-moderation" class="modal-overlay"><div class="modal-card puja-profile-modal"><div class="modal-header"><h3>Community moderation</h3><button class="close-btn" onclick="closeModeration()">✕</button></div><div class="modal-body puja-profile-body"><p class="puja-muted">Confirm accuracy and check for duplicates before approving. Approved content is published on the map; XP is recorded separately.</p><button class="puja-secondary" onclick="openModeration()">Refresh</button><div id="moderation-list"></div></div></div></div>
+      <!-- Modal 5: Admin Pandal Deletion Manager (Key User Requirement!) -->
+      <div id="modal-admin-manager" class="modal-overlay">
+        <div class="modal-card" style="max-width: 580px; max-height: 85vh; display: flex; flex-direction: column;">
+          <div class="modal-header" style="background: linear-gradient(135deg, #7f1d1d, #991b1b); color: #fff; padding: 14px 18px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 24px;">🛡️</span>
+              <div>
+                <h3 style="color:#fff; margin:0; font-size:15px;">Admin: Pandal Deletion Manager</h3>
+                <p style="color:#fecaca; font-size:11px; margin:2px 0 0 0;">Delete unwanted, test, or duplicate pandals in real-time</p>
+              </div>
+            </div>
+            <button class="close-btn" style="color:#fff;" onclick="closeAdminManagerModal()">✕</button>
+          </div>
+          <div class="modal-body" style="overflow-y: auto; flex: 1; padding: 16px;">
+            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 11.5px; color: #991b1b; line-height: 1.4;">
+              ⚠️ <b>Real-time Deletion:</b> Deleting a pandal removes it from the public catalog after the online database confirms the deletion.
+            </div>
+            <div style="margin-bottom: 12px; display: flex; gap: 8px;">
+              <input type="text" id="admin-manager-search" class="form-input" placeholder="Search pandals to delete by name, zone, or club..." oninput="renderAdminManagerList()" style="flex: 1;" />
+              <button type="button" onclick="renderAdminManagerList()" class="btn-secondary" style="padding: 8px 14px; font-size: 11px;">Refresh</button>
+            </div>
+            <div id="admin-manager-count-bar" style="font-size: 11.5px; font-weight: 700; color: #64748b; margin-bottom: 10px;">
+              Loading pandals...
+            </div>
+            <div id="admin-manager-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 6: Top Pandals Leaderboard -->
+      <div id="modal-leaderboard" class="modal-overlay">
+        <div class="modal-card" style="max-width: 520px; max-height: 85vh; display: flex; flex-direction: column;">
+          <div class="modal-header" style="background: linear-gradient(135deg, #d97706, #b45309); color: #fff; padding: 14px 18px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 24px;">🏆</span>
+              <div>
+                <h3 style="color:#fff; margin:0; font-size:15px;">Durga Puja Parikrama Leaderboard</h3>
+                <p style="color:#fef08a; font-size:11px; margin:2px 0 0 0;">Highest rated & most visited pujas across West Bengal</p>
+              </div>
+            </div>
+            <button class="close-btn" style="color:#fff;" onclick="closeLeaderboardModal()">✕</button>
+          </div>
+          <div class="modal-body" id="leaderboard-modal-body" style="overflow-y: auto; flex: 1; padding: 16px;"></div>
+        </div>
+      </div>
+
+      <!-- Modal 7: Highest Contributors -->
+      <div id="modal-contributors" class="modal-overlay">
+        <div class="modal-card" style="max-width: 500px; max-height: 85vh; display: flex; flex-direction: column;">
+          <div class="modal-header" style="background: linear-gradient(135deg, #7c3aed, #4f46e5); color: #fff; padding: 14px 18px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 24px;">👑</span>
+              <div>
+                <h3 style="color:#fff; margin:0; font-size:15px;">Top Community Contributors</h3>
+                <p style="color:#ddd6fe; font-size:11px; margin:2px 0 0 0;">Hoppers pinning & verifying Bengal pandals on live map</p>
+              </div>
+            </div>
+            <button class="close-btn" style="color:#fff;" onclick="closeContributorsModal()">✕</button>
+          </div>
+          <div class="modal-body" id="contributors-modal-body" style="overflow-y: auto; flex: 1; padding: 16px;"></div>
+        </div>
+      </div>
+
+      <!-- Modal 8: Calendar / Time / Festive Song -->
+      <div id="modal-panjika" class="modal-overlay">
+        <div class="modal-card" style="max-width: 480px;">
+          <div class="modal-header" style="background: linear-gradient(135deg, #b91c1c, #d97706); color: #fff; padding: 14px 18px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 24px;">🥁</span>
+              <div>
+                <h3 style="color:#fff; margin:0; font-size:15px;">Puja Panjika & Dhak Beats</h3>
+                <p style="color:#fef08a; font-size:11px; margin:2px 0 0 0;">Durga Puja 2026 Tithis & authentic Dhak sounds</p>
+              </div>
+            </div>
+            <button class="close-btn" style="color:#fff;" onclick="closePanjikaModal()">✕</button>
+          </div>
+          <div class="modal-body" style="padding: 18px;">
+            <!-- Audio Player Card with Real Dhak Audio -->
+            <div class="dhak-player-container" style="background: linear-gradient(135deg, #fff7ed, #fef2f2); border: 1.5px solid #fca5a5; border-radius: 16px; padding: 14px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(185, 28, 28, 0.08);">
+              <div class="dhak-player-top" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <div class="dhak-player-info" style="display: flex; align-items: center; gap: 10px;">
+                  <div class="dhak-icon-badge" id="panjika-dhak-icon-badge" style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #b91c1c, #d97706); display: flex; align-items: center; justify-content: center; font-size: 22px; color: #ffffff; box-shadow: 0 2px 8px rgba(185, 28, 28, 0.25); flex-shrink: 0;">🥁</div>
+                  <div>
+                    <h4 style="margin: 0; font-size: 13.5px; font-weight: 800; color: #991b1b;">Traditional Bengal Dhak Beats</h4>
+                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #7f1d1d;" id="panjika-dhak-label">Status: Muted</p>
+                    <div class="dhak-visualizer-bars" id="dhak-visualizer-bars" title="Audio Equalizer" style="display: flex; align-items: flex-end; gap: 2.5px; height: 18px; margin-top: 4px;">
+                      <div class="dhak-bar" style="width: 3.5px; height: 4px; background: #dc2626; border-radius: 3px;"></div>
+                      <div class="dhak-bar" style="width: 3.5px; height: 4px; background: #dc2626; border-radius: 3px;"></div>
+                      <div class="dhak-bar" style="width: 3.5px; height: 4px; background: #dc2626; border-radius: 3px;"></div>
+                      <div class="dhak-bar" style="width: 3.5px; height: 4px; background: #dc2626; border-radius: 3px;"></div>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" onclick="toggleFestiveSong()" id="btn-panjika-dhak-toggle" class="btn-festive" style="padding: 9px 16px; font-size: 12px; font-weight: 800; border-radius: 8px; border: none; cursor: pointer; background: linear-gradient(135deg, #b91c1c, #d97706); color: #fff; box-shadow: 0 2px 8px rgba(185, 28, 28, 0.3);">
+                  ▶ Play Dhak
+                </button>
+              </div>
+
+              <!-- Dhak Beats Track Selection (Beat 1 & Beat 2) -->
+              <div class="dhak-track-selector" style="display: flex; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #fecaca;">
+                <button type="button" class="dhak-track-pill active-track" id="btn-dhak-track-0" onclick="selectDhakTrack(0)" title="Switch to Track 1" style="flex: 1; border-radius: 10px; padding: 7px 10px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; border: 1.5px solid #7f1d1d; background: linear-gradient(135deg, #b91c1c, #991b1b); color: #ffffff; box-shadow: 0 2px 6px rgba(185, 28, 28, 0.25); text-align: left;">
+                  <span style="font-weight: 800;">🥁 Beat 1: Sharadotsav</span>
+                  <span class="track-subtitle" style="font-size: 9.5px; opacity: 0.9; font-weight: 500; margin-top: 2px;">Classic Dhak & Kanshi</span>
+                </button>
+                <button type="button" class="dhak-track-pill" id="btn-dhak-track-1" onclick="selectDhakTrack(1)" title="Switch to Track 2" style="flex: 1; border-radius: 10px; padding: 7px 10px; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; border: 1px solid #fecaca; background: #ffffff; color: #991b1b; text-align: left;">
+                  <span style="font-weight: 800;">🥁 Beat 2: Traditional</span>
+                  <span class="track-subtitle" style="font-size: 9.5px; opacity: 0.85; font-weight: 500; margin-top: 2px;">Deep resonance rhythm</span>
+                </button>
+              </div>
+
+              <!-- Dhak Volume & Loop Controls -->
+              <div class="dhak-controls-row" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px;">
+                <div class="dhak-vol-container" style="display: flex; align-items: center; gap: 8px; flex: 1;">
+                  <span class="dhak-vol-label" style="font-size: 11.5px; color: #7f1d1d; font-weight: 800;">🔊 Vol:</span>
+                  <input type="range" class="dhak-vol-slider" id="dhak-vol-slider" min="0" max="1" step="0.05" value="0.8" oninput="setDhakVolume(this.value)" title="Dhak beats volume" style="flex: 1; max-width: 140px; height: 6px; border-radius: 5px; accent-color: #dc2626; cursor: pointer;" />
+                </div>
+                <span style="font-size: 10.5px; color: #991b1b; font-weight: 700; background: #fee2e2; border: 1px solid #fecaca; padding: 3px 8px; border-radius: 6px;">🔁 Seamless Loop</span>
+              </div>
+            </div>
+
+            <!-- Hidden Audio Element for Bengal Dhak Tracks -->
+            <audio id="dhak-audio-player" preload="auto" loop src="mythologychallengeryt-durga-puja-dhak-sound-125241.mp3"></audio>
+
+            <!-- Puja Tithi Schedule -->
+            <h4 style="font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 10px;">Sharadotsav 2026 Tithi Calendar</h4>
+            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+              <div style="background: #f8fafc; border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div><strong>Mahalaya</strong> <span style="color: #64748b;">(Tarpan & Chokhudan)</span></div>
+                <span style="background: #e2e8f0; color: #334155; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 10.5px;">Oct 10</span>
+              </div>
+              <div style="background: #f8fafc; border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div><strong>Maha Sasthi</strong> <span style="color: #64748b;">(Bodhan & Amantran)</span></div>
+                <span style="background: #fef08a; color: #854d0e; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 10.5px;">Oct 16</span>
+              </div>
+              <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div><strong>Maha Saptami</strong> <span style="color: #1e40af;">(Kola Bou Snan)</span></div>
+                <span style="background: #dbeafe; color: #1e40af; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 10.5px;">Oct 17</span>
+              </div>
+              <div style="background: #fdf2f8; border: 1px solid #fbcfe8; border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div><strong>Maha Ashtami & Sandhi Puja</strong> <span style="color: #9d174d;">(Kumari Puja)</span></div>
+                <span style="background: #fce7f3; color: #9d174d; font-weight: 800; padding: 2px 8px; border-radius: 6px; font-size: 10.5px;">Oct 18</span>
+              </div>
+              <div style="background: #f8fafc; border: 1px solid var(--border-light); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div><strong>Maha Nabami</strong> <span style="color: #64748b;">(Homa & Dhunuchi Dance)</span></div>
+                <span style="background: #e2e8f0; color: #334155; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 10.5px;">Oct 19</span>
+              </div>
+              <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div><strong>Bijoya Dashami</strong> <span style="color: #b45309;">(Sindoor Khela & Visarjan)</span></div>
+                <span style="background: #fef3c7; color: #b45309; font-weight: 800; padding: 2px 8px; border-radius: 6px; font-size: 10.5px;">Oct 20</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 9: Pet Pujo — Food, Sweets & Groceries Finder -->
+      <div id="modal-pet-pujo" class="modal-overlay">
+        <div class="modal-card" style="max-width: 620px; max-height: 88vh; display: flex; flex-direction: column;">
+          <div class="modal-header" style="background: linear-gradient(135deg, #c2410c, #ea580c); color: #fff; padding: 14px 18px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 26px;">🍛</span>
+              <div>
+                <h3 style="color:#fff; margin:0; font-size:16px;">Pet Pujo — Food, Sweets & Groceries</h3>
+                <p style="color:#ffedd5; font-size:11px; margin:2px 0 0 0;">Iconic Kolkata Biryani, Rolls, Heritage Mishti & 24x7 Refreshments</p>
+              </div>
+            </div>
+            <button class="close-btn" style="color:#fff;" onclick="closePetPujoModal()">✕</button>
+          </div>
+          <div class="modal-body" style="overflow-y: auto; flex: 1; padding: 16px;">
+            <!-- Search & Map Layer Toggle -->
+            <div style="margin-bottom: 12px; display: flex; gap: 8px;">
+              <input type="text" id="pet-pujo-search" class="form-input" placeholder="Search biryani, kathi roll, sandesh, water, grocery..." oninput="renderPetPujoList()" style="flex: 1;" />
+              <button type="button" onclick="toggleMapFoodLayer()" id="btn-toggle-food-layer" class="btn-secondary" style="font-size: 11px; padding: 8px 12px; white-space: nowrap;">
+                🗺️ Food on Map
+              </button>
+            </div>
+
+            <!-- Category Chips -->
+            <div class="pet-pujo-chips" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;">
+              <button class="filter-chip active" data-pujo-cat="all" onclick="filterPetPujoCat('all', this)">🍽️ All Places (20+)</button>
+              <button class="filter-chip" data-pujo-cat="restaurant" onclick="filterPetPujoCat('restaurant', this)">🍛 Biryani & Restaurants</button>
+              <button class="filter-chip" data-pujo-cat="streetfood" onclick="filterPetPujoCat('streetfood', this)">🌯 Street Food & Rolls</button>
+              <button class="filter-chip" data-pujo-cat="mishti" onclick="filterPetPujoCat('mishti', this)">🍬 Heritage Mishti</button>
+              <button class="filter-chip" data-pujo-cat="grocery" onclick="filterPetPujoCat('grocery', this)">🛒 Grocery & Water</button>
+            </div>
+
+            <div id="pet-pujo-count-bar" style="font-size: 11.5px; font-weight: 700; color: #64748b; margin-bottom: 10px;">
+              Loading culinary hotspots...
+            </div>
+
+            <div id="pet-pujo-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal 10: Important Medical & Emergency Services -->
+      <div id="modal-medical" class="modal-overlay">
+        <div class="modal-card" style="max-width: 620px; max-height: 88vh; display: flex; flex-direction: column;">
+          <div class="modal-header" style="background: linear-gradient(135deg, #991b1b, #b91c1c); color: #fff; padding: 14px 18px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 26px;">🏥</span>
+              <div>
+                <h3 style="color:#fff; margin:0; font-size:16px;">Important Medical & Emergency Services</h3>
+                <p style="color:#fecaca; font-size:11px; margin:2px 0 0 0;">24x7 Pharmacies, Emergency Hospitals, Trauma Units & Direct Helplines</p>
+              </div>
+            </div>
+            <button class="close-btn" style="color:#fff;" onclick="closeMedicalModal()">✕</button>
+          </div>
+          <div class="modal-body" style="overflow-y: auto; flex: 1; padding: 16px;">
+            <!-- SOS Emergency Quick Call Banner -->
+            <div class="medical-sos-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px;">
+              <a href="tel:108" class="sos-call-card" style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 12px; padding: 10px; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🚑</span>
+                <div>
+                  <strong style="color: #991b1b; font-size: 13px; display: block;">108 / 102</strong>
+                  <span style="font-size: 10px; color: #7f1d1d;">Ambulance</span>
+                </div>
+              </a>
+              <a href="tel:100" class="sos-call-card" style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 10px; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">👮</span>
+                <div>
+                  <strong style="color: #1e40af; font-size: 13px; display: block;">100 / 112</strong>
+                  <span style="font-size: 10px; color: #1e3a8a;">Police SOS</span>
+                </div>
+              </a>
+              <a href="tel:03322143230" class="sos-call-card" style="background: #fdf2f8; border: 1.5px solid #fbcfe8; border-radius: 12px; padding: 10px; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🚨</span>
+                <div>
+                  <strong style="color: #9d174d; font-size: 12px; display: block;">033-2214-3230</strong>
+                  <span style="font-size: 10px; color: #831843;">Lalbazar Puja</span>
+                </div>
+              </a>
+              <a href="tel:1090" class="sos-call-card" style="background: #f5f3ff; border: 1.5px solid #ddd6fe; border-radius: 12px; padding: 10px; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 22px;">🌸</span>
+                <div>
+                  <strong style="color: #6d28d9; font-size: 13px; display: block;">1090</strong>
+                  <span style="font-size: 10px; color: #5b21b6;">Women Safety</span>
+                </div>
+              </a>
+            </div>
+
+            <!-- Search & Map Layer Toggle -->
+            <div style="margin-bottom: 12px; display: flex; gap: 8px;">
+              <input type="text" id="medical-search" class="form-input" placeholder="Search pharmacy, medicine shop, hospital, SSKM..." oninput="renderMedicalList()" style="flex: 1;" />
+              <button type="button" onclick="toggleMapMedicalLayer()" id="btn-toggle-medical-layer" class="btn-secondary" style="font-size: 11px; padding: 8px 12px; white-space: nowrap;">
+                🗺️ Medical on Map
+              </button>
+            </div>
+
+            <!-- Filter Chips -->
+            <div class="medical-chips" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;">
+              <button class="filter-chip active" data-med-cat="all" onclick="filterMedicalCat('all', this)">🏥 All Services (16+)</button>
+              <button class="filter-chip" data-med-cat="pharmacy" onclick="filterMedicalCat('pharmacy', this)">💊 24x7 Pharmacies</button>
+              <button class="filter-chip" data-med-cat="hospital" onclick="filterMedicalCat('hospital', this)">🚑 Emergency Hospitals</button>
+              <button class="filter-chip" data-med-cat="helpline" onclick="filterMedicalCat('helpline', this)">📞 Helplines</button>
+            </div>
+
+            <div id="medical-count-bar" style="font-size: 11.5px; font-weight: 700; color: #64748b; margin-bottom: 10px;">
+              Locating medical centers...
+            </div>
+
+            <div id="medical-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================
+           LOCATION PICKER MODAL (for Route A & B selection)
+           ================================================================ -->
+      <div id="modal-location-picker" class="modal-overlay loc-picker-modal">
+        <div class="modal-card loc-picker-card">
+          <div class="modal-header">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span id="loc-picker-modal-icon" style="font-size:20px;">📍</span>
+              <div>
+                <h3 style="margin:0; font-size:15px; font-weight:800; color:#0f172a;" id="loc-picker-modal-title">Choose Origin (Location A)</h3>
+                <p style="margin:0; font-size:11px; color:#64748b;">Search pandals, food spots, hospitals or enter custom address</p>
+              </div>
+            </div>
+            <button class="close-btn" onclick="closeLocationPicker()">✕</button>
+          </div>
+
+          <div class="modal-body" style="padding:0;">
+            <!-- Search Bar -->
+            <div style="padding:14px 16px 0;">
+              <div style="position:relative;">
+                <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px;">🔍</span>
+                <input type="text" id="loc-picker-search" class="form-input"
+                  style="padding-left:36px; border-radius:12px; font-size:13px;"
+                  placeholder="Search pandal name, zone, food place..."
+                  oninput="renderLocationPickerList()" />
+              </div>
+            </div>
+
+            <!-- Category Tabs -->
+            <div style="display:flex; gap:6px; padding:10px 16px; overflow-x:auto; border-bottom:1px solid #f1f5f9;">
+              <button type="button" class="loc-cat-tab active" data-cat="all" onclick="switchLocPickerCat('all', this)">🌟 All</button>
+              <button type="button" class="loc-cat-tab" data-cat="gps" onclick="switchLocPickerCat('gps', this)">📍 GPS</button>
+              <button type="button" class="loc-cat-tab" data-cat="pandal" onclick="switchLocPickerCat('pandal', this)">🪔 Pandals</button>
+              <button type="button" class="loc-cat-tab" data-cat="food" onclick="switchLocPickerCat('food', this)">🍛 Food</button>
+              <button type="button" class="loc-cat-tab" data-cat="medical" onclick="switchLocPickerCat('medical', this)">🏥 Medical</button>
+              <button type="button" class="loc-cat-tab" data-cat="custom" onclick="switchLocPickerCat('custom', this)">✏️ Custom</button>
+            </div>
+
+            <!-- Custom Input Section (hidden by default) -->
+            <div id="loc-picker-custom-section" style="display:none; padding:14px 16px; border-bottom:1px solid #f1f5f9;">
+              <p style="font-size:12px; font-weight:700; color:#334155; margin-bottom:8px;">Enter a custom place name or address:</p>
+              <input type="text" id="loc-picker-custom-input" class="form-input"
+                style="border-radius:12px; font-size:13px; margin-bottom:8px;"
+                placeholder="e.g. Kolkata Airport, Howrah Station..." />
+              <p style="font-size:11px; color:#64748b; margin-bottom:8px;">Enter lat,lng coordinates (optional):</p>
+              <div style="display:flex; gap:8px; margin-bottom:10px;">
+                <input type="number" id="loc-picker-custom-lat" class="form-input" step="0.000001"
+                  style="flex:1; border-radius:12px; font-size:12px;" placeholder="Latitude (e.g. 22.5726)" />
+                <input type="number" id="loc-picker-custom-lng" class="form-input" step="0.000001"
+                  style="flex:1; border-radius:12px; font-size:12px;" placeholder="Longitude (e.g. 88.3639)" />
+              </div>
+              <button type="button" class="btn-festive" onclick="confirmCustomLocation()" style="width:100%; justify-content:center; padding:11px; font-weight:800;">
+                ✅ Use This Location
+              </button>
+            </div>
+
+            <!-- List of Locations -->
+            <div id="loc-picker-list" style="max-height:360px; overflow-y:auto; padding:8px 10px;">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Map Picker Mode Banner (for picking A or B by tapping map) -->
+      <div id="map-picker-banner" style="display:none; position:fixed; bottom:80px; left:50%; transform:translateX(-50%); z-index:9999; background:linear-gradient(135deg, #7c3aed, #4f46e5); color:#fff; border-radius:18px; padding:12px 20px; display:none; align-items:center; gap:12px; box-shadow:0 8px 24px rgba(0,0,0,0.3); backdrop-filter:blur(12px);">
+        <span style="font-size:20px; animation:bounce 1s infinite;">📍</span>
+        <div>
+          <strong style="display:block; font-size:13px; font-weight:800;" id="map-picker-banner-title">Tap Map to Set Location A</strong>
+          <span style="font-size:11px; opacity:0.9;">Tap anywhere on the map to pin your location</span>
+        </div>
+        <button type="button" onclick="cancelMapPickerMode()" style="background:rgba(255,255,255,0.2); color:#fff; border:none; padding:6px 14px; border-radius:10px; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap;">
+          ✕ Cancel
+        </button>
+      </div>
+
+      <!-- Mapbox Styles & 3D City View Modal -->
+      <div id="modal-map-styles" class="modal-overlay">
+        <div class="modal-card modal-map-styles-card">
+          <div class="modal-header">
+            <div class="modal-title-with-badge">
+              <h3>🗺️ Map Types & 3D Perspective</h3>
+              <span class="badge-mapbox-live">Mapbox GL v3</span>
+            </div>
+            <button class="btn-close-modal" onclick="closeMapStylesModal()" title="Close">✕</button>
+          </div>
+          <div class="modal-body map-styles-modal-body">
+            <!-- 3D Master Mode Toggle Card -->
+            <div class="master-3d-card" id="master-3d-card">
+              <div class="master-3d-info">
+                <div class="master-3d-icon-badge">🏙️</div>
+                <div>
+                  <div class="master-3d-title-row">
+                    <strong class="master-3d-title">3D City & Elevation Perspective</strong>
+                    <span class="badge-3d-status" id="badge-3d-status">OFF</span>
+                  </div>
+                  <p class="master-3d-desc">Extruded 3D skyscrapers, pandal canopies, elevation contours & 60° tilt.</p>
+                </div>
+              </div>
+              <label class="switch-toggle-wrap" title="Toggle 3D View">
+                <input type="checkbox" id="switch-3d-mode" onchange="handle3DSwitchChange(this.checked)" />
+                <span class="switch-toggle-slider"></span>
+              </label>
+            </div>
+
+            <!-- Section Title -->
+            <div class="styles-grid-header">
+              <span class="styles-section-title">Select Cartography Style</span>
+              <span class="styles-counter-tag">7 High-Definition Styles</span>
+            </div>
+
+            <!-- 7 Mapbox Styles Grid (Populated dynamically and statically backed) -->
+            <div class="mapbox-styles-grid" id="mapbox-styles-grid">
+              <!-- Populated via renderMapStylesCards() in app.js -->
+            </div>
+          </div>
+          <div class="modal-footer map-styles-footer">
+            <span class="styles-footer-sync-note">✨ All routes, markers & pandals remain live across styles</span>
+            <button type="button" class="btn-styles-done" onclick="closeMapStylesModal()">Done</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Mapbox GL JS (CDN) -->
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.js"></script>
+
+    <!-- Firebase SDK (Compat Version for Vanilla JS & Zero Bundlers) -->
+
+    <!-- Pure Vanilla Application Logic -->
+    <script src="./account-config.js"></script>
+    <script src="./app.js?v=22.0"></script>
+    <script src="./accounts.js?v=2"></script>
+  </body>
+</html>

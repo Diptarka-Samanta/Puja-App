@@ -1,0 +1,3 @@
+project_id = "puja-user-db"
+[functions.puja-accounts]
+verify_jwt = false

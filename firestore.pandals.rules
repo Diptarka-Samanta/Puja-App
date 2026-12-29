@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function admin() { return verified() && request.auth.token.admin == true; }
+    function validLocation(loc) {
+      return loc is map
+        && loc.lat is number && loc.lat >= -90 && loc.lat <= 90
+        && loc.lng is number && loc.lng >= -180 && loc.lng <= 180;
+    }
+    function validPandalCreate(id) {
+      return signedIn()
+        && id.matches('^pandal-custom-[A-Za-z0-9_-]{1,120}$')
+        && request.resource.data.contributorUid == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 300
+        && validLocation(request.resource.data.location);
+    }
+    function validPandalCommunityUpdate() {
+      return signedIn()
+        && (!('contributorUid' in resource.data) || request.resource.data.contributorUid == resource.data.contributorUid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name','theme','zone','city','pujaName','phone','address','description',
+          'category','customEmoji','icon',
+          'trafficLevel','estimatedQueueMins','crowdUpdatedAt',
+          'thumbnail','images','userPhotos','photosPostedCount',
+          'userRatings','rating','reviewCount','ratingCount',
+          'initialBaseRating','initialReviewCount'
+        ])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 300))
+        && (!('estimatedQueueMins' in request.resource.data) || (request.resource.data.estimatedQueueMins is number && request.resource.data.estimatedQueueMins >= 0 && request.resource.data.estimatedQueueMins <= 600))
+        && (!('trafficLevel' in request.resource.data) || request.resource.data.trafficLevel in ['low','moderate','heavy','jam']);
+    }
+    match /pandals/{id} {
+      allow read: if true;
+      allow create: if admin() || validPandalCreate(id);
+      allow update: if admin() || validPandalCommunityUpdate();
+      allow delete: if admin() || (signedIn() && resource.data.contributorUid == request.auth.uid);
+    }
+    match /deleted_pandals/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+    match /submissions/{id} {
+      allow get: if admin() || (signedIn() && (resource == null || resource.data.uid == request.auth.uid));
+      allow list: if admin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid','type','targetId','targetName','authorName','avatar','payload','status','rewarded','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.type in ['new','photo','edit','crowd','queue','review','duplicate']
+        && (!(request.resource.data.type in ['review','duplicate'])
+            || id == request.auth.uid + '_' + request.resource.data.type + '_' + request.resource.data.targetId)
+        && request.resource.data.targetId is string && request.resource.data.targetId.size() <= 140
+        && request.resource.data.targetName is string && request.resource.data.targetName.size() <= 150
+        && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 48
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 16
+        && request.resource.data.payload is map
+        && request.resource.data.status == 'pending'
+        && request.resource.data.rewarded == false
+        && request.resource.data.createdAt == request.time;
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','moderatedAt','moderatedBy','rewarded'])
+        && ((resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'] && request.resource.data.moderatedBy == request.auth.uid && request.resource.data.moderatedAt == request.time && request.resource.data.rewarded == false)
+        || (resource.data.status in ['approved','rejected'] && request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rewarded']) && request.resource.data.rewarded == true));
+      allow delete: if false;
+    }
+    // In particular, old users/admins password-hash collections are no longer accessible.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

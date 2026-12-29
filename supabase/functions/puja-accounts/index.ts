@@ -1,0 +1,274 @@
+// Supabase Edge Function. Firebase ID tokens are checked inside this function.
+// Deploy with gateway verify_jwt=false, NOT with authentication removed.
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
+import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from "npm:jose@5.10.0";
+const PROJECT = "pujo-parikrama-d047a";
+const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
+const AVATARS = ["🪔","🌺","🌸","🐚","🦚","🐯","🦉","🌙","⭐","🎨","🧭","👤"];
+const REWARDS: Record<string,number> = {new:50,photo:15,edit:20,crowd:10,queue:10,review:5,duplicate:20};
+const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS", "Cache-Control":"no-store" };
+const out = (data: unknown, status=200) => new Response(JSON.stringify(data),{status,headers:{...cors,"Content-Type":"application/json"}});
+const text = (v:unknown,n=150) => typeof v==="string" ? v.replace(/[<>"'&`\\\u0000-\u001f\u007f]/g," ").trim().slice(0,n) : "";
+const validId = (v: unknown,n=140) => typeof v==="string" && v.length<=n && /^[A-Za-z0-9_-]+$/.test(v);
+const validEmail = (v: unknown) => typeof v==="string" && v.trim().length<=160 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+const normEmail = (v: string) => v.trim().toLowerCase();
+const toHex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+async function sha256Hex(value: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return toHex(new Uint8Array(buf));
+}
+function safeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+function generateOtpCode(): string {
+  const arr = new Uint32Array(1);
+  const limit = 4294000000;
+  let n = 0;
+  do { crypto.getRandomValues(arr); n = arr[0]; } while (n >= limit);
+  return String(n % 1000000).padStart(6, "0");
+}
+function generateToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return toHex(bytes);
+}
+async function sendOtpEmail(email: string, code: string, displayName: string): Promise<{ok:boolean;error?:string;status?:number}> {
+  const apiKey = Deno.env.get("BREVO_API_KEY");
+  const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL");
+  if (!apiKey || !senderEmail) {
+    return { ok: false, status: 503, error: "Email OTP service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL to Supabase Edge Function secrets." };
+  }
+  const senderName = Deno.env.get("BREVO_SENDER_NAME") || "Pandal Hopper";
+  const safeName = text(displayName, 48) || "Puja Hopper";
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: senderName, email: senderEmail },
+      to: [{ email, name: safeName }],
+      subject: `Your Pandal Hopper verification code: ${code}`,
+      textContent: `Namaskar ${safeName},\n\nYour email verification code for Pandal Hopper is:\n\n${code}\n\nEnter this code to continue creating your account and set your password. This code expires in 10 minutes.\n\nIf you did not request this, you can safely ignore this email.`,
+      htmlContent: `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:28px;background:#fffaf3;border:1px solid #e5cbb8;border-radius:16px;color:#3e2026"><h2 style="margin:0 0 8px;color:#911e25">🪔 Pandal Hopper</h2><p style="margin:0 0 18px;font-size:15px">Namaskar <strong>${safeName}</strong>,</p><p style="margin:0 0 12px;font-size:14px;color:#5c4440">Use this 6-digit code to verify your email and continue creating your account:</p><div style="margin:18px 0;padding:16px;background:#fff;border:2px dashed #c48366;border-radius:12px;text-align:center;font-size:32px;font-weight:800;letter-spacing:8px;color:#911e25">${code}</div><p style="margin:16px 0 0;font-size:12px;color:#78635c">This code expires in 10 minutes. If you didn’t request this, you can ignore this email.</p></div>`
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("Brevo email failed", res.status, errText.slice(0, 300));
+    let detail = "";
+    try { detail = text(JSON.parse(errText)?.message, 180); } catch {}
+    if (res.status === 401) {
+      return { ok: false, status: 502, error: "Brevo rejected the API key. Double-check BREVO_API_KEY in Supabase Secrets." };
+    }
+    return { ok: false, status: 502, error: detail ? `Email delivery failed: ${detail}` : "Could not send verification email. Check BREVO_API_KEY and BREVO_SENDER_EMAIL settings." };
+  }
+  return { ok: true };
+}
+async function getFirebaseAccessToken(): Promise<string> {
+  const raw = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON");
+  if (!raw) throw Object.assign(Error("Account creation service is not configured yet. Add FIREBASE_SERVICE_ACCOUNT_JSON to Supabase Edge Function secrets."), { status: 503 });
+  let sa: any;
+  try { sa = JSON.parse(raw); } catch { throw Object.assign(Error("Invalid FIREBASE_SERVICE_ACCOUNT_JSON secret."), { status: 503 }); }
+  if (!sa?.client_email || !sa?.private_key) throw Object.assign(Error("FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key."), { status: 503 });
+  const key = await importPKCS8(sa.private_key, "RS256");
+  const now = Math.floor(Date.now() / 1000);
+  const assertion = await new SignJWT({ scope: "https://www.googleapis.com/auth/identitytoolkit" })
+    .setProtectedHeader({ alg: "RS256", typ: "JWT" })
+    .setIssuer(sa.client_email)
+    .setSubject(sa.client_email)
+    .setAudience("https://oauth2.googleapis.com/token")
+    .setIssuedAt(now)
+    .setExpirationTime(now + 3600)
+    .sign(key);
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    console.error("Google OAuth token exchange failed", res.status);
+    throw Object.assign(Error("Could not authenticate with Firebase Admin service."), { status: 502 });
+  }
+  return data.access_token;
+}
+async function createFirebaseUser(email: string, password: string, displayName: string): Promise<string> {
+  const accessToken = await getFirebaseAccessToken();
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, displayName, emailVerified: true })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = data?.error?.message || "";
+    if (code.includes("EMAIL_EXISTS")) throw Object.assign(Error("An account with this email already exists. Switch to Sign in or reset your password."), { status: 409 });
+    if (code.includes("CONFIGURATION_NOT_FOUND")) throw Object.assign(Error("Firebase Authentication is not enabled yet. Open Firebase Console → Authentication → Get started, and enable Email/Password."), { status: 503 });
+    if (code.includes("WEAK_PASSWORD")) throw Object.assign(Error("Choose a stronger password (at least 8 characters)."), { status: 400 });
+    if (code.includes("INVALID_EMAIL")) throw Object.assign(Error("Enter a valid email address."), { status: 400 });
+    console.error("Firebase createUser failed", res.status, code);
+    throw Object.assign(Error("Could not create account right now. Check Firebase Authentication settings."), { status: 502 });
+  }
+  if (!data.localId) throw Object.assign(Error("Firebase did not return a user ID."), { status: 502 });
+  return data.localId;
+}
+const profileOut = (p:any) => ({uid:p.uid,displayName:p.display_name,avatar:p.avatar});
+const receiptOut = (r:any) => ({id:r.submission_id,uid:r.uid,type:r.contribution_type,targetId:r.pandal_id,targetName:r.target_name,status:r.status,points:r.points,createdAt:{seconds:Math.floor(Date.parse(r.created_at)/1000)||0}});
+const required = (r:any) => { if(r.error) throw Error("Database operation failed"); return r.data; };
+Deno.serve(async (req) => {
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+  if(req.method!=="POST")return out({error:"POST required"},405);
+  try {
+    if(Number(req.headers.get("content-length")||0)>150000)return out({error:"Request too large"},413);
+    const raw=await req.text(); if(raw.length>150000)return out({error:"Request too large"},413);
+    let body:any; try{body=JSON.parse(raw);}catch{return out({error:"Invalid JSON"},400);}
+    if(!body||typeof body!=="object")return out({error:"Invalid request"},400);
+    const secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Object.values(JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}"))[0] as string;
+    const db=createClient(Deno.env.get("SUPABASE_URL")!,secret,{auth:{persistSession:false,autoRefreshToken:false}});
+    // Only public nicknames, avatar and approved XP are visible on leaderboard.
+    if(body.action==="leaderboard"){
+      const rows=required(await db.from("puja_leaderboard").select("display_name,avatar,xp,approved").order("xp",{ascending:false}).limit(50));
+      return out({rows:rows.map((r:any)=>({displayName:r.display_name,avatar:r.avatar,xp:Number(r.xp),approved:Number(r.approved)}))});
+    }
+    // Step 1: Send 6-digit email verification code (no password yet).
+    if(body.action==="send-otp"){
+      if(!validEmail(body.email))return out({error:"Enter a valid email address."},400);
+      const email=normEmail(body.email);
+      const displayName=text(body.displayName,48);
+      if(!displayName)return out({error:"Enter your display name first."},400);
+      const existing=required(await db.from("email_otps").select("last_sent_at").eq("email",email).maybeSingle());
+      if(existing?.last_sent_at){
+        const elapsed=Date.now()-Date.parse(existing.last_sent_at);
+        if(Number.isFinite(elapsed)&&elapsed<45000){
+          const wait=Math.ceil((45000-elapsed)/1000);
+          return out({error:`Please wait ${wait}s before requesting another code.`},429);
+        }
+      }
+      const code=generateOtpCode();
+      const salt=toHex(crypto.getRandomValues(new Uint8Array(16)));
+      const codeHash=await sha256Hex(`${salt}:${email}:${code}`);
+      const now=new Date();
+      const expiresAt=new Date(now.getTime()+10*60*1000).toISOString();
+      const sent=await sendOtpEmail(email,code,displayName);
+      if(!sent.ok)return out({error:sent.error||"Could not send verification email."},sent.status||502);
+      required(await db.from("email_otps").upsert({
+        email,
+        display_name:displayName,
+        code_hash:codeHash,
+        code_salt:salt,
+        expires_at:expiresAt,
+        attempts:0,
+        verified_token_hash:null,
+        verified_expires_at:null,
+        last_sent_at:now.toISOString()
+      },{onConflict:"email"}));
+      return out({ok:true,email,expiresInSeconds:600});
+    }
+    // Step 2: Verify the 6-digit code and return a short-lived token to unlock the password step.
+    if(body.action==="verify-otp"){
+      if(!validEmail(body.email))return out({error:"Enter a valid email address."},400);
+      const email=normEmail(body.email);
+      const code=typeof body.code==="string"?body.code.trim():"";
+      if(!/^\d{6}$/.test(code))return out({error:"Enter the 6-digit code sent to your email."},400);
+      const row=required(await db.from("email_otps").select("*").eq("email",email).maybeSingle());
+      if(!row)return out({error:"No active verification code found. Request a new code."},400);
+      if(Date.parse(row.expires_at)<=Date.now())return out({error:"This code has expired. Request a new code."},400);
+      if(row.attempts>=5)return out({error:"Too many incorrect attempts. Request a new code."},429);
+      const expected=await sha256Hex(`${row.code_salt}:${email}:${code}`);
+      if(!safeEqual(expected,row.code_hash)){
+        await db.from("email_otps").update({attempts:row.attempts+1}).eq("email",email);
+        const left=Math.max(0,4-row.attempts);
+        return out({error:left>0?`Invalid code. ${left} attempt${left===1?"":"s"} remaining.`:"Too many incorrect attempts. Request a new code."},400);
+      }
+      const verificationToken=generateToken();
+      const tokenHash=await sha256Hex(`${row.code_salt}:${email}:token:${verificationToken}`);
+      const verifiedExpiresAt=new Date(Date.now()+15*60*1000).toISOString();
+      required(await db.from("email_otps").update({
+        verified_token_hash:tokenHash,
+        verified_expires_at:verifiedExpiresAt
+      }).eq("email",email));
+      return out({ok:true,verificationToken,displayName:row.display_name});
+    }
+    // Step 3: Create the verified Firebase Auth user using the password + proof token.
+    if(body.action==="complete-signup"){
+      if(!validEmail(body.email))return out({error:"Enter a valid email address."},400);
+      const email=normEmail(body.email);
+      const verificationToken=typeof body.verificationToken==="string"?body.verificationToken.trim():"";
+      const password=typeof body.password==="string"?body.password:"";
+      if(!verificationToken||verificationToken.length<32)return out({error:"Verify your email code before setting a password."},400);
+      if(password.length<8||password.length>128)return out({error:"Password must be between 8 and 128 characters."},400);
+      const row=required(await db.from("email_otps").select("*").eq("email",email).maybeSingle());
+      if(!row||!row.verified_token_hash||!row.verified_expires_at)return out({error:"Verify your email code first."},400);
+      if(Date.parse(row.verified_expires_at)<=Date.now())return out({error:"Verification expired. Request a new code."},400);
+      const expectedTokenHash=await sha256Hex(`${row.code_salt}:${email}:token:${verificationToken}`);
+      if(!safeEqual(expectedTokenHash,row.verified_token_hash))return out({error:"Invalid verification session. Start again."},400);
+      let uid:string;
+      try {
+        uid=await createFirebaseUser(email,password,row.display_name||"Puja Hopper");
+      } catch(err:any) {
+        return out({error:err?.message||"Could not create account."},err?.status||502);
+      }
+      await db.from("email_otps").delete().eq("email",email);
+      await db.from("profiles").upsert({uid,display_name:text(row.display_name,48)||"Puja Hopper",avatar:"🪔"},{onConflict:"uid",ignoreDuplicates:true});
+      return out({ok:true,uid,email,displayName:row.display_name});
+    }
+    const token=req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+    if(!token)return out({error:"Firebase login required"},401);
+    let claims:any;
+    try {
+      ({payload:claims}=await jwtVerify(token,JWKS,{algorithms:["RS256"],issuer:"https://securetoken.google.com/"+PROJECT,audience:PROJECT,requiredClaims:["sub","iat","exp","auth_time"]}));
+      const now=Math.floor(Date.now()/1000);
+      if(!validId(claims.sub,128)||claims.email_verified!==true||typeof claims.auth_time!=="number"||claims.auth_time>now+10||typeof claims.iat!=="number"||claims.iat>now+10)throw Error("Invalid token");
+    } catch {return out({error:"Verified Firebase account required"},401);}
+    const uid=claims.sub;
+    if(body.action==="session"){
+      const existing=required(await db.from("profiles").select("*").eq("uid",uid).maybeSingle());
+      if(!existing)required(await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:"🪔"},{onConflict:"uid",ignoreDuplicates:true}));
+      const [p,plans,stats,receipts]=await Promise.all([
+        db.from("profiles").select("*").eq("uid",uid).single(),
+        db.from("plans").select("items").eq("uid",uid).maybeSingle(),
+        db.from("puja_leaderboard").select("xp,approved").eq("uid",uid).maybeSingle(),
+        db.from("receipts").select("*").eq("uid",uid).order("created_at",{ascending:false}).limit(100)
+      ]);
+      return out({profile:profileOut(required(p)),plans:required(plans)?.items||[],stats:required(stats)||{xp:0,approved:0},receipts:required(receipts).map(receiptOut)});
+    }
+    if(body.action==="profile"){
+      const name=text(body.displayName,48);
+      if(!name||!AVATARS.includes(body.avatar))return out({error:"Invalid name or avatar"},400);
+      const p=required(await db.from("profiles").update({display_name:name,avatar:body.avatar}).eq("uid",uid).select().single());
+      return out({profile:profileOut(p)});
+    }
+    if(body.action==="plans"){
+      if(!Array.isArray(body.items)||body.items.length>200)return out({error:"Invalid itinerary"},400);
+      const items=body.items.map((p:any)=>({id:p?.id,pandalId:p?.pandalId,time:text(p?.time,80),date:text(p?.date,30),completed:p?.completed===true}));
+      if(items.some((p:any)=>!validId(p.id)||!validId(p.pandalId)))return out({error:"Invalid itinerary IDs"},400);
+      required(await db.from("plans").upsert({uid,items,updated_at:new Date().toISOString()},{onConflict:"uid"}));return out({ok:true});
+    }
+    if(body.action==="moderation-profile"){
+      if(claims.admin!==true)return out({error:"Administrator required"},403);
+      if(!validId(body.uid,128))return out({error:"Invalid contributor"},400);
+      const p=required(await db.from("profiles").select("*").eq("uid",body.uid).maybeSingle());
+      return out({profile:p?profileOut(p):null});
+    }
+    if(body.action==="receipt"){
+      if(claims.admin!==true)return out({error:"Administrator required"},403);
+      if(!validId(body.submissionId,400))return out({error:"Invalid submission ID"},400);
+      // Never trust a browser's requested points: re-read the moderated submission
+      // from Firestore with the administrator's verified Firebase token.
+      const response=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/submissions/"+encodeURIComponent(body.submissionId),{headers:{Authorization:"Bearer "+token}});
+      if(!response.ok)return out({error:"Could not verify approved Firestore submission"},409);
+      const fields=(await response.json()).fields;
+      const val=(key:string)=>fields?.[key]?.stringValue;
+      const targetUid=val("uid"),type=val("type"),targetId=val("targetId"),status=val("status");
+      if(!validId(targetUid,128)||!validId(targetId)||!Object.hasOwn(REWARDS,type)||!["approved","rejected"].includes(status))return out({error:"Submission has not been moderated"},409);
+      const row={submission_id:body.submissionId,uid:targetUid,contribution_type:type,pandal_id:targetId,target_name:text(val("targetName")),status,points:status==="approved"?REWARDS[type]:0};
+      required(await db.from("receipts").upsert(row,{onConflict:"submission_id",ignoreDuplicates:true}));
+      const existing=required(await db.from("receipts").select("*").eq("submission_id",row.submission_id).single());
+      if(existing.uid!==row.uid||existing.status!==row.status||existing.points!==row.points)return out({error:"Receipt conflict; contact administrator"},409);
+      return out({receipt:receiptOut(existing)});
+    }
+    return out({error:"Unknown operation"},400);
+  } catch(e){ console.error("Puja account operation failed",e instanceof Error?e.message:"error");return out({error:"Account service unavailable. Check database setup."},500); }
+});

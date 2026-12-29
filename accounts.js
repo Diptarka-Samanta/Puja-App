@@ -1,0 +1,733 @@
+'use strict';
+// Account, contribution, and moderation subsystem. No password hashes or local roles.
+const BADGES = [
+  ['🪔','New Hopper',0], ['🧭','Puja Explorer',100], ['📍','Pandal Scout',250],
+  ['🏅','Festival Hero',500], ['🛡️','Puja Guardian',1000], ['👑','Bengal Legend',2500]
+];
+const AVATARS = ['🪔','🌺','🌸','🐚','🦚','🐯','🦉','🌙','⭐','🎨','🧭','👤'];
+const REWARDS = {new:50, photo:15, edit:20, crowd:10, queue:10, review:5, duplicate:20};
+const LABELS = {new:'Add a new spot',photo:'Photo',edit:'Information correction',crowd:'Crowd report',queue:'Queue report',review:'Rating',duplicate:'Duplicate report'};
+const $p = id => document.getElementById(id);
+let backend, connecting, profile = null, stats = null, authUnsub, publicUnsubs = [], personalUnsubs = [], accountReady = false;
+let entered = false, mapStarted = false, authEpoch = 0, loginMode = 'login', authBusy = false, planWrite = Promise.resolve(), moderationBusy = false;
+let signupStep = 'email', signupEmail = '', signupName = '', signupToken = '', resendCooldown = 0, resendTimer = null;
+let mySubmissions = [], myReceipts = [], myPlanReady = false, pendingPlanWrites = 0, profileEditing = false, selectedAvatar = AVATARS[0];
+const inFlight = new Set();
+// Account API: verified Firebase ID token for account ops; public key only, no database credentials.
+const PUBLIC_ACCOUNT_ACTIONS = new Set(['leaderboard', 'send-otp', 'verify-otp', 'complete-signup']);
+async function accountApi(action, data={}, expectedUid=null) {
+  const isPublic = PUBLIC_ACCOUNT_ACTIONS.has(action);
+  const user=backend?.auth.currentUser;
+  if(!isPublic && (!user || (expectedUid && user.uid!==expectedUid))) throw Error('Sign in again.');
+  const headers={'Content-Type':'application/json',apikey:window.PUJA_SUPABASE_PUBLISHABLE_KEY};
+  if(!isPublic)headers.Authorization='Bearer '+await user.getIdToken();
+  let response;
+  try {
+    response = await fetch(window.PUJA_SUPABASE_URL+'/functions/v1/puja-accounts',{method:'POST',headers,body:JSON.stringify({action,...data}),signal:AbortSignal.timeout(25000)});
+  } catch (err) {
+    if (err?.name === 'AbortError' || err?.name === 'TimeoutError') throw Error('Account service timed out. Please try again.');
+    throw Error('Could not reach the Supabase account service. Make sure puja-accounts is deployed with Verify JWT turned OFF, and that the project is active.');
+  }
+  const result=await response.json().catch(()=>({error:'Account API not deployed or unavailable.'}));
+  if(!response.ok)throw Error(result.error||'Account service request failed.');
+  return result;
+}
+const pandalDoc = (collection, id) => backend.f.doc(backend.pandal, collection, id);
+const timestamp = () => backend.f.serverTimestamp();
+
+function safePujaId(v) { return typeof v === 'string' && /^[A-Za-z0-9_-]{1,140}$/.test(v); }
+function safePujaText(v, max=250) {
+  return typeof v === 'string' ? v.replace(/[<>"'&`\\\u0000-\u001f\u007f]/g, c => ({'<':'‹','>':'›','"':'”',"'":'’','&':'＆','`':'’','\\':'／'}[c] || ' ')).trim().slice(0,max) : '';
+}
+function safePujaImage(v) {
+  if (typeof v !== 'string' || v.length > 180000 || /[<>"'`\\\s]/.test(v) || /&(?:#|[a-z]+;)/i.test(v)) return '';
+  if (v === 'assets/pandal-placeholder.png' || v === 'assets/durga_pujo_idol.jpg') return 'assets/pandal-placeholder.png';
+  if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return v;
+  try { const u = new URL(v); if (u.protocol === 'https:' && !u.username && !u.password) return v; } catch {}
+  return '';
+}
+function normalizePujaPandal(raw) {
+  const p = {...raw};
+  if (!safePujaId(p.id)) p.id='pandal-invalid';
+  if (p.contributorUid) p.contributorUid = safePujaId(p.contributorUid) ? p.contributorUid : '';
+  for (const key of ['name','pujaName','clubName','phone','theme','description','address','zone','city','customEmoji','icon','createdBy','contributedBy','authorName','category','pujaType']) p[key] = safePujaText(p[key], key === 'description' ? 1500 : 300);
+  p.name ||= 'Unnamed location'; p.zone ||= 'West Bengal'; p.theme ||= 'Festival location';
+  p.category = Object.hasOwn(MARKER_CATEGORY_CONFIG,p.category) ? p.category : 'pandal_durga';
+  const lat = Number(p.location?.lat), lng = Number(p.location?.lng);
+  p.location = {lat: Number.isFinite(lat) && Math.abs(lat)<=90 ? lat : 22.5726, lng: Number.isFinite(lng) && Math.abs(lng)<=180 ? lng : 88.3639};
+  p.thumbnail = safePujaImage(p.thumbnail) || 'assets/pandal-placeholder.png';
+  p.images = Array.isArray(p.images) ? p.images.map(safePujaImage).filter(Boolean).slice(0,15) : [];
+  p.userPhotos = Array.isArray(p.userPhotos) ? p.userPhotos.filter(x=>x && safePujaImage(x.url)).slice(0,20).map((x,i)=>({id:safePujaId(x.id)?x.id:'legacy-photo-'+i,url:safePujaImage(x.url),caption:safePujaText(x.caption,180),authorName:safePujaText(x.authorName,60)||'Hopper',authorRole:x.authorRole==='Admin'?'Admin':'Hopper',timestamp:safePujaText(x.timestamp,60),year:Number(x.year)||2026,createdAt:Number(x.createdAt)||0,authorId:safePujaId(x.authorId)?x.authorId:''})) : [];
+  p.userRatings = Array.isArray(p.userRatings) ? p.userRatings.filter(x=>x && safePujaId(x.userId)&&Number.isInteger(x.rating)&&x.rating>=1&&x.rating<=5).map(x=>({userId:x.userId,userName:safePujaText(x.userName,60),rating:x.rating,timestamp:Number(x.timestamp)||0})) : [];
+  for (const k of ['rating','reviewCount','ratingCount','ratingSum','visitCount','photosPostedCount','estimatedQueueMins','initialBaseRating','initialReviewCount']) if (p[k]!==undefined) p[k] = Math.max(0, Number.isFinite(Number(p[k]))?Number(p[k]):0);
+  p.rating ||= 0; p.reviewCount ||= 0; p.visitCount ||= 0; p.estimatedQueueMins ||= 0;
+  if (!['low','moderate','heavy','jam'].includes(p.trafficLevel)) p.trafficLevel='low';
+  return p;
+}
+function readablePujaError(err) {
+  const code=err?.code||'';
+  const messages={'auth/configuration-not-found':'Firebase Authentication is not enabled yet for this project. Open Firebase Console → Authentication → Get started, and enable Email/Password and Google sign-in.','auth/popup-closed-by-user':'Google sign-in popup was closed before completing.','auth/cancelled-popup-request':'Google sign-in was cancelled. Please try again.','auth/popup-blocked':'Popup was blocked by your browser. Allow popups for this site and try again.','auth/unauthorized-domain':'This domain is not authorized in Firebase Authentication → Settings → Authorized domains.','auth/invalid-credential':'Invalid email or password.','auth/wrong-password':'Invalid email or password.','auth/user-not-found':'Invalid email or password.','auth/email-already-in-use':'An account with this email already exists. Sign in or reset your password.','auth/weak-password':'Choose a stronger password.','auth/invalid-email':'Enter a valid email address.','auth/too-many-requests':'Too many attempts. Please wait and try again.','auth/network-request-failed':'Network connection failed. Please try again.','auth/operation-not-allowed':'Enable this sign-in provider in Firebase Authentication → Sign-in method.','permission-denied':'Access denied. Check your account verification and deployed Firebase rules.','unavailable':'Online database unavailable. Please try again when connected.'};
+  return messages[code] || safePujaText(err?.message,220) || 'The request failed. Please try again.';
+}
+function textPuja(id, text) { if ($p(id)) $p(id).textContent = text; }
+function setAuthMessage(message, kind='info') { const el=$p('account-message'); if(el){el.textContent=message;el.dataset.kind=kind;el.hidden=!message;} }
+function showLanding() {
+  entered=false; stopGeolocationTracking();
+  $p('puja-landing').hidden=false; $p('puja-front-auth').hidden=true;
+  $p('app-container').hidden=true; $p('app-container').inert=true;
+  document.body.classList.add('puja-front-visible');
+  document.querySelectorAll('.modal-overlay.active').forEach(el=>el.classList.remove('active'));
+}
+function showSignIn(mode='login') {
+  if (currentAuth.uid && accountReady) { enterPujaApp(); openProfile(); return; }
+  stopGeolocationTracking();
+  $p('puja-landing').hidden=false; $p('puja-front-auth').hidden=false;
+  $p('app-container').hidden=true; $p('app-container').inert=true;
+  document.body.classList.add('puja-front-visible');
+  switchUserMode(mode);
+  $p('account-email').focus();
+  if (backend?.auth.currentUser && !accountReady) $p('account-switch-user').hidden=false;
+}
+function renderSignupStep() {
+  const isSignup = loginMode === 'signup';
+  const showName = isSignup && signupStep === 'email';
+  const showEmailInput = !isSignup || signupStep === 'email';
+  const showEmailChip = isSignup && signupStep !== 'email';
+  const showOtp = isSignup && signupStep === 'code';
+  const showPassword = !isSignup || signupStep === 'password';
+  const showConfirm = isSignup && signupStep === 'password';
+
+  if ($p('signup-stepper')) $p('signup-stepper').hidden = !isSignup;
+  if ($p('account-name-row')) $p('account-name-row').hidden = !showName;
+  if ($p('account-name')) $p('account-name').required = showName;
+  if ($p('account-email-row')) $p('account-email-row').hidden = !showEmailInput;
+  if ($p('account-email')) $p('account-email').required = showEmailInput;
+  if ($p('signup-verified-email-row')) {
+    $p('signup-verified-email-row').hidden = !showEmailChip;
+    $p('signup-verified-email-row').classList.toggle('verified', signupStep === 'password');
+  }
+  textPuja('signup-email-status', signupStep === 'password' ? 'Email verified ✓' : 'Code sent to');
+  textPuja('signup-email-preview', signupEmail);
+  if ($p('account-otp-row')) $p('account-otp-row').hidden = !showOtp;
+  if ($p('account-otp-links')) $p('account-otp-links').hidden = !showOtp;
+  if ($p('account-otp')) $p('account-otp').required = showOtp;
+  if ($p('account-password-row')) $p('account-password-row').hidden = !showPassword;
+  if ($p('account-confirm-row')) $p('account-confirm-row').hidden = !showConfirm;
+  if ($p('account-password-links')) $p('account-password-links').hidden = !showPassword;
+  if ($p('btn-forgot-password')) $p('btn-forgot-password').hidden = isSignup;
+  if ($p('account-password')) {
+    $p('account-password').required = showPassword;
+    $p('account-password').autocomplete = isSignup ? 'new-password' : 'current-password';
+    $p('account-password').minLength = isSignup ? 8 : 1;
+    $p('account-password').placeholder = isSignup ? 'Create a password (min 8 chars)' : 'Your password';
+  }
+  if ($p('account-password-confirm')) $p('account-password-confirm').required = showConfirm;
+
+  const pills = ['email', 'code', 'password'];
+  const idx = pills.indexOf(signupStep);
+  pills.forEach((step, i) => {
+    const el = $p('step-pill-' + step);
+    if (!el) return;
+    el.classList.toggle('active', i === idx);
+    el.classList.toggle('done', i < idx);
+  });
+
+  if (!isSignup) {
+    textPuja('account-submit', 'Sign in');
+    textPuja('account-heading', 'Welcome back');
+  } else if (signupStep === 'email') {
+    textPuja('account-submit', 'Send verification code');
+    textPuja('account-heading', 'Create your account');
+  } else if (signupStep === 'code') {
+    textPuja('account-submit', 'Verify code');
+    textPuja('account-heading', 'Enter verification code');
+  } else {
+    textPuja('account-submit', 'Create account');
+    textPuja('account-heading', 'Set your password');
+  }
+}
+function stopResendCooldown() {
+  if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+  resendCooldown = 0;
+  const btn = $p('btn-resend-otp');
+  if (btn) { btn.disabled = false; btn.textContent = 'Resend code'; }
+}
+function startResendCooldown(seconds=45) {
+  stopResendCooldown();
+  resendCooldown = seconds;
+  const btn = $p('btn-resend-otp');
+  const tick = () => {
+    if (!btn) return;
+    if (resendCooldown <= 0) { stopResendCooldown(); return; }
+    btn.disabled = true;
+    btn.textContent = `Resend in ${resendCooldown}s`;
+    resendCooldown--;
+  };
+  tick();
+  resendTimer = setInterval(tick, 1000);
+}
+function resetSignupStep() {
+  signupStep = 'email';
+  signupToken = '';
+  stopResendCooldown();
+  if ($p('account-otp')) $p('account-otp').value = '';
+  if ($p('account-password')) $p('account-password').value = '';
+  if ($p('account-password-confirm')) $p('account-password-confirm').value = '';
+  renderSignupStep();
+  setAuthMessage('');
+  $p('account-email')?.focus();
+}
+function togglePujaPassword(btn) {
+  const p = $p('account-password');
+  const c = $p('account-password-confirm');
+  const show = p && p.type === 'password';
+  if (p) p.type = show ? 'text' : 'password';
+  if (c) c.type = show ? 'text' : 'password';
+  if (btn) btn.textContent = show ? 'Hide password' : 'Show password';
+}
+function switchUserMode(mode) {
+  loginMode = mode === 'signup' ? 'signup' : 'login';
+  if (loginMode === 'login') {
+    stopResendCooldown();
+  }
+  $p('account-mode-login')?.classList.toggle('active', loginMode === 'login');
+  $p('account-mode-signup')?.classList.toggle('active', loginMode === 'signup');
+  renderSignupStep();
+  setAuthMessage('');
+}
+function enterPujaApp() {
+  entered=true; $p('puja-landing').hidden=true; $p('app-container').hidden=false; $p('app-container').inert=false;
+  document.body.classList.remove('puja-front-visible');
+  if (!mapStarted) {
+    mapStarted=true;
+    try { initMap(); } catch(err) { console.warn('Map initialization:',err); textPuja('map','Map unavailable. Use Explore and try reloading when connected.'); }
+  }
+  try { map?.resize(); startGeolocationTracking(); } catch {}
+  switchTab('map'); refreshPujaViews(); updateAuthUI();
+}
+function enterGuest() {
+  if (currentAuth.uid && accountReady) { enterPujaApp(); return; }
+  if (backend?.auth.currentUser) { signOutPuja(true); return; }
+  currentAuth={role:'guest',name:'Guest'};
+  visitPlans=loadStoredPlans(); myPlanReady=true;
+  enterPujaApp();
+}
+function openAuthModal() { closeToolboxWindow(); if (currentAuth.uid && accountReady) openProfile(); else showSignIn(); }
+function requirePujaAccount() {
+  if (currentAuth.uid && backend?.auth.currentUser && backend.auth.currentUser.uid===currentAuth.uid) return true;
+  showSignIn(); setAuthMessage('Sign in to mark or update locations.'); return false;
+}
+function requirePujaVerifiedAccount() {
+  if (requirePujaAccount() && backend?.auth.currentUser?.emailVerified) return true;
+  showToast('Verify your email to access your cloud profile & XP.'); return false;
+}
+function canDeletePandal(p) {
+  if (!p || !currentAuth?.uid || !backend?.auth.currentUser) return false;
+  if (currentAuth.role === 'admin') return true;
+  return Boolean(p.contributorUid && p.contributorUid === currentAuth.uid);
+}
+function requirePujaAdmin() {
+  if (currentAuth.role==='admin' && requirePujaVerifiedAccount()) return true;
+  showToast('Administrator access is required.'); return false;
+}
+function refreshPujaViews() {
+  for (const f of [renderPandalMarkers,renderPandalList,renderShortestFinder,renderAdminManagerList,renderItineraryList,updatePlanCounter,updateCloudPandalsCount]) {
+    try { f(); } catch(err){ console.warn('View update failed:',err); }
+  }
+  if (selectedPandal && $p('modal-pandal-detail')?.classList.contains('active')) {
+    const p=pandals.find(x=>x.id===selectedPandal.id); if(p) openPandalDetail(p); else closePandalDetail();
+  }
+}
+function updateAuthUI() {
+  textPuja('toolbox-avatar-icon',profile?.avatar || (currentAuth.role==='admin'?'🛡️':'👤'));
+  textPuja('toolbox-profile-name',currentAuth.name || 'Guest');
+  textPuja('toolbox-role-tag',currentAuth.role==='admin'?'Administrator':currentAuth.uid?'My profile':'Sign in / join');
+  const admin=currentAuth.role==='admin';
+  if ($p('btn-tool-admin-manager')) $p('btn-tool-admin-manager').hidden=!admin;
+  if ($p('btn-review-contributions')) $p('btn-review-contributions').hidden=!admin;
+  if ($p('btn-admin-delete-pandal')) $p('btn-admin-delete-pandal').style.display=admin?'inline-flex':'none';
+  textPuja('header-account-button',currentAuth.uid?(profile?.avatar||'👤')+' Profile':'Sign in');
+}
+function updateCloudPandalsCount(){ textPuja('cloud-pandals-count',pandals.length+' visible locations'); textPuja('header-pandal-count',pandals.length); }
+function updateCloudStatus(status, live) {
+  isCloudSyncActive=live;
+  textPuja('toolbox-cloud-text',status); textPuja('modal-cloud-status',status);
+  $p('toolbox-cloud-indicator')?.classList.toggle('offline',!live);
+  $p('modal-cloud-indicator')?.classList.toggle('offline',!live);
+}
+function openCloudModal(){ closeToolboxWindow(); updateCloudPandalsCount(); $p('modal-cloud-sync')?.classList.add('active'); }
+function closeCloudModal(){ $p('modal-cloud-sync')?.classList.remove('active'); }
+function stopListeners(list){ for(const unsub of list.splice(0)) try{unsub();}catch{} }
+async function connectPuja() {
+  if(backend) return backend;
+  if(!connecting) connecting=(async()=>{
+    const config=window.PUJA_FIREBASE_OVERRIDE||DEFAULT_FIREBASE_CONFIG;
+
+    const m=await import('./firebase-client.mjs');
+    backend=m.connect(config);
+    return backend;
+  })().catch(err=>{connecting=null;throw err;});
+  return connecting;
+}
+function initCloudSync() {
+  connectPuja().then(startPublicListeners).catch(()=>updateCloudStatus('Offline · local catalog',false));
+}
+function startPublicListeners() {
+  stopListeners(publicUnsubs);
+  const f=backend.f;
+  let remote=new Map(), tombstones=new Set(), loadedPandals=false, loadedTombstones=false, livePandals=false, liveTombstones=false;
+  const apply=()=>{
+    if(!loadedPandals||!loadedTombstones)return;
+    if(!livePandals||!liveTombstones){updateCloudStatus('Offline · cached catalog',false);return;}
+    const merged=new Map(MASTER_DEFAULT_SPOTS.map(p=>[p.id,normalizePujaPandal(p)]));
+    for(const [id,p] of remote) merged.set(id,p);
+    for(const id of tombstones) merged.delete(id);
+    // Replace legacy local cache only with authoritative cloud records + built-in catalog.
+    try { localStorage.setItem(STORAGE_KEYS.DELETED_IDS,JSON.stringify([...tombstones])); } catch{}
+    savePandals([...merged.values()].map(sanitizePandalImages));
+    refreshPujaViews();
+    updateCloudStatus(livePandals&&liveTombstones?'Online · live catalog':'Offline · cached catalog',livePandals&&liveTombstones);
+  };
+  publicUnsubs.push(f.onSnapshot(f.collection(backend.pandal,'pandals'),{includeMetadataChanges:true},snap=>{
+    remote=new Map(snap.docs.filter(d=>safePujaId(d.id)).map(d=>[d.id,normalizePujaPandal({...d.data(),id:d.id})]));
+    loadedPandals=true;livePandals=!snap.metadata.fromCache; apply();
+  },err=>{console.warn(err);updateCloudStatus('Catalog sync unavailable',false);}));
+  publicUnsubs.push(f.onSnapshot(f.collection(backend.pandal,'deleted_pandals'),{includeMetadataChanges:true},snap=>{
+    tombstones=new Set(snap.docs.map(d=>d.id));loadedTombstones=true;liveTombstones=!snap.metadata.fromCache;apply();
+  },err=>{console.warn(err);updateCloudStatus('Deletion sync unavailable',false);}));
+}
+async function initAuth() {
+  // Clear old, forgeable session + credential caches. Never migrate password hashes.
+  try {
+    for(const k of Object.keys(localStorage)) if(k==='puja_parikrama_auth_v1'||k.startsWith('puja_user_cache_')||['puja_user_ratings','puja_hopper_id','puja_last_author','puja_firebase_config_v1','puja_community_sync_v2'].includes(k)) localStorage.removeItem(k);
+  } catch {}
+  updateAuthUI(); showLanding();
+  try {
+    await connectPuja();
+    startPublicListeners();
+    authUnsub=backend.a.onIdTokenChanged(backend.auth,user=>handlePujaSession(user).catch(err=>{accountReady=false;currentAuth={role:'guest',name:'Guest'};updateAuthUI();if(!entered)showSignIn();setAuthMessage('Account data unavailable. '+readablePujaError(err),'error'); $p('account-switch-user').hidden=false;}));
+  } catch { updateCloudStatus('Offline · local catalog',false); setAuthMessage('Online authentication is unavailable. Check connection and Firebase setup; guest browsing is still available.','error'); }
+}
+async function handlePujaSession(user) {
+  if(user?.emailVerified && accountReady && user.uid===currentAuth.uid){
+    const token=await user.getIdTokenResult(); if(currentAuth.uid===user.uid){currentAuth.role=token.claims.admin===true?'admin':'user';updateAuthUI();} return;
+  }
+  const epoch=++authEpoch;
+  closeProfile();
+  stopListeners(personalUnsubs); accountReady=false; myPlanReady=false; profile=null;stats=null;mySubmissions=[];myReceipts=[];
+  currentAuth={role:'guest',name:'Guest'}; visitPlans=loadStoredPlans(); updateAuthUI(); renderItineraryList(); updatePlanCounter();
+  if(!user){ $p('verification-actions').hidden=true;$p('account-switch-user').hidden=true;return; }
+  const {f}=backend;
+  const token=await user.getIdTokenResult();
+  if(!user.emailVerified){
+    if(epoch!==authEpoch)return;
+    profile={uid:user.uid,displayName:safePujaText(user.displayName,48)||user.email?.split('@')[0]||'Puja Hopper',avatar:'🪔'};
+    selectedAvatar=profile.avatar; stats={xp:0,approved:0}; myReceipts=[];
+    visitPlans=loadStoredPlans(); myPlanReady=true; accountReady=true;
+    currentAuth={uid:user.uid,name:profile.displayName,role:'user',email:user.email||'',emailVerified:false};
+    $p('verification-actions').hidden=false;
+    updateAuthUI(); enterPujaApp(); renderItineraryList(); updatePlanCounter(); setAuthMessage('');
+    showToast('Signed in! You can mark spots immediately. Verify email to unlock cloud profile & XP.');
+    return;
+  }
+  $p('verification-actions').hidden=true;
+  const initial=await accountApi('session',{},user.uid);
+  if(epoch!==authEpoch)return;
+  profile=initial.profile; selectedAvatar=profile.avatar;
+  stats=initial.stats; myReceipts=initial.receipts||[];
+  visitPlans=normalizePlans(initial.plans);
+  myPlanReady=true; accountReady=true;
+  currentAuth={uid:user.uid,name:safePujaText(profile.displayName,48)||'Puja Hopper',role:token.claims.admin===true?'admin':'user',email:user.email,emailVerified:true};
+  updateAuthUI(); enterPujaApp(); renderItineraryList(); updatePlanCounter(); setAuthMessage('');
+  let refreshing=false;
+  const refresh=async()=>{
+    if(refreshing||epoch!==authEpoch||pendingPlanWrites||profileEditing)return;
+    refreshing=true;
+    try{const next=await accountApi('session',{},user.uid);
+      if(epoch!==authEpoch||pendingPlanWrites||profileEditing)return;
+      profile=next.profile;stats=next.stats;myReceipts=next.receipts||[];
+      currentAuth.name=safePujaText(profile.displayName,48)||'Puja Hopper';
+      visitPlans=normalizePlans(next.plans);updateAuthUI();renderProfile();renderItineraryList();updatePlanCounter();
+    }catch(err){console.warn('Account sync:',err.message);}
+    finally{refreshing=false;}
+  };
+  const timer=setInterval(refresh,30000);
+  personalUnsubs.push(()=>clearInterval(timer));
+  personalUnsubs.push(f.onSnapshot(f.query(f.collection(backend.pandal,'submissions'),f.where('uid','==',user.uid)),s=>{if(epoch!==authEpoch)return; mySubmissions=s.docs.map(d=>({id:d.id,...d.data()}));renderProfile();},()=>textPuja('profile-history-status','Contribution history unavailable.')));
+
+}
+async function resendSignupOtp() {
+  if (authBusy || resendCooldown > 0 || !signupEmail) return;
+  authBusy = true;
+  if ($p('btn-resend-otp')) $p('btn-resend-otp').disabled = true;
+  setAuthMessage('Sending a new verification code…');
+  try {
+    await accountApi('send-otp', { email: signupEmail, displayName: signupName });
+    startResendCooldown(45);
+    setAuthMessage('A new 6-digit code has been sent to ' + signupEmail + '.', 'success');
+  } catch (err) {
+    setAuthMessage(readablePujaError(err), 'error');
+    if ($p('btn-resend-otp')) $p('btn-resend-otp').disabled = false;
+  } finally {
+    authBusy = false;
+  }
+}
+async function handleUserLogin(e) {
+  e.preventDefault(); if(authBusy)return; authBusy=true;
+  $p('account-submit').disabled=true;
+  try {
+    if(loginMode==='signup'){
+      if(signupStep==='email'){
+        const name=safePujaText($p('account-name').value,48);
+        const email=$p('account-email').value.trim().toLowerCase();
+        if(!name)throw Error('Enter your display name first.');
+        if(!email||!$p('account-email').checkValidity())throw Error('Enter a valid email address.');
+        setAuthMessage('Sending verification code to your email…');
+        await accountApi('send-otp',{email,displayName:name});
+        signupEmail=email; signupName=name; signupToken=''; signupStep='code';
+        renderSignupStep();
+        startResendCooldown(45);
+        setAuthMessage('We sent a 6-digit code to '+email+'. Enter it below to unlock the password step.','success');
+        $p('account-otp')?.focus();
+      }else if(signupStep==='code'){
+        const code=$p('account-otp').value.replace(/\D/g,'').slice(0,6);
+        if(code.length!==6)throw Error('Enter the 6-digit verification code sent to your email.');
+        setAuthMessage('Verifying code…');
+        const res=await accountApi('verify-otp',{email:signupEmail,code});
+        signupToken=res.verificationToken;
+        if(res.displayName)signupName=res.displayName;
+        signupStep='password';
+        stopResendCooldown();
+        renderSignupStep();
+        setAuthMessage('Email verified! Now set your password to finish creating your account.','success');
+        $p('account-password')?.focus();
+      }else{
+        const password=$p('account-password').value;
+        const confirmPw=$p('account-password-confirm').value;
+        if(password.length<8)throw Error('Choose a password of at least 8 characters.');
+        if(password!==confirmPw)throw Error('Passwords do not match.');
+        setAuthMessage('Creating your account…');
+        await accountApi('complete-signup',{email:signupEmail,verificationToken:signupToken,password});
+        await connectPuja();
+        await backend.a.signInWithEmailAndPassword(backend.auth,signupEmail,password);
+        signupStep='email'; signupToken=''; signupEmail=''; signupName='';
+        if($p('account-otp'))$p('account-otp').value='';
+        if($p('account-password'))$p('account-password').value='';
+        if($p('account-password-confirm'))$p('account-password-confirm').value='';
+        setAuthMessage('Account created and verified! Opening app…','success');
+      }
+    }else{
+      setAuthMessage('Connecting securely…');
+      await connectPuja();
+      const email=$p('account-email').value.trim(),password=$p('account-password').value;
+      const result=await backend.a.signInWithEmailAndPassword(backend.auth,email,password);
+      if(!result.user.emailVerified){$p('verification-actions').hidden=false;setAuthMessage('Verify your email before contributing.','info');}
+      $p('account-password').value='';
+    }
+  }catch(err){setAuthMessage(readablePujaError(err),'error');}
+  finally{authBusy=false;$p('account-submit').disabled=false;}
+}
+async function signInWithPujaGoogle() {
+  if (authBusy) return;
+  authBusy = true;
+  const gBtn = $p('btn-google-signin');
+  const sBtn = $p('account-submit');
+  if (gBtn) gBtn.disabled = true;
+  if (sBtn) sBtn.disabled = true;
+  setAuthMessage('Opening Google sign-in…');
+  try {
+    await connectPuja();
+    const provider = new backend.a.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const result = await backend.a.signInWithPopup(backend.auth, provider);
+    stopResendCooldown();
+    signupStep = 'email'; signupToken = ''; signupEmail = ''; signupName = '';
+    if (!result.user.emailVerified) {
+      $p('verification-actions').hidden = false;
+      setAuthMessage('Verify your email before contributing.', 'info');
+    } else {
+      setAuthMessage('Signed in with Google! Opening app…', 'success');
+    }
+  } catch (err) {
+    setAuthMessage(readablePujaError(err), 'error');
+  } finally {
+    authBusy = false;
+    if (gBtn) gBtn.disabled = false;
+    if (sBtn) sBtn.disabled = false;
+  }
+}
+async function resetPujaPassword(){
+  const email=$p('account-email').value.trim();
+  if(!email||!$p('account-email').checkValidity())return setAuthMessage('Enter your email address first.','error');
+  try{await connectPuja();await backend.a.sendPasswordResetEmail(backend.auth,email);setAuthMessage('If the account exists, a reset link has been sent.','success');}
+  catch(err){if(err.code==='auth/user-not-found')setAuthMessage('If the account exists, a reset link has been sent.','success');else setAuthMessage(readablePujaError(err),'error');}
+}
+async function resendPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await backend.a.sendEmailVerification(u);setAuthMessage('Verification email sent.','success');}catch(err){setAuthMessage(readablePujaError(err),'error');}}
+async function checkPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await u.reload();if(!u.emailVerified)throw Error('Email is not verified yet. Check your inbox.');await u.getIdToken(true);await handlePujaSession(u);}catch(err){setAuthMessage(readablePujaError(err),'error');}}
+async function signOutPuja(asGuest=false){
+  try { if(backend)await backend.a.signOut(backend.auth);
+    ++authEpoch;stopListeners(personalUnsubs);profile=null;stats=null;accountReady=false;profileEditing=false;mySubmissions=[];myReceipts=[];
+    currentAuth={role:'guest',name:'Guest'};visitPlans=loadStoredPlans();myPlanReady=true;
+    closeProfile();updateAuthUI();refreshPujaViews();showLanding();
+    if(asGuest)enterPujaApp();
+  }catch(err){showToast(readablePujaError(err));}
+}
+function normalizePlans(plans){
+  if(!Array.isArray(plans))return [];
+  return plans.filter(p=>p&&safePujaId(p.id)&&safePujaId(p.pandalId)).slice(0,200).map(p=>({id:p.id,pandalId:p.pandalId,time:safePujaText(p.time,80),date:safePujaText(p.date,30),completed:p.completed===true}));
+}
+function persistPujaPlans(plans){
+  const items=normalizePlans(plans);
+  if(!currentAuth.uid){try{localStorage.setItem('puja_guest_plans_v3',JSON.stringify(items));}catch{showToast('Could not save guest itinerary on this device.');}return;}
+  if(!accountReady||!myPlanReady)return showToast('Account itinerary is not ready. Try again.');
+  const uid=currentAuth.uid; pendingPlanWrites++;
+  planWrite=planWrite.catch(()=>{}).then(()=>accountApi('plans',{items},uid)).catch(async err=>{
+    showToast('Itinerary was not saved online: '+readablePujaError(err));
+    try{const snap=await accountApi('session',{},uid);if(currentAuth.uid===uid){visitPlans=normalizePlans(snap.plans);renderItineraryList();updatePlanCounter();}}catch{}
+  }).finally(()=>pendingPlanWrites--);
+}
+function getBadge(xp){return BADGES.filter(b=>xp>=b[2]).at(-1)||BADGES[0];}
+function openProfile(){
+  if(!requirePujaAccount())return;
+  if(!backend?.auth.currentUser?.emailVerified){
+    closeToolboxWindow(); showSignIn(); $p('verification-actions').hidden=false;
+    setAuthMessage('Verify your email to unlock your Supabase cloud profile, avatar & XP.','info'); return;
+  }
+  closeToolboxWindow();profileEditing=false;selectedAvatar=profile?.avatar||AVATARS[0];renderProfile(true);$p('modal-profile').classList.add('active');
+}
+function closeProfile(){ $p('modal-profile')?.classList.remove('active');profileEditing=false; }
+function renderProfile(force=false){
+  if(!profile||!$p('modal-profile'))return;
+  if(force||!profileEditing){$p('profile-displayname').value=profile.displayName;selectedAvatar=AVATARS.includes(profile.avatar)?profile.avatar:AVATARS[0];renderAvatarOptions();}
+  textPuja('profile-avatar-large',profile.avatar||'🪔');textPuja('profile-title',profile.displayName);
+  textPuja('profile-email',currentAuth.email||'');textPuja('profile-uid',currentAuth.uid);
+  const xp=Math.max(0,Number(stats?.xp)||0), badge=getBadge(xp), next=BADGES.find(b=>b[2]>xp);
+  textPuja('profile-xp',xp+' XP');textPuja('profile-badge',badge[0]+' '+badge[1]);
+  textPuja('profile-next',next?`${next[2]-xp} XP until ${next[1]}`:'All badges unlocked!');
+  $p('profile-progress').value=next?100*(xp-badge[2])/(next[2]-badge[2]):100;
+  textPuja('profile-approved',String(stats?.approved||0));textPuja('profile-pending',String(mySubmissions.filter(s=>s.status==='pending').length));
+  const badges=$p('profile-badges');badges.replaceChildren();
+  BADGES.forEach(b=>{const node=document.createElement('div');node.className='puja-badge '+(xp>=b[2]?'earned':'locked');const emoji=document.createElement('span');emoji.textContent=b[0];const title=document.createElement('strong');title.textContent=b[1];const small=document.createElement('small');small.textContent=b[2]+' XP · '+(xp>=b[2]?'Earned':'Locked');node.append(emoji,title,small);badges.append(node);});
+  const history=$p('profile-history');history.replaceChildren();
+  const receipts=new Map(myReceipts.map(r=>[r.id,r]));
+  const all=[...mySubmissions,...myReceipts.filter(r=>!mySubmissions.some(s=>s.id===r.id))].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+  textPuja('profile-history-status',all.length?'':'No contributions yet. Add a spot, photo, or report to start earning.');
+  all.slice(0,75).forEach(s=>{const r=receipts.get(s.id);const row=document.createElement('div');row.className='puja-history-row';const title=document.createElement('div');title.textContent=(LABELS[s.type]||'Contribution')+' · '+(s.targetName||r?.targetName||s.targetId||'Spot');const status=document.createElement('strong');status.textContent=s.status==='approved'?(r?'+'+r.points+' XP':'Approved · XP pending'):s.status==='rejected'?'Rejected':'Pending review';status.className='status-'+s.status;row.append(title,status);history.append(row);});
+}
+function renderAvatarOptions(){ const box=$p('profile-avatar-options');box.replaceChildren();for(const emoji of AVATARS){const b=document.createElement('button');b.type='button';b.textContent=emoji;b.title='Choose '+emoji;b.setAttribute('aria-pressed',String(emoji===selectedAvatar));b.classList.toggle('active',emoji===selectedAvatar);b.onclick=()=>{selectedAvatar=emoji;profileEditing=true;renderAvatarOptions();};box.append(b);}}
+async function savePujaProfile(e){
+  e.preventDefault();if(!requirePujaAccount())return;
+  const name=safePujaText($p('profile-displayname').value,48);if(!name)return showToast('Enter a display name.');
+  const uid=currentAuth.uid,button=$p('profile-save');button.disabled=true;
+  try{const result=await accountApi('profile',{displayName:name,avatar:selectedAvatar},uid);if(currentAuth.uid===uid){profile=result.profile;currentAuth.name=profile.displayName;profileEditing=false;updateAuthUI();renderProfile(true);showToast('Profile saved online.');}}
+  catch(err){showToast(readablePujaError(err));}finally{button.disabled=false;}
+}
+async function copyPujaId(){try{await navigator.clipboard.writeText(currentAuth.uid);showToast('User ID copied.');}catch{showToast('Select and copy the ID shown in your profile.');}}
+
+function validateContribution(type,targetId,payload){
+  if(!Object.hasOwn(REWARDS,type)||!safePujaId(targetId)||!payload||typeof payload!=='object')throw Error('Invalid contribution.');
+  const t=(v,max=300)=>safePujaText(v,max);
+  const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
+  if(type==='new'){
+    const lat=Number(payload.location?.lat),lng=Number(payload.location?.lng);
+    if(!t(payload.name)||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw Error('Enter a spot name and valid map location.');
+    if(!targetId.startsWith('pandal-custom-'))throw Error('Invalid new spot ID.');
+    const p=normalizePujaPandal({id:targetId,name:payload.name,pujaName:payload.pujaName,clubName:payload.clubName,phone:payload.phone,category:payload.category,pujaType:payload.pujaType,customEmoji:payload.customEmoji,icon:payload.icon,theme:payload.theme,description:payload.description,location:{lat,lng},address:payload.address,zone:payload.zone,city:payload.city,images:Array.isArray(payload.images)?payload.images.slice(0,1):[],thumbnail:payload.thumbnail,trafficLevel:payload.trafficLevel,estimatedQueueMins:integer(payload.estimatedQueueMins,0,600)?payload.estimatedQueueMins:0,rating:0,reviewCount:0,ratingCount:0,ratingSum:0,userRatings:[],userPhotos:[],visitCount:0,isBeautyPick:false,isHeritage:false});
+    return p;
+  }
+  if(type==='review'){if(!integer(payload.rating,1,5))throw Error('Select 1–5 stars.');return {rating:payload.rating};}
+  if(type==='queue'){if(!integer(payload.minutes,0,600))throw Error('Queue must be 0–600 minutes.');return {minutes:payload.minutes};}
+  if(type==='crowd'){if(!['low','moderate','heavy','jam'].includes(payload.level))throw Error('Select a crowd level.');return {level:payload.level};}
+  if(type==='duplicate'){const reason=t(payload.reason,500);if(reason.length<8)throw Error('Describe the duplicate spot (at least 8 characters).');return {reason};}
+  if(type==='photo'){const url=safePujaImage(payload.url);if(!url)throw Error('Image invalid or too large. Use a compressed image or HTTPS URL.');return {url,caption:t(payload.caption,180)};}
+  if(type==='edit'){
+    const p={}; for(const key of ['name','theme','zone','city','pujaName','phone','address','description','category','customEmoji','icon']) if(payload[key]!==undefined) p[key]=t(payload[key],key==='description'?1500:300);
+    if(!p.name)throw Error('A spot name is required.');
+    if(p.category && !Object.hasOwn(MARKER_CATEGORY_CONFIG,p.category)) delete p.category;
+    if(['low','moderate','heavy','jam'].includes(payload.trafficLevel))p.trafficLevel=payload.trafficLevel;
+    if(!integer(payload.estimatedQueueMins,0,600))throw Error('Invalid waiting time (0–600 minutes).');
+    p.estimatedQueueMins=payload.estimatedQueueMins;
+    if(payload.thumbnail){const url=safePujaImage(payload.thumbnail);if(!url)throw Error('Invalid cover image.');p.thumbnail=url;}
+    return p;
+  }
+}
+async function submitContribution(type,target,payload){
+  if(!requirePujaAccount())throw Error('Sign in required.');
+  const uid=currentAuth.uid, targetId=target.id, data=validateContribution(type,targetId,payload);
+  const date=new Date().toISOString().slice(0,10);
+  const id=['review','duplicate'].includes(type)?uid+'_'+type+'_'+targetId:['edit','crowd','queue'].includes(type)?uid+'_'+type+'_'+targetId+'_'+date:crypto.randomUUID();
+  if(inFlight.has(id))throw Error('This contribution is already being submitted.');
+  inFlight.add(id);
+  try{
+    const f=backend.f;
+    // Duplicate reports stay in submissions for admin review.
+    if(type==='duplicate'){
+      const ref=pandalDoc('submissions',id);
+      await f.runTransaction(backend.pandal,async tx=>{
+        const prior=await tx.get(ref);
+        if(prior.exists())throw Error('You already submitted a duplicate report for this spot.');
+        tx.set(ref,{uid,type,targetId,targetName:safePujaText(target.name,150)||'Spot',authorName:safePujaText(currentAuth.name,48),avatar:profile?.avatar||'🪔',payload:data,status:'pending',rewarded:false,createdAt:timestamp()});
+      });
+      showToast('Duplicate report sent to administrator.'); return id;
+    }
+    // Live community contributions publish directly to Firestore so everyone sees them immediately.
+    const item={id,uid,type,targetId,authorName:safePujaText(currentAuth.name,48)||'Puja Hopper',payload:data};
+    const targetRef=pandalDoc('pandals',targetId);
+    await f.runTransaction(backend.pandal,async tx=>{
+      const [remote,deleted]=await Promise.all([tx.get(targetRef),tx.get(pandalDoc('deleted_pandals',targetId))]);
+      if(deleted.exists())throw Error('This location has been removed.');
+      if(type==='new'){
+        if(remote.exists())throw Error('A spot already exists with this ID.');
+        const created=applyApprovedContribution(item,null);
+        tx.set(targetRef,created);
+      }else{
+        const original=remote.exists()?{...remote.data(),id:targetId}:MASTER_DEFAULT_SPOTS.find(p=>p.id===targetId);
+        if(!original)throw Error('Location not found.');
+        const updated=applyApprovedContribution(item,original);
+        tx.set(targetRef,updated);
+      }
+    });
+    showToast(type==='new'?'Location marked · live on everyone’s map!':'Update saved · live on everyone’s map!');
+    return id;
+  }finally{inFlight.delete(id);}
+}
+async function reportPujaCrowd(){
+  if(!selectedPandal||!requirePujaAccount())return;
+  const p=selectedPandal;
+  const level=prompt('Crowd level (low, moderate, heavy, jam):',p.trafficLevel);
+  if(level===null)return;
+  try{await submitContribution('crowd',p,{level:level.trim().toLowerCase()});}catch(err){showToast(readablePujaError(err));}
+}
+async function reportPujaDuplicate(){
+  if(!selectedPandal||!requirePujaAccount())return;
+  const p=selectedPandal;const reason=prompt('Describe which existing spot this duplicates and why:');
+  if(reason===null)return;
+  try{await submitContribution('duplicate',p,{reason});}catch(err){showToast(readablePujaError(err));}
+}
+function applyApprovedContribution(s,existing){
+  const type=s.type,payload=validateContribution(type,s.targetId,s.payload);
+  if(type==='new'){
+    if(existing)throw Error('A spot already exists with this ID.');
+    return {...payload,contributedBy:safePujaText(s.authorName,48),contributorUid:s.uid};
+  }
+  if(!existing)throw Error('Target is missing or was deleted.');
+  const p=normalizePujaPandal(existing);
+  if(type==='edit')Object.assign(p,payload);
+  else if(type==='photo'){
+    p.userPhotos=[{id:s.id,url:payload.url,caption:payload.caption,authorName:safePujaText(s.authorName,48),authorId:s.uid,authorRole:'Hopper',timestamp:new Date().toLocaleString('en-IN'),year:new Date().getFullYear(),createdAt:Date.now()},...p.userPhotos.filter(x=>x.id!==s.id)].slice(0,20);
+    p.thumbnail=payload.url;
+  }else if(type==='queue'){
+    p.estimatedQueueMins=payload.minutes;
+    p.trafficLevel=payload.minutes<=10?'low':payload.minutes<=30?'moderate':payload.minutes<=60?'heavy':'jam';
+    p.crowdUpdatedAt=new Date().toISOString();
+  }else if(type==='crowd'){p.trafficLevel=payload.level;p.crowdUpdatedAt=new Date().toISOString();}
+  else if(type==='review'){
+    p.userRatings=[{userId:s.uid,userName:safePujaText(s.authorName,48),rating:payload.rating,timestamp:Date.now()},...p.userRatings.filter(x=>x.userId!==s.uid)];
+    const sum=p.userRatings.reduce((a,x)=>a+x.rating,0);
+    p.initialBaseRating=p.initialBaseRating??p.rating??0;
+    p.initialReviewCount=p.initialReviewCount??p.reviewCount??0;
+    const weight=p.initialReviewCount>0?3:0;
+    p.rating=Number(((sum+p.initialBaseRating*weight)/(p.userRatings.length+weight)).toFixed(1));
+    p.reviewCount=p.initialReviewCount+p.userRatings.length;
+    p.ratingCount=p.reviewCount;
+  }
+  // Keep documents below Firestore's size cap, without repeating community photos in images.
+  p.photosPostedCount=p.userPhotos.length+p.images.length;
+  const bytes=()=>new TextEncoder().encode(JSON.stringify(p)).length;
+  while(bytes()>820000&&p.userPhotos.length>1)p.userPhotos.pop();
+  while(bytes()>820000&&p.images.length>0)p.images.pop();
+  if(bytes()>820000)throw Error('This pandal record is too large; remove old images before approving.');
+  return p;
+}
+async function settleContribution(id,decision){
+  if(!requirePujaAdmin())return;
+  if(moderationBusy)return;moderationBusy=true;
+  try{
+    const f=backend.f,ref=pandalDoc('submissions',id),adminUid=currentAuth.uid;
+    const candidate=await f.getDocFromServer(ref);
+    if(!candidate.exists())throw Error('Submission not found.');
+    const candidateData=candidate.data();
+    if(!safePujaId(candidateData.uid)) throw Error('Invalid contributor ID.');
+    const verifiedProfile=await accountApi('moderation-profile',{uid:candidateData.uid},adminUid);
+    if(!verifiedProfile.profile)throw Error('Contributor profile no longer exists.');
+    const verifiedName=safePujaText(verifiedProfile.profile.displayName,48)||'Puja Hopper';
+    // First transaction is atomic with the public data change. Tombstones prevent resurrection.
+    const s=await f.runTransaction(backend.pandal,async tx=>{
+      const snap=await tx.get(ref);if(!snap.exists())throw Error('Submission not found.');
+      const item={...snap.data(),id,authorName:verifiedName};
+      if(!safePujaId(item.uid)||!Object.hasOwn(REWARDS,item.type)||!safePujaId(item.targetId))throw Error('Malformed submission. Reject in Firebase console.');
+      if(item.status!=='pending')return item;
+      if(!['approved','rejected'].includes(decision))throw Error('Select an approval decision.');
+      if(decision==='approved'){
+        const targetRef=pandalDoc('pandals',item.targetId);
+        const [remote,deleted]=await Promise.all([tx.get(targetRef),tx.get(pandalDoc('deleted_pandals',item.targetId))]);
+        if(deleted.exists())throw Error('Target has been deleted.');
+        const original=remote.exists()?{...remote.data(),id:item.targetId}:MASTER_DEFAULT_SPOTS.find(p=>p.id===item.targetId);
+        const updated=applyApprovedContribution(item,original);
+        // Duplicate report is informational; the admin can use the separate deletion manager.
+        if(item.type!=='duplicate')tx.set(targetRef,updated);
+      }
+      tx.update(ref,{status:decision,moderatedAt:timestamp(),moderatedBy:adminUid});
+      return {...item,status:decision};
+    });
+    // Second DB transaction is idempotent. Retrying an already-reviewed submission never pays twice.
+    if(!s.rewarded){
+      await accountApi('receipt',{submissionId:id},adminUid);
+      await f.updateDoc(ref,{rewarded:true});
+    }
+    showToast(s.status==='approved'?'Approved · reward recorded.':'Rejected · no reward.');
+  }catch(err){showToast('Moderation not fully completed: '+readablePujaError(err)+' · retry if already reviewed.');}
+  finally{moderationBusy=false;openModeration();}
+}
+function openModeration(){
+  if(!requirePujaAdmin())return;
+  closeToolboxWindow();$p('modal-moderation').classList.add('active');
+  const list=$p('moderation-list');list.textContent='Loading submissions…';
+  const f=backend.f;
+  // A single query includes pending as well as reviewed but not yet credited submissions.
+  f.getDocsFromServer(f.query(f.collection(backend.pandal,'submissions'),f.where('rewarded','==',false),f.limit(100))).then(snap=>{
+    list.replaceChildren();
+    if(snap.empty){list.textContent='No pending or uncredited contributions.';return;}
+    for(const d of snap.docs){
+      const s={...d.data(),id:d.id},card=document.createElement('article');card.className='moderation-card';
+      const title=document.createElement('h4');title.textContent=(LABELS[s.type]||'Unknown')+' · '+(s.targetName||s.targetId);card.append(title);
+      const meta=document.createElement('small');meta.textContent=(s.authorName||'Hopper')+' · '+s.uid+' · '+s.status;card.append(meta);
+      const detail=document.createElement('pre');const sanitized={...s.payload};for(const key of ['url','thumbnail','images'])delete sanitized[key];detail.textContent=JSON.stringify(sanitized,null,2).slice(0,3000);card.append(detail);
+      const url=safePujaImage(s.payload?.url||s.payload?.thumbnail);if(url){const img=document.createElement('img');img.src=url;img.alt='Submitted image';img.loading='lazy';card.append(img);}
+      const buttons=document.createElement('div');buttons.className='puja-actions';
+      for(const decision of s.status==='pending'?['approved','rejected']:[s.status]){const b=document.createElement('button');b.type='button';b.className=decision==='approved'?'puja-primary':'puja-secondary';b.textContent=s.status!=='pending'?'Retry recording outcome':decision==='approved'?'Approve + '+(REWARDS[s.type]||0)+' XP':'Reject';b.onclick=()=>{if(confirm('Confirm '+decision+'?'))settleContribution(d.id,decision);};buttons.append(b);}
+      card.append(buttons);list.append(card);
+    }
+  }).catch(err=>list.textContent=readablePujaError(err));
+}
+function closeModeration(){$p('modal-moderation').classList.remove('active');}
+async function openVerifiedLeaderboard(){
+  closeToolboxWindow();$p('modal-contributors').classList.add('active');const body=$p('contributors-modal-body');body.textContent='Loading verified contributors…';
+  try{
+    await connectPuja();const result=await accountApi('leaderboard');
+    body.replaceChildren();
+    if(!result.rows.length){body.textContent='No approved contributions yet. Be the first!';return;}
+    result.rows.forEach((s,i)=>{const row=document.createElement('div');row.className='puja-rank-row';const icon=document.createElement('span');icon.textContent=(i+1)+'. '+(AVATARS.includes(s.avatar)?s.avatar:'🪔');const details=document.createElement('div');const name=document.createElement('strong');name.textContent=s.displayName||'Hopper';const badge=document.createElement('small');badge.textContent=getBadge(Number(s.xp)||0)[1]+' · '+(s.approved||0)+' accepted';details.append(name,badge);const score=document.createElement('strong');score.textContent=(s.xp||0)+' XP';row.append(icon,details,score);body.append(row);});
+  }catch(err){body.textContent='Leaderboard unavailable. '+readablePujaError(err);}
+}
+async function deletePandalOnline(id){
+  const p=pandals.find(x=>x.id===id);
+  if(currentAuth.role==='admin' && requirePujaAdmin()){
+    const f=backend.f,batch=f.writeBatch(backend.pandal);
+    batch.delete(pandalDoc('pandals',id));batch.set(pandalDoc('deleted_pandals',id),{deletedAt:timestamp()});
+    await batch.commit();
+    return;
+  }
+  if(p && canDeletePandal(p)){
+    await backend.f.deleteDoc(pandalDoc('pandals',id));
+    return;
+  }
+  throw Error('Only the administrator or the user who marked this spot can delete it.');
+}
+async function updatePandalOnline(p){
+  if(!requirePujaAdmin())throw Error('Admin required.');
+  await backend.f.runTransaction(backend.pandal,async tx=>{
+    const deleted=await tx.get(pandalDoc('deleted_pandals',p.id));if(deleted.exists())throw Error('Pandal has been deleted.');
+    tx.set(pandalDoc('pandals',p.id),normalizePujaPandal(p));
+  });
+}
