@@ -3,6 +3,8 @@ const root=path.join(__dirname,'..');
 const browser={addEventListener(){},getElementById(){return null},querySelectorAll(){return[]}};
 const store=new Map();
 const ctx=vm.createContext({console,window:browser,document:browser,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},URL,TextEncoder,crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,atob,confirm:()=>true});
+vm.runInContext(fs.readFileSync(path.join(root,'puja-art.js'),'utf8'),ctx);
+ctx.PujaArt=browser.PujaArt;
 vm.runInContext(fs.readFileSync(path.join(root,'app.js'),'utf8'),ctx);
 vm.runInContext(fs.readFileSync(path.join(root,'accounts.js'),'utf8'),ctx);
 const run=s=>vm.runInContext(s,ctx);
@@ -24,3 +26,4 @@ assert.equal(run("applyApprovedContribution({id:'q1',uid:'abc',type:'queue',targ
 assert.equal(run("normalizePlans([{id:'plan-1',pandalId:'pandal-1',time:'8pm',completed:false}]).length"),1);
 assert.equal(run("normalizePlans([{id:'bad/id',pandalId:'pandal-1'}]).length"),0);
 console.log('PASS: input sanitation, badges, contribution validation, catalog load, review/queue application, plan normalization.');
+

@@ -650,7 +650,7 @@ const MARKER_CATEGORY_CONFIG = {
   },
   other: {
     id: 'other',
-    label: 'Other / Custom Emojis',
+    label: 'Other / Custom Marker',
     icon: '📍',
     badge: 'CUSTOM',
     bgGradient: 'linear-gradient(135deg, #0284c7 0%, #6366f1 50%, #ec4899 100%)',
@@ -677,7 +677,13 @@ function pinArt(category, value) {return PujaArt.marker(category==='pandal'?'pan
 function pinValue(category, value) {
   return typeof value==='string'&&value.startsWith('art:')&&PujaArt.keys.includes(value.slice(4))?value:PujaArt.markerValue(category);
 }
-function setPinArtPreview(el, category, value) {if(el)el.innerHTML=pinArt(category,value);}
+function setPinArtPreview(el, category, value) {
+  if(!el)return;
+  el.innerHTML=pinArt(category,value);
+  const barId=el.id==='edit-marker-emoji-preview'?'edit-quick-emoji-bar':el.id==='add-marker-emoji-preview'?'quick-emoji-bar':'';
+  const bar=barId&&document.getElementById(barId);
+  if(bar)for(const b of bar.children){const active=b.dataset.art===value;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}
+}
 function getSpotCategoryFallbackImg(category) {
   if(MARKER_CATEGORY_CONFIG[category]?.group)return 'assets/location-placeholder.svg';
   switch (category) {
@@ -5496,11 +5502,21 @@ function renderQuickEmojiBars() {
       b.type = 'button';
       b.className = 'emoji-chip-btn';
       b.innerHTML = pinArt('other',emoji);
-      b.title=emoji.slice(4).replaceAll('_',' ');b.setAttribute('aria-label','Marker '+b.title);
+      const asset=PujaArt.markerById.get(emoji.slice(4));
+      b.title=asset?.name||emoji.slice(4).replaceAll('_',' ');b.setAttribute('aria-label','Marker '+b.title);b.dataset.group=asset?.group||'legacy';b.dataset.art=emoji;b.setAttribute('aria-pressed','false');
+      const name=document.createElement('span');name.textContent=b.title;b.append(name);
       b.onclick = () => fn(emoji);
       bar.appendChild(b);
     });
-    bar.dataset.built = 'true';
+    const controls=document.createElement('div');controls.className='puja-marker-picker-controls';
+    const search=document.createElement('input');search.type='search';search.className='form-input';search.placeholder='Search marker artwork';search.setAttribute('aria-label','Search marker artwork');
+    const group=document.createElement('select');group.className='form-input';group.setAttribute('aria-label','Marker artwork group');
+    for(const [value,label] of [['all','All artwork'],['temple','Temples'],['food','Food'],['shop','Shops'],['health','Medical'],['facilities','Facilities'],['travel','Transport'],['culture','Culture'],['legacy','Original icons']]){
+      const opt=document.createElement('option');opt.value=value;opt.textContent=label;group.append(opt);
+    }
+    function filter(){const q=search.value.toLowerCase().trim();for(const b of bar.children)b.hidden=!(b.title.toLowerCase().includes(q)&&(group.value==='all'||group.value===b.dataset.group));}
+    search.oninput=filter;group.onchange=filter;controls.append(search,group);bar.before(controls);
+    bar.classList.add('puja-art-picker');bar.dataset.built = 'true';
   }
 }
 

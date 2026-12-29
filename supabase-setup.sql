@@ -5,6 +5,7 @@ create table if not exists public.profiles (
  uid text primary key, display_name varchar(48) not null, avatar text default '🪔',
  created_at timestamptz default now()
 );
+alter table public.profiles add column if not exists avatar_frame text not null default '';
 create table if not exists public.plans (
  uid text primary key references public.profiles(uid), items jsonb default '[]'::jsonb,
  updated_at timestamptz default now()
@@ -53,10 +54,12 @@ grant select,insert,update,delete on public.email_otps to service_role;
 create or replace view public.puja_leaderboard as
 select p.uid,p.display_name,p.avatar,
        coalesce(sum(r.points),0)::bigint as xp,
-       count(*) filter(where r.status='approved') as approved
+       count(*) filter(where r.status='approved') as approved,
+       p.avatar_frame
 from public.profiles p join public.receipts r on p.uid=r.uid
 where r.status='approved'
-group by p.uid,p.display_name,p.avatar;
+group by p.uid,p.display_name,p.avatar,p.avatar_frame;
 revoke all on public.puja_leaderboard from public,anon,authenticated;
 grant select on public.puja_leaderboard to service_role;
 commit;
+
