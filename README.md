@@ -87,3 +87,16 @@ Official docs:
 https://supabase.com/docs/guides/functions/function-configuration
 https://supabase.com/docs/guides/functions/secrets
 https://firebase.google.com/docs/auth/admin/verify-id-tokens
+
+
+
+## Collectible profile emblems and map artwork
+
+The app now has 144 emblems (36 original vector motifs in four collections: Alpona/free, Copper/250 XP, Gold/500 XP and Royal/1,000 XP). XP is cumulative, not spent. The edge function enforces unlocks against approved contribution receipts. Legacy avatar values still work; new users default to the Alpona Sacred Flame.
+
+- The profile screen supports Google profile photos (while signed in with Google) and device uploads (JPG/PNG/WebP, up to 10 MB input; centered 160×160 JPEG output). Personal photos are stored only in the existing Supabase profile avatar field, not in Firestore. The leaderboard returns a default emblem for private photos.
+- The add/edit location and map-filter panels support 107 concrete place categories (including existing ones), with original category icons and a separate custom artwork picker. Related categories can share a motif. Legacy emoji markers automatically display the appropriate category artwork. Existing field names remain compatible: `category`, `customEmoji` and `icon` (new marker IDs are `art:<motif>`).
+- No database migration is required if your existing `profiles.avatar` is a PostgreSQL `text` column, as defined by `supabase-setup.sql`. If you manually used a limited varchar, change it to text in your **user-only Supabase project**: `ALTER TABLE public.profiles ALTER COLUMN avatar TYPE text;` (if a dependent view prevents the change, stop and review the schema before altering it).
+- **Deploy the updated `puja-accounts` Edge Function before deploying the frontend.** In your existing Supabase project, copy the full updated `supabase/functions/puja-accounts/index.ts` to the Dashboard editor and redeploy the existing function, keeping the Firebase token verification code and the existing secrets/configuration. Alternatively run `supabase functions deploy puja-accounts --project-ref ajbecrvuqlyhgxgpmvhk --no-verify-jwt` if the CLI is configured. Keep gateway Verify JWT disabled only for this function because it verifies Firebase ID tokens itself.
+- Verify login, profile save/reload, photo selection, XP locks, marker creation/edit/filter and moderation on a test account before promoting to production.
+- Run the catalog regression test with Node.js 24+: `node --test tests/art-catalog.test.cjs`.

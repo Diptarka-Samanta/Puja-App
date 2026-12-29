@@ -4,14 +4,16 @@ const BADGES = [
   ['🪔','New Hopper',0], ['🧭','Puja Explorer',100], ['📍','Pandal Scout',250],
   ['🏅','Festival Hero',500], ['🛡️','Puja Guardian',1000], ['👑','Bengal Legend',2500]
 ];
-const AVATARS = ['🪔','🌺','🌸','🐚','🦚','🐯','🦉','🌙','⭐','🎨','🧭','👤'];
+const AVATARS = PujaArt.avatars;
+const DEFAULT_AVATAR='em:a:diya';
+let avatarPhotoBusy=false;
 const REWARDS = {new:50, photo:15, edit:20, crowd:10, queue:10, review:5, duplicate:20};
 const LABELS = {new:'Add a new spot',photo:'Photo',edit:'Information correction',crowd:'Crowd report',queue:'Queue report',review:'Rating',duplicate:'Duplicate report'};
 const $p = id => document.getElementById(id);
 let backend, connecting, profile = null, stats = null, authUnsub, publicUnsubs = [], personalUnsubs = [], accountReady = false;
 let entered = false, mapStarted = false, authEpoch = 0, loginMode = 'login', authBusy = false, planWrite = Promise.resolve(), moderationBusy = false;
 let signupStep = 'email', signupEmail = '', signupName = '', signupToken = '', resendCooldown = 0, resendTimer = null;
-let mySubmissions = [], myReceipts = [], myPlanReady = false, pendingPlanWrites = 0, profileEditing = false, selectedAvatar = AVATARS[0];
+let mySubmissions = [], myReceipts = [], myPlanReady = false, pendingPlanWrites = 0, profileEditing = false, selectedAvatar = DEFAULT_AVATAR;
 const inFlight = new Set();
 // Account API: verified Firebase ID token for account ops; public key only, no database credentials.
 const PUBLIC_ACCOUNT_ACTIONS = new Set(['leaderboard', 'send-otp', 'verify-otp', 'complete-signup']);
@@ -41,6 +43,7 @@ function safePujaText(v, max=250) {
 }
 function safePujaImage(v) {
   if (typeof v !== 'string' || v.length > 180000 || /[<>"'`\\\s]/.test(v) || /&(?:#|[a-z]+;)/i.test(v)) return '';
+  if(v==='assets/location-placeholder.svg')return v;
   if (v === 'assets/pandal-placeholder.png' || v === 'assets/durga_pujo_idol.jpg') return 'assets/pandal-placeholder.png';
   if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return v;
   try { const u = new URL(v); if (u.protocol === 'https:' && !u.username && !u.password) return v; } catch {}
@@ -239,14 +242,14 @@ function refreshPujaViews() {
   }
 }
 function updateAuthUI() {
-  textPuja('toolbox-avatar-icon',profile?.avatar || (currentAuth.role==='admin'?'🛡️':'👤'));
+  paintPujaAvatar($p('toolbox-avatar-icon'),profile?.avatar);
   textPuja('toolbox-profile-name',currentAuth.name || 'Guest');
   textPuja('toolbox-role-tag',currentAuth.role==='admin'?'Administrator':currentAuth.uid?'My profile':'Sign in / join');
   const admin=currentAuth.role==='admin';
   if ($p('btn-tool-admin-manager')) $p('btn-tool-admin-manager').hidden=!admin;
   if ($p('btn-review-contributions')) $p('btn-review-contributions').hidden=!admin;
   if ($p('btn-admin-delete-pandal')) $p('btn-admin-delete-pandal').style.display=admin?'inline-flex':'none';
-  textPuja('header-account-button',currentAuth.uid?(profile?.avatar||'👤')+' Profile':'Sign in');
+  const header=$p('header-account-button');if(header){header.replaceChildren();if(currentAuth.uid){const icon=document.createElement('span');icon.className='puja-header-avatar';paintPujaAvatar(icon,profile?.avatar);header.append(icon,document.createTextNode(' Profile'));}else header.textContent='Sign in';}
 }
 function updateCloudPandalsCount(){ textPuja('cloud-pandals-count',pandals.length+' visible locations'); textPuja('header-pandal-count',pandals.length); }
 function updateCloudStatus(status, live) {
@@ -493,30 +496,89 @@ function openProfile(){
     closeToolboxWindow(); showSignIn(); $p('verification-actions').hidden=false;
     setAuthMessage('Verify your email to unlock your Supabase cloud profile, avatar & XP.','info'); return;
   }
-  closeToolboxWindow();profileEditing=false;selectedAvatar=profile?.avatar||AVATARS[0];renderProfile(true);$p('modal-profile').classList.add('active');
+  closeToolboxWindow();profileEditing=false;selectedAvatar=profile?.avatar||DEFAULT_AVATAR;renderProfile(true);$p('modal-profile').classList.add('active');
 }
 function closeProfile(){ $p('modal-profile')?.classList.remove('active');profileEditing=false; }
 function renderProfile(force=false){
   if(!profile||!$p('modal-profile'))return;
-  if(force||!profileEditing){$p('profile-displayname').value=profile.displayName;selectedAvatar=AVATARS.includes(profile.avatar)?profile.avatar:AVATARS[0];renderAvatarOptions();}
-  textPuja('profile-avatar-large',profile.avatar||'🪔');textPuja('profile-title',profile.displayName);
+  if(force||!profileEditing){$p('profile-displayname').value=profile.displayName;const previous=selectedAvatar;selectedAvatar=profile.avatar||DEFAULT_AVATAR;const tier=$p('profile-avatar-tier');if(tier&&(force||previous!==selectedAvatar))tier.value=PujaArt.byId.get(selectedAvatar)?.id.split(':')[1]||'a';renderAvatarOptions();}
+  paintPujaAvatar($p('profile-avatar-large'),profile.avatar);textPuja('profile-title',profile.displayName);
   textPuja('profile-email',currentAuth.email||'');textPuja('profile-uid',currentAuth.uid);
   const xp=Math.max(0,Number(stats?.xp)||0), badge=getBadge(xp), next=BADGES.find(b=>b[2]>xp);
-  textPuja('profile-xp',xp+' XP');textPuja('profile-badge',badge[0]+' '+badge[1]);
+  textPuja('profile-xp',xp+' XP');textPuja('profile-badge',badge[1]);
   textPuja('profile-next',next?`${next[2]-xp} XP until ${next[1]}`:'All badges unlocked!');
   $p('profile-progress').value=next?100*(xp-badge[2])/(next[2]-badge[2]):100;
   textPuja('profile-approved',String(stats?.approved||0));textPuja('profile-pending',String(mySubmissions.filter(s=>s.status==='pending').length));
   const badges=$p('profile-badges');badges.replaceChildren();
-  BADGES.forEach(b=>{const node=document.createElement('div');node.className='puja-badge '+(xp>=b[2]?'earned':'locked');const emoji=document.createElement('span');emoji.textContent=b[0];const title=document.createElement('strong');title.textContent=b[1];const small=document.createElement('small');small.textContent=b[2]+' XP · '+(xp>=b[2]?'Earned':'Locked');node.append(emoji,title,small);badges.append(node);});
+  BADGES.forEach(b=>{const node=document.createElement('div');node.className='puja-badge '+(xp>=b[2]?'earned':'locked');const emoji=document.createElement('span');emoji.innerHTML=PujaArt.emblem(['em:a:diya','em:a:chakra','em:b:temple','em:g:bell','em:r:trishul','em:r:crown'][BADGES.indexOf(b)]);const title=document.createElement('strong');title.textContent=b[1];const small=document.createElement('small');small.textContent=b[2]+' XP · '+(xp>=b[2]?'Earned':'Locked');node.append(emoji,title,small);badges.append(node);});
   const history=$p('profile-history');history.replaceChildren();
   const receipts=new Map(myReceipts.map(r=>[r.id,r]));
   const all=[...mySubmissions,...myReceipts.filter(r=>!mySubmissions.some(s=>s.id===r.id))].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
   textPuja('profile-history-status',all.length?'':'No contributions yet. Add a spot, photo, or report to start earning.');
   all.slice(0,75).forEach(s=>{const r=receipts.get(s.id);const row=document.createElement('div');row.className='puja-history-row';const title=document.createElement('div');title.textContent=(LABELS[s.type]||'Contribution')+' · '+(s.targetName||r?.targetName||s.targetId||'Spot');const status=document.createElement('strong');status.textContent=s.status==='approved'?(r?'+'+r.points+' XP':'Approved · XP pending'):s.status==='rejected'?'Rejected':'Pending review';status.className='status-'+s.status;row.append(title,status);history.append(row);});
 }
-function renderAvatarOptions(){ const box=$p('profile-avatar-options');box.replaceChildren();for(const emoji of AVATARS){const b=document.createElement('button');b.type='button';b.textContent=emoji;b.title='Choose '+emoji;b.setAttribute('aria-pressed',String(emoji===selectedAvatar));b.classList.toggle('active',emoji===selectedAvatar);b.onclick=()=>{selectedAvatar=emoji;profileEditing=true;renderAvatarOptions();};box.append(b);}}
+function paintPujaAvatar(node,value){
+  if(!node)return;
+  node.replaceChildren();
+  if(PujaArt.safePhoto(value)){
+    const img=document.createElement('img');img.className='puja-personal-avatar';img.alt='Profile photo';img.referrerPolicy='no-referrer';img.src=value;
+    img.onerror=()=>{node.innerHTML=PujaArt.emblem(DEFAULT_AVATAR);};node.append(img);
+  }else node.innerHTML=PujaArt.emblem(value);
+}
+function renderAvatarPreview(){
+  const value=selectedAvatar==='google'?profile?.googlePicture:selectedAvatar;
+  paintPujaAvatar($p('profile-avatar-preview'),value);
+  const art=PujaArt.byId.get(selectedAvatar);
+  textPuja('profile-avatar-selection',art?art.name+' · '+art.tier:PujaArt.safePhoto(value)?'Personal photo':'Classic avatar');
+}
+function renderAvatarOptions(){
+  const box=$p('profile-avatar-options');if(!box)return;
+  const tier=$p('profile-avatar-tier')?.value||'a';
+  const xp=Math.max(0,Number(stats?.xp)||0);
+  const catalog=AVATARS.filter(a=>a.id.split(':')[1]===tier);
+  box.replaceChildren();
+  for(const a of catalog){
+    const unlocked=xp>=a.xp;
+    const b=document.createElement('button');b.type='button';b.className='puja-avatar-tile';b.classList.toggle('active',a.id===selectedAvatar);b.classList.toggle('avatar-locked',!unlocked);
+    b.setAttribute('aria-pressed',String(a.id===selectedAvatar));b.title=a.name+' — '+(unlocked?'Available':a.xp+' XP required');b.disabled=!unlocked;
+    const image=document.createElement('span');image.innerHTML=PujaArt.emblem(a.id);
+    const label=document.createElement('strong');label.textContent=a.name;
+    const status=document.createElement('small');status.textContent=a.id===selectedAvatar?'Selected':unlocked?'Available':a.xp+' XP';
+    b.append(image,label,status);
+    b.onclick=()=>{selectedAvatar=a.id;profileEditing=true;renderAvatarOptions();};
+    box.append(b);
+  }
+  textPuja('profile-avatar-count',AVATARS.filter(a=>xp>=a.xp).length+' / '+AVATARS.length+' emblems available · '+xp+' XP');
+  const google=$p('avatar-google');if(google)google.hidden=!PujaArt.safePhoto(profile?.googlePicture);
+  renderAvatarPreview();
+}
+function chooseGoogleAvatar(){
+  if(!PujaArt.safePhoto(profile?.googlePicture))return showToast('Sign in with Google to use its profile photo.');
+  selectedAvatar='google';profileEditing=true;renderAvatarOptions();
+}
+async function chooseDeviceAvatar(event){
+  const file=event.target.files?.[0];event.target.value='';
+  if(!file||avatarPhotoBusy)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)return showToast('Choose a JPG, PNG or WebP photo under 10 MB.');
+  const uid=currentAuth.uid;avatarPhotoBusy=true;profileEditing=true;$p('profile-save').disabled=true;
+  try{
+    const url=URL.createObjectURL(file);
+    try{
+      const img=new Image();img.src=url;await img.decode();
+      if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>40000000)throw Error('Photo dimensions are too large.');
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,160,160);
+      const side=Math.min(img.naturalWidth,img.naturalHeight);ctx.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,160,160);
+      let data=canvas.toDataURL('image/jpeg',0.82);if(!PujaArt.safePhoto(data))data=canvas.toDataURL('image/jpeg',0.55);
+      if(!PujaArt.safePhoto(data))throw Error('Could not prepare this photo.');
+      if(currentAuth.uid!==uid||!$p('modal-profile').classList.contains('active'))return;
+      selectedAvatar=data;profileEditing=true;renderAvatarOptions();showToast('Photo selected. Save profile to store it online.');
+    }finally{URL.revokeObjectURL(url);}
+  }catch(err){showToast('Could not use photo: '+readablePujaError(err));}
+  finally{avatarPhotoBusy=false;$p('profile-save').disabled=false;}
+}
 async function savePujaProfile(e){
-  e.preventDefault();if(!requirePujaAccount())return;
+  e.preventDefault();if(avatarPhotoBusy||!requirePujaAccount())return;
   const name=safePujaText($p('profile-displayname').value,48);if(!name)return showToast('Enter a display name.');
   const uid=currentAuth.uid,button=$p('profile-save');button.disabled=true;
   try{const result=await accountApi('profile',{displayName:name,avatar:selectedAvatar},uid);if(currentAuth.uid===uid){profile=result.profile;currentAuth.name=profile.displayName;profileEditing=false;updateAuthUI();renderProfile(true);showToast('Profile saved online.');}}
@@ -566,7 +628,7 @@ async function submitContribution(type,target,payload){
       await f.runTransaction(backend.pandal,async tx=>{
         const prior=await tx.get(ref);
         if(prior.exists())throw Error('You already submitted a duplicate report for this spot.');
-        tx.set(ref,{uid,type,targetId,targetName:safePujaText(target.name,150)||'Spot',authorName:safePujaText(currentAuth.name,48),avatar:profile?.avatar||'🪔',payload:data,status:'pending',rewarded:false,createdAt:timestamp()});
+        tx.set(ref,{uid,type,targetId,targetName:safePujaText(target.name,150)||'Spot',authorName:safePujaText(currentAuth.name,48),avatar:'🪔',payload:data,status:'pending',rewarded:false,createdAt:timestamp()});
       });
       showToast('Duplicate report sent to administrator.'); return id;
     }
@@ -707,7 +769,7 @@ async function openVerifiedLeaderboard(){
     await connectPuja();const result=await accountApi('leaderboard');
     body.replaceChildren();
     if(!result.rows.length){body.textContent='No approved contributions yet. Be the first!';return;}
-    result.rows.forEach((s,i)=>{const row=document.createElement('div');row.className='puja-rank-row';const icon=document.createElement('span');icon.textContent=(i+1)+'. '+(AVATARS.includes(s.avatar)?s.avatar:'🪔');const details=document.createElement('div');const name=document.createElement('strong');name.textContent=s.displayName||'Hopper';const badge=document.createElement('small');badge.textContent=getBadge(Number(s.xp)||0)[1]+' · '+(s.approved||0)+' accepted';details.append(name,badge);const score=document.createElement('strong');score.textContent=(s.xp||0)+' XP';row.append(icon,details,score);body.append(row);});
+    result.rows.forEach((s,i)=>{const row=document.createElement('div');row.className='puja-rank-row';const icon=document.createElement('span');icon.className='puja-leader-avatar';const em=document.createElement('span');paintPujaAvatar(em,PujaArt.byId.has(s.avatar)?s.avatar:DEFAULT_AVATAR);icon.append(document.createTextNode((i+1)+'. '),em);const details=document.createElement('div');const name=document.createElement('strong');name.textContent=s.displayName||'Hopper';const badge=document.createElement('small');badge.textContent=getBadge(Number(s.xp)||0)[1]+' · '+(s.approved||0)+' accepted';details.append(name,badge);const score=document.createElement('strong');score.textContent=(s.xp||0)+' XP';row.append(icon,details,score);body.append(row);});
   }catch(err){body.textContent='Leaderboard unavailable. '+readablePujaError(err);}
 }
 async function deletePandalOnline(id){
@@ -731,3 +793,4 @@ async function updatePandalOnline(p){
     tx.set(pandalDoc('pandals',p.id),normalizePujaPandal(p));
   });
 }
+
