@@ -128,6 +128,71 @@
 .puja-admin-avatar-badge{position:absolute;right:-5px;bottom:-5px;width:19px;height:19px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#b45309);border:1.5px solid #fff;display:grid;place-items:center;font-size:11px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:none;z-index:2}
 #profile-avatar-large .puja-admin-avatar-badge{width:28px;height:28px;font-size:16px;right:-2px;bottom:-2px;border-width:2px}
 
+/* Unified Report & Suggest Modal */
+.puja-report-trigger{width:100%;justify-content:center;display:inline-flex;align-items:center;gap:6px;padding:10px 16px!important;font-size:13px!important;border-radius:12px}
+.report-modal-card{max-width:480px!important}
+.report-options-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.report-opt-btn{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;align-items:center;text-align:left;padding:10px 11px;border-radius:12px;border:1.5px solid #e2e8f0;background:#fff;color:#0f172a;cursor:pointer;font-family:inherit;transition:all .14s}
+.report-opt-btn>span{grid-row:span 2;font-size:18px;line-height:1}
+.report-opt-btn strong{font-size:12.5px;line-height:1.2}
+.report-opt-btn small{font-size:10.5px;color:#64748b}
+.report-opt-btn:hover{border-color:#c81845;background:#fff5f7}
+.report-opt-btn.active{border-color:#c81845;background:#fff1f2;color:#9f1038;box-shadow:0 2px 8px #c818451f}
+.report-opt-edit{background:#f0fdfa;border-color:#99f6e4}
+.report-opt-edit:hover{border-color:#0d9488;background:#ccfbf1}
+.report-dynamic-panel{margin-top:12px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;display:grid;gap:8px}
+.report-label{display:grid;gap:5px;font-size:12px;font-weight:700;color:#334155}
+.report-opt-reviews{background:#fffbeb;border-color:#fde68a}
+.report-opt-reviews:hover{border-color:#d97706;background:#fef3c7}
+
+/* Contribution History Dropdown */
+.puja-history-dropdown{border:1px solid #e8d4c7;background:#fff9f3;border-radius:12px;overflow:hidden}
+.puja-history-dropdown>summary{list-style:none;cursor:pointer;padding:12px 14px;font-size:15px;font-weight:800;color:#3c2630;display:flex;align-items:center;justify-content:space-between;user-select:none}
+.puja-history-dropdown>summary::-webkit-details-marker{display:none}
+.puja-history-dropdown>summary::after{content:"▾";font-size:13px;color:#8b1e29;transition:transform .15s}
+.puja-history-dropdown[open]>summary::after{transform:rotate(180deg)}
+.puja-history-dropdown-body{padding:0 14px 12px;border-top:1px solid #e8d4c7}
+
+/* Reviews Button & Panel */
+.puja-reviews-open-btn{border:1px solid #d97706;background:#fff;color:#92400e;border-radius:999px;padding:5px 11px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;transition:background .14s,color .14s}
+.puja-reviews-open-btn:hover{background:#d97706;color:#fff}
+.reviews-modal-card{max-width:480px!important}
+.review-compose-box{display:grid;gap:9px;padding:12px;border:1.5px solid #fde68a;background:#fffbeb;border-radius:14px;margin-bottom:14px}
+.review-star-row{display:flex;align-items:center;gap:4px}
+.review-star-row button{background:none;border:0;font-size:26px;line-height:1;color:#cbd5e1;cursor:pointer;padding:2px;transition:transform .1s,color .1s}
+.review-star-row button.active{color:#f59e0b}
+.review-star-row button:hover{transform:scale(1.12)}
+.reviews-list-header{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 8px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a}
+.spot-reviews-list{display:grid;gap:10px;margin-top:10px;max-height:300px;overflow-y:auto}
+.spot-review-item{border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:10px 12px;display:grid;gap:5px}
+.spot-review-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.spot-review-author{font-size:13px;font-weight:800;color:#0f172a}
+.spot-review-stars{font-size:13px;color:#f59e0b;letter-spacing:1px}
+.spot-review-note{font-size:12.5px;color:#334155;line-height:1.45;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.spot-review-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:#64748b}
+.btn-delete-review{border:1px solid #fecaca;background:#fff1f2;color:#be123c;border-radius:8px;padding:3px 9px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.btn-delete-review:hover{background:#be123c;color:#fff}
+
+/* Map Spot Filters: Top Search, Active Markers & 1-Column Grouped Dropdowns */
+.filter-top-controls{display:grid;gap:8px;margin-bottom:10px}
+.toolbox-filter-search{height:38px;padding:6px 12px;font-size:12.5px;border-radius:10px;border:1.5px solid rgba(250,204,21,.45);background:rgba(255,255,255,.95);color:#0f172a}
+.active-filter-section{background:rgba(15,23,42,.55);border:1px solid rgba(250,204,21,.3);border-radius:10px;padding:7px 9px;display:grid;gap:5px}
+.active-filter-heading{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#fef08a}
+.active-filter-chips{display:flex;flex-wrap:wrap;gap:5px}
+.active-marker-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#fef3c7;color:#78350f;border:0;cursor:pointer;font-family:inherit}
+.active-marker-pill:hover{background:#fde68a}
+.active-marker-pill.is-all{background:#dcfce7;color:#14532d;cursor:default}
+.filter-sub-card{min-width:0!important;min-height:60px!important;padding:10px 12px!important;display:flex!important;align-items:center!important;gap:10px!important;overflow:hidden!important;box-sizing:border-box!important}
+.filter-sub-card .filter-card-icon,.filter-sub-card .sub-card-icon{width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;border-radius:50%!important;overflow:hidden!important;display:grid!important;place-items:center!important;flex-shrink:0!important}
+.filter-sub-card .filter-card-icon img,.filter-sub-card .sub-card-icon img{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important}
+.puja-sub-cards-grid{grid-auto-rows:max-content!important;align-content:start!important}
+.filter-sub-card .filter-card-details{min-width:0;overflow:hidden;flex:1}
+.filter-sub-card .filter-card-name,.filter-sub-card .filter-card-hint{white-space:normal;overflow-wrap:anywhere}
+#expanded-marker-filters{display:grid;grid-template-columns:1fr;gap:6px;grid-auto-rows:max-content;align-content:start}
+#expanded-marker-filters .marker-filter-option{width:100%;min-width:0;overflow:hidden}
+#grouped-marker-dropdowns{display:grid;gap:8px;margin-top:0}
+.filter-group-count{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.2);color:#fef08a}
+
 
 /* Puja artwork: readable pictograms on the map; ornate medallions in profiles. */
 .puja-glyph{width:1.1em;height:1.1em;display:inline-block;vertical-align:middle;flex:none}

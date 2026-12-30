@@ -102,10 +102,11 @@
       }
       .puja-sub-cards-grid {
         display: grid !important;
-        grid-template-columns: repeat(2, 1fr) !important;
+        grid-template-columns: 1fr !important;
         gap: 6px !important;
-        max-height: 300px !important;
+        max-height: 320px !important;
         overflow-y: auto !important;
+        overflow-x: hidden !important;
         padding-right: 3px !important;
       }
       @media (max-width: 480px) {
@@ -642,6 +643,13 @@
               </div>
 
               <div class="toolbox-filter-content">
+                <div class="filter-top-controls">
+                  <input type="search" id="toolbox-filter-search" class="form-input toolbox-filter-search" placeholder="Search all categories & markers..." aria-label="Search all categories and markers" oninput="searchMarkerFilters(this.value)">
+                  <div class="active-filter-section">
+                    <span class="active-filter-heading">Active markers:</span>
+                    <div id="active-filter-chips" class="active-filter-chips"></div>
+                  </div>
+                </div>
                 <div class="filter-cards-list">
                   <!-- 1. All Spots -->
                   <button type="button" class="filter-radio-card active" role="checkbox" aria-checked="true" data-cat="all" onclick="handleToolboxFilterToggle('all', event)">
@@ -671,7 +679,7 @@
                     </button>
 
                     <!-- Subcategories Drawer under Puja Pandals -->
-                    <div class="puja-subcategories-drawer open" id="puja-subcategories-drawer">
+                    <div class="puja-subcategories-drawer" id="puja-subcategories-drawer">
                       <div class="puja-sub-header">
                         <div class="puja-sub-header-left">
                           <span class="puja-sub-title">✨ Select Specific Celebrations & Mandirs</span>
@@ -803,88 +811,29 @@
                     </div>
                   </div>
 
-                  <!-- 3. Food Hubs -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="food" onclick="handleToolboxFilterToggle('food', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">🍛</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Food Hubs</span>
-                      <span class="filter-card-hint">Biryani, restaurants, dhabas & dining</span>
-                    </div>
-                  </button>
+                  <!-- Categorized Marker Dropdowns (built dynamically in app.js) -->
+                  <div id="grouped-marker-dropdowns"></div>
 
-                  <!-- 4. Food Stalls -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="streetfood" onclick="handleToolboxFilterToggle('streetfood', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">🥟</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Food Stalls</span>
-                      <span class="filter-card-hint">Kathi rolls, chowmein, momos & fuchka</span>
+                  <!-- Last Section: Custom / All Locators & Markers -->
+                  <div class="filter-card-expandable-wrap" id="all-custom-markers-group">
+                    <button type="button" class="filter-radio-card filter-card-parent custom-all-parent" onclick="toggleFilterGroupDrawer('all-custom-markers-drawer', 'all-custom-markers-arrow', event)">
+                      <span class="chip-custom-radio"></span>
+                      <span class="filter-card-icon" id="custom-all-markers-icon">✨</span>
+                      <div class="filter-card-details">
+                        <div class="filter-card-name-row">
+                          <span class="filter-card-name">Custom / All Markers</span>
+                          <span class="puja-count-badge" id="all-markers-count-badge">All</span>
+                        </div>
+                        <span class="filter-card-hint">Every locator &amp; marker in one list</span>
+                      </div>
+                      <span class="btn-expand-subcategories">
+                        <span class="expand-icon" id="all-custom-markers-arrow">▼</span>
+                      </span>
+                    </button>
+                    <div class="puja-subcategories-drawer" id="all-custom-markers-drawer">
+                      <div id="expanded-marker-filters" class="puja-sub-cards-grid"></div>
                     </div>
-                  </button>
-
-                  <!-- 5. Festivals Fair Market / Mela -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="mela" onclick="handleToolboxFilterToggle('mela', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">🎡</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Festivals Fair Market (Mela)</span>
-                      <span class="filter-card-hint">Nagordola, rides, carnival games & toy stalls</span>
-                    </div>
-                  </button>
-
-                  <!-- 6. Grocery & Water Points -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="grocery" onclick="handleToolboxFilterToggle('grocery', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">🛒</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Grocery & Water</span>
-                      <span class="filter-card-hint">Drinking water points & 24x7 convenience</span>
-                    </div>
-                  </button>
-
-                  <!-- 7. Ice Cream & Sweets -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="icecream" onclick="handleToolboxFilterToggle('icecream', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">🍦</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Ice Cream & Sweets</span>
-                      <span class="filter-card-hint">Kulfi, cones, falooda & traditional mishti</span>
-                    </div>
-                  </button>
-
-                  <!-- 8. Book Stalls -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="bookstall" onclick="handleToolboxFilterToggle('bookstall', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">📚</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Book Stalls</span>
-                      <span class="filter-card-hint">Boi mela, pujabarshiki, comics & magazines</span>
-                    </div>
-                  </button>
-
-                  <!-- 9. Medical 24x7 -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="medical" onclick="handleToolboxFilterToggle('medical', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">💊</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Medical & Pharmacy 24x7</span>
-                      <span class="filter-card-hint">Emergency pharmacies, first aid & clinics</span>
-                    </div>
-                  </button>
-
-                  <!-- 10. Other / Custom Location Emojis -->
-                  <button type="button" class="filter-radio-card" role="checkbox" aria-checked="false" data-cat="other" onclick="handleToolboxFilterToggle('other', event)">
-                    <span class="chip-custom-radio"></span>
-                    <span class="filter-card-icon">📍</span>
-                    <div class="filter-card-details">
-                      <span class="filter-card-name">Other / Custom Places</span>
-                      <span class="filter-card-hint">Community added custom marker artwork</span>
-                    </div>
-                  </button>
-                  <h4 class="marker-more-heading">More place categories</h4>
-                  <input type="search" class="form-input" placeholder="Search more categories" aria-label="Search more place categories" oninput="searchMarkerFilters(this.value)">
-                  <div id="expanded-marker-filters"></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1788,16 +1737,19 @@
                     <span id="detail-rating-count" class="rating-count-pill">(1,420 reviews)</span>
                   </div>
                 </div>
-                <div id="user-rating-status-pill" class="user-rating-pill">
-                  ⭐ Not rated yet
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+                  <div id="user-rating-status-pill" class="user-rating-pill">
+                    ⭐ Not rated yet
+                  </div>
+                  <button type="button" class="puja-reviews-open-btn" onclick="openSpotReviewsModal()">💬 Reviews</button>
                 </div>
               </div>
 
               <!-- Interactive 1-5 Star Voting Bar -->
               <div style="margin-top:10px; border-top:1px dashed #fcd34d; padding-top:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                  <span style="font-size:12px; font-weight:800; color:#92400e;">Rate this Pandal:</span>
-                  <span id="interactive-star-hint" class="star-hint-label">Tap any star to rate</span>
+                  <span style="font-size:12px; font-weight:800; color:#92400e;">Rate this spot:</span>
+                  <span id="interactive-star-hint" class="star-hint-label">Tap a star or open Reviews</span>
                 </div>
                 <div class="star-rating-selector" id="star-rating-selector">
                   <span class="interactive-star" data-val="1" onclick="submitPandalRating(1)" onmouseenter="previewStarHover(1)" onmouseleave="resetStarHover()" title="1 Star - Poor">★</span>
@@ -1850,11 +1802,122 @@
               <div id="modal-gallery-container" class="community-gallery-grid"></div>
             </div>
 
-            <div class="puja-actions puja-detail-actions"><button class="puja-secondary" onclick="reportPujaCrowd()">Report crowd</button><button class="puja-secondary" onclick="openQuickQueuePrompt()">Report queue</button><button class="puja-secondary" onclick="reportPujaDuplicate()">Report duplicate</button></div>
+            <div class="puja-actions puja-detail-actions">
+              <button type="button" class="puja-secondary puja-report-trigger" onclick="openPujaReportModal()">🚩 Report / Suggest</button>
+            </div>
             <!-- Admin Delete Button (Only active for Admin panel) -->
             <button id="btn-admin-delete-pandal" type="button" onclick="deleteCurrentPandal()" class="btn-danger-admin" style="display:none; width:100%; margin-top:14px; padding:10px; justify-content:center; align-items:center; gap:6px;">
               🗑️ Delete This Pandal (Admin Privileges)
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal: Unified Report & Suggest -->
+      <div id="modal-report-spot" class="modal-overlay">
+        <div class="modal-card report-modal-card">
+          <div class="modal-drag-handle"></div>
+          <div class="modal-header">
+            <h3>🚩 Report or Suggest</h3>
+            <button type="button" class="close-btn" onclick="closePujaReportModal()">✕</button>
+          </div>
+          <form onsubmit="submitPujaReportForm(event)" class="modal-body">
+            <p class="puja-muted" id="report-spot-subtitle" style="margin:0 0 10px;"></p>
+            <div class="report-options-grid" id="report-options-grid">
+              <button type="button" class="report-opt-btn" data-kind="crowd" onclick="selectReportOption('crowd')"><span>👥</span><strong>Crowd level</strong><small>Live update</small></button>
+              <button type="button" class="report-opt-btn" data-kind="queue" onclick="selectReportOption('queue')"><span>⏱️</span><strong>Queue time</strong><small>Live update</small></button>
+              <button type="button" class="report-opt-btn" data-kind="duplicate" onclick="selectReportOption('duplicate')"><span>📋</span><strong>Duplicate spot</strong><small>Flag repeat</small></button>
+              <button type="button" class="report-opt-btn" data-kind="wrong_place" onclick="selectReportOption('wrong_place')"><span>📍</span><strong>Wrong place</strong><small>Fix location</small></button>
+              <button type="button" class="report-opt-btn" data-kind="wrong_picture" onclick="selectReportOption('wrong_picture')"><span>🖼️</span><strong>Wrong picture</strong><small>Photo issue</small></button>
+              <button type="button" class="report-opt-btn" id="report-opt-phone" data-kind="wrong_phone" onclick="selectReportOption('wrong_phone')"><span>📞</span><strong>Wrong phone</strong><small>Update number</small></button>
+              <button type="button" class="report-opt-btn" data-kind="wrong_name" onclick="selectReportOption('wrong_name')"><span>✏️</span><strong>Wrong name</strong><small>Fix spelling</small></button>
+              <button type="button" class="report-opt-btn" data-kind="wrong_category" onclick="selectReportOption('wrong_category')"><span>🏷️</span><strong>Wrong category</strong><small>Change type</small></button>
+              <button type="button" class="report-opt-btn" data-kind="wrong_marker" onclick="selectReportOption('wrong_marker')"><span>🎯</span><strong>Wrong marker</strong><small>Icon issue</small></button>
+              <button type="button" class="report-opt-btn" id="report-opt-refill" data-kind="refill_form" onclick="selectReportOption('refill_form')"><span>📋</span><strong>Refill whole form</strong><small>Submit for review</small></button>
+              <button type="button" class="report-opt-btn" data-kind="suggestion" onclick="selectReportOption('suggestion')"><span>📝</span><strong>Small details</strong><small>Suggest edit</small></button>
+              <button type="button" class="report-opt-btn report-opt-reviews" data-kind="reviews" onclick="selectReportOption('reviews')"><span>⭐</span><strong>Reviews</strong><small>Read / write</small></button>
+              <button type="button" class="report-opt-btn report-opt-edit" id="report-opt-editform" data-kind="edit_form" onclick="selectReportOption('edit_form')"><span>🔄</span><strong>Edit full form</strong><small>Open form</small></button>
+            </div>
+
+            <div id="report-dynamic-panel" class="report-dynamic-panel" hidden>
+              <input type="hidden" id="report-kind" value="" />
+              <div id="report-field-crowd" hidden>
+                <label class="report-label">Select current crowd level
+                  <select id="report-crowd-select" class="form-select">
+                    <option value="low">🟢 Light Crowd</option>
+                    <option value="moderate">🟡 Moderate Crowd</option>
+                    <option value="heavy">🔴 High Crowd</option>
+                    <option value="jam">🔥 Very High / Jam</option>
+                  </select>
+                </label>
+              </div>
+              <div id="report-field-queue" hidden>
+                <label class="report-label">Estimated queue wait (minutes)
+                  <input type="number" id="report-queue-input" class="form-input" min="0" max="600" placeholder="e.g. 15" />
+                </label>
+              </div>
+              <div id="report-field-phone" hidden>
+                <label class="report-label">Correct phone number
+                  <input type="tel" id="report-phone-input" class="form-input" maxlength="20" placeholder="e.g. +91 98765 43210" />
+                </label>
+              </div>
+              <div id="report-field-value" hidden>
+                <label class="report-label"><span id="report-value-label">Suggested value</span>
+                  <input type="text" id="report-value-input" class="form-input" maxlength="150" placeholder="" />
+                </label>
+              </div>
+              <div id="report-field-category" hidden>
+                <label class="report-label">Correct category
+                  <select id="report-category-select" class="form-select"></select>
+                </label>
+              </div>
+              <div id="report-field-note" hidden>
+                <label class="report-label"><span id="report-note-label">Details</span>
+                  <textarea id="report-note-input" class="form-textarea" rows="3" maxlength="500" placeholder="Describe what needs to be changed or fixed..."></textarea>
+                </label>
+              </div>
+              <div id="report-field-photo-shortcut" hidden style="margin-top:6px;">
+                <button type="button" class="puja-secondary" style="width:100%;" onclick="closePujaReportModal();openAddPhotoModal();">📸 Upload the correct photo instead</button>
+              </div>
+            </div>
+
+            <p id="report-error" role="alert" hidden style="margin:8px 0 0; padding:8px 11px; border-radius:10px; background:#ffe4e6; color:#9f1239; font-size:12px; font-weight:700;"></p>
+            <div style="display:flex; gap:8px; margin-top:12px;">
+              <button type="button" class="btn-secondary" style="flex:1; justify-content:center; padding:10px;" onclick="closePujaReportModal()">Cancel</button>
+              <button type="submit" id="report-submit-btn" class="btn-festive" style="flex:1.6; justify-content:center; padding:10px; font-weight:800;" disabled>Submit</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Modal: Spot Reviews & Notes (live, no admin approval needed; admin-only delete) -->
+      <div id="modal-spot-reviews" class="modal-overlay">
+        <div class="modal-card reviews-modal-card">
+          <div class="modal-drag-handle"></div>
+          <div class="modal-header">
+            <h3>⭐ Reviews</h3>
+            <button type="button" class="close-btn" onclick="closeSpotReviewsModal()">✕</button>
+          </div>
+          <div class="modal-body">
+            <p class="puja-muted" id="reviews-spot-subtitle" style="margin:0 0 10px;"></p>
+            <form onsubmit="submitSpotReviewForm(event)" class="review-compose-box">
+              <div class="review-star-row" id="review-star-picker" aria-label="Choose rating">
+                <button type="button" data-val="1" onclick="setReviewDraftStars(1)">★</button>
+                <button type="button" data-val="2" onclick="setReviewDraftStars(2)">★</button>
+                <button type="button" data-val="3" onclick="setReviewDraftStars(3)">★</button>
+                <button type="button" data-val="4" onclick="setReviewDraftStars(4)">★</button>
+                <button type="button" data-val="5" onclick="setReviewDraftStars(5)">★</button>
+                <span id="review-star-label" class="puja-muted">Tap stars</span>
+              </div>
+              <textarea id="review-note-input" class="form-textarea" rows="3" maxlength="500" placeholder="Share your experience, tips, timings, or notes... (optional)"></textarea>
+              <p id="review-form-error" role="alert" hidden style="margin:0; padding:7px 10px; border-radius:9px; background:#ffe4e6; color:#9f1239; font-size:12px; font-weight:700;"></p>
+              <button type="submit" id="review-submit-btn" class="btn-festive" style="width:100%; justify-content:center; padding:10px; font-weight:800;">Post Review</button>
+            </form>
+            <div class="reviews-list-header">
+              <strong>All reviews</strong>
+              <span id="reviews-total-count" class="puja-muted">0</span>
+            </div>
+            <div id="spot-reviews-list" class="spot-reviews-list"></div>
           </div>
         </div>
       </div>
@@ -2405,12 +2468,18 @@
             <div class="puja-id-row"><div><small>Your unique account ID</small><code id="profile-uid"></code></div><button type="button" class="puja-secondary" onclick="copyPujaId()">Copy</button></div>
             <div class="puja-profile-stats"><div><small>Earned points</small><strong id="profile-xp">0 XP</strong></div><div><small>Accepted</small><strong id="profile-approved">0</strong></div><div><small>Pending</small><strong id="profile-pending">0</strong></div></div>
             <progress id="profile-progress" max="100" value="0"></progress><p id="profile-next" class="puja-muted"></p>
-            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div class="puja-avatar-preview-row"><div id="profile-avatar-preview"></div><div><strong id="profile-avatar-selection">Selected avatar</strong><p class="puja-muted">Your personal photo is only shown to you. Collectible emblems appear on the public leaderboard.</p></div></div><div class="puja-avatar-personal"><button type="button" id="avatar-google" class="puja-secondary" onclick="chooseGoogleAvatar()" hidden>Use Google photo</button><label class="puja-secondary avatar-upload-label">Upload photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" onchange="chooseDeviceAvatar(event)"></label></div><label>Collection<select id="profile-avatar-tier" onchange="renderAvatarOptions()"><option value="all" selected>All 50 avatars</option><option value="png-a">Starter · Free</option><option value="png-b">Copper · 250 XP</option><option value="png-g">Gold · 500 XP</option><option value="png-r">Royal · 1,000 XP</option></select></label><p class="puja-muted" id="profile-avatar-count"></p><div id="profile-avatar-options"></div><label>Choose an avatar frame</label><p class="puja-muted" id="profile-frame-count"></p><div id="profile-frame-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
+            <form onsubmit="savePujaProfile(event)" class="puja-profile-form"><h3>Edit profile</h3><label>Display name<input id="profile-displayname" maxlength="48" required oninput="profileEditing=true"></label><label>Choose your avatar</label><div class="puja-avatar-preview-row"><div id="profile-avatar-preview"></div><div><strong id="profile-avatar-selection">Selected avatar</strong><p class="puja-muted">Your personal photo is only shown to you. Collectible emblems appear on the public leaderboard.</p></div></div><div class="puja-avatar-personal"><button type="button" id="avatar-google" class="puja-secondary" onclick="chooseGoogleAvatar()" hidden>Use Google photo</button><label class="puja-secondary avatar-upload-label">Upload photo<input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" onchange="chooseDeviceAvatar(event)"></label></div><label>Collection<select id="profile-avatar-tier" onchange="renderAvatarOptions()"><option value="all" selected>All 75 avatars</option><option value="png-a">Starter · Free</option><option value="png-b">Copper · 250 XP</option><option value="png-g">Gold · 500 XP</option><option value="png-r">Royal · 1,000 XP</option></select></label><p class="puja-muted" id="profile-avatar-count"></p><div id="profile-avatar-options"></div><label>Choose an avatar frame</label><p class="puja-muted" id="profile-frame-count"></p><div id="profile-frame-options"></div><button class="puja-primary" id="profile-save" type="submit">Save profile</button></form>
             <h3>Your achievements</h3><div id="profile-badges"></div>
             <h3>Earn XP</h3><div class="puja-reward-grid"><span>New spot <b>+50</b></span><span>Photo <b>+15</b></span><span>Correction <b>+20</b></span><span>Crowd <b>+10</b></span><span>Queue <b>+10</b></span><span>Rating <b>+5</b></span><span>Duplicate <b>+20</b></span></div>
             <p class="puja-muted">Only accepted contributions earn points. Open any spot to submit updates, or use Add Spot for a missing location.</p>
             <div class="puja-actions"><button class="puja-primary" onclick="closeProfile();startPinningMode()">Add a spot</button><button class="puja-secondary" onclick="closeProfile();openContributorsModal()">Leaderboard</button></div>
-            <h3>Contribution history</h3><p id="profile-history-status" class="puja-muted"></p><div id="profile-history"></div>
+            <details class="puja-history-dropdown">
+              <summary>Contribution history</summary>
+              <div class="puja-history-dropdown-body">
+                <p id="profile-history-status" class="puja-muted"></p>
+                <div id="profile-history"></div>
+              </div>
+            </details>
           </div>
         </div>
       </div>

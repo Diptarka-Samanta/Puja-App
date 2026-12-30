@@ -4,10 +4,15 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from "npm:jose@5.10.0";
 const PROJECT = "pujo-parikrama-d047a";
 const ADMIN_EMAIL = "itsbaloon404@gmail.com";
+// Add selected helper / co-admin emails (lowercase) here — only the admin grants helper access.
+const HELPER_EMAILS = new Set<string>([]);
+const SUPREME_ADMIN_AVATAR = "png:b:ad3_08";
+const HELPER_AVATAR = "png:b:ad3_09";
 const isAdminClaims = (c:any) => c?.email_verified === true && typeof c?.email === "string" && c.email.trim().toLowerCase() === ADMIN_EMAIL;
+const isHelperClaims = (c:any) => c?.email_verified === true && typeof c?.email === "string" && HELPER_EMAILS.has(c.email.trim().toLowerCase());
 const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
 const DEFAULT_AVATAR = "png:a:diya";
-const PNG_AVATAR_XP = new Map<string,number>([["png:a:cat",0],["png:b:trishul",250],["png:b:chakra",250],["png:b:gada",250],["png:b:bow",250],["png:b:sword",250],["png:g:vajra",500],["png:g:parashu",500],["png:b:spear",250],["png:a:diya",0],["png:a:lotus",0],["png:a:shankha",0],["png:b:damaru",250],["png:b:veena",250],["png:a:bell",0],["png:b:kalash",250],["png:g:crown",500],["png:b:rudraksha",250],["png:a:tulsi",0],["png:b:temple",250],["png:b:ratha",250],["png:a:dhak",0],["png:a:alpana",0],["png:b:dhunuchi",250],["png:g:shankha_sound",500],["png:r:durga",1000],["png:r:kali",1000],["png:r:ganesha",1000],["png:r:shiva",1000],["png:r:krishna",1000],["png:r:lakshmi",1000],["png:r:saraswati",1000],["png:r:jagannath",1000],["png:g:hanuman",500],["png:r:rama",1000],["png:r:radha",1000],["png:g:kartik",500],["png:g:lion",500],["png:g:tiger",500],["png:b:owl",250],["png:a:peacock",0],["png:a:mouse",0],["png:g:nandi",500],["png:g:swan",500],["png:g:garuda",500],["png:g:makara",500],["png:g:cobra",500],["png:g:elephant",500],["png:g:horse",500],["png:b:dog",250]]);
+const PNG_AVATAR_XP = new Map<string,number>([["png:a:cat",0],["png:b:trishul",250],["png:b:chakra",250],["png:b:gada",250],["png:b:bow",250],["png:b:sword",250],["png:g:vajra",500],["png:g:parashu",500],["png:b:spear",250],["png:a:diya",0],["png:a:lotus",0],["png:a:shankha",0],["png:b:damaru",250],["png:b:veena",250],["png:a:bell",0],["png:b:kalash",250],["png:g:crown",500],["png:b:rudraksha",250],["png:a:tulsi",0],["png:b:temple",250],["png:b:ratha",250],["png:a:dhak",0],["png:a:alpana",0],["png:b:dhunuchi",250],["png:g:shankha_sound",500],["png:r:durga",1000],["png:r:kali",1000],["png:r:ganesha",1000],["png:r:shiva",1000],["png:r:krishna",1000],["png:r:lakshmi",1000],["png:r:saraswati",1000],["png:r:jagannath",1000],["png:g:hanuman",500],["png:r:rama",1000],["png:r:radha",1000],["png:g:kartik",500],["png:g:lion",500],["png:g:tiger",500],["png:b:owl",250],["png:a:peacock",0],["png:a:mouse",0],["png:g:nandi",500],["png:g:swan",500],["png:g:garuda",500],["png:g:makara",500],["png:g:cobra",500],["png:g:elephant",500],["png:g:horse",500],["png:b:dog",250],["png:a:ad3_01",0],["png:a:ad3_02",0],["png:a:ad3_03",0],["png:a:ad3_04",0],["png:a:ad3_05",0],["png:b:ad3_06",250],["png:b:ad3_07",250],["png:b:ad3_08",0],["png:b:ad3_09",250],["png:b:ad3_10",250],["png:b:ad3_11",250],["png:b:ad3_12",250],["png:g:ad3_13",500],["png:g:ad3_14",500],["png:g:ad3_15",500],["png:g:ad3_16",500],["png:g:ad3_17",500],["png:g:ad3_18",500],["png:g:ad3_19",500],["png:g:ad3_20",500],["png:r:ad3_21",1000],["png:r:ad3_22",1000],["png:r:ad3_23",1000],["png:r:ad3_24",1000],["png:r:ad3_25",1000]]);
 const FRAME_XP = new Map<string,number>([["bronze",0],["silver",250],["gold",500],["emerald",1000],["amethyst",2500],["diamond",5000]]);
 function frameRequiredXP(value: unknown): number | null {
   return value === "" ? 0 : typeof value === "string" ? FRAME_XP.get(value) ?? null : null;
@@ -268,7 +273,8 @@ Deno.serve(async (req) => {
     const googlePicture=claims.firebase?.sign_in_provider==="google.com"?googlePhoto(claims.picture):null;
     if(body.action==="session"){
       const existing=required(await db.from("profiles").select("*").eq("uid",uid).maybeSingle());
-      if(!existing)required(await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:"png:a:diya"},{onConflict:"uid",ignoreDuplicates:true}));
+      if(!existing)required(await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:isAdminClaims(claims)?SUPREME_ADMIN_AVATAR:"png:a:diya"},{onConflict:"uid",ignoreDuplicates:true}));
+      else if(isAdminClaims(claims)&&(!existing.avatar||existing.avatar==="png:a:diya"))await db.from("profiles").update({avatar:SUPREME_ADMIN_AVATAR}).eq("uid",uid);
       const [p,plans,stats,receipts]=await Promise.all([
         db.from("profiles").select("*").eq("uid",uid).single(),
         db.from("plans").select("items").eq("uid",uid).maybeSingle(),
@@ -281,24 +287,30 @@ Deno.serve(async (req) => {
       const name=text(body.displayName,48);
       if(!name)return out({error:"Invalid display name"},400);
       let avatar=body.avatar;
+      if(avatar===SUPREME_ADMIN_AVATAR && !isAdminClaims(claims)){
+        return out({error:"Supreme Admin avatar is reserved strictly for the administrator."},403);
+      }
+      if(avatar===HELPER_AVATAR && !isAdminClaims(claims) && !isHelperClaims(claims)){
+        return out({error:"Special Helper avatar is only available to admin-approved helpers."},403);
+      }
       const requiredXP=avatarRequiredXP(avatar);
-      if(requiredXP!==null){
+      if(requiredXP!==null && !isAdminClaims(claims)){
         const row=required(await db.from("puja_leaderboard").select("xp").eq("uid",uid).maybeSingle());
         if(Number(row?.xp||0)<requiredXP)return out({error:"Earn more approved contribution XP to unlock this emblem."},403);
-      }else if(avatar==="google"){
+      }else if(requiredXP===null && avatar==="google"){
         if(!googlePicture)return out({error:"Sign in with Google to select its photo."},400);
         avatar=googlePicture;
-      }else if(googlePhoto(avatar)){
+      }else if(requiredXP===null && googlePhoto(avatar)){
         const existing=required(await db.from("profiles").select("avatar").eq("uid",uid).single());
         if(existing.avatar!==avatar)return out({error:"Select the Google photo from your own verified account."},400);
-      }else if(!privateJpeg(avatar)){
+      }else if(requiredXP===null && !privateJpeg(avatar)){
         return out({error:"Invalid profile avatar. Choose one of the custom avatars or upload a photo."},400);
       }
       const update: Record<string,unknown>={display_name:name,avatar};
       if(Object.hasOwn(body,"avatarFrame")){
         const frameXP=frameRequiredXP(body.avatarFrame);
         if(frameXP===null)return out({error:"Invalid avatar frame."},400);
-        if(frameXP>0){
+        if(frameXP>0 && !isAdminClaims(claims)){
           const row=required(await db.from("puja_leaderboard").select("xp").eq("uid",uid).maybeSingle());
           if(Number(row?.xp||0)<frameXP)return out({error:"Earn more approved contribution XP to unlock this frame."},403);
         }

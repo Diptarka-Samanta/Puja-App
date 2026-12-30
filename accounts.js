@@ -6,10 +6,17 @@ const BADGES = [
 ];
 const AVATARS = PujaArt.avatars;
 const ADMIN_EMAIL = 'itsbaloon404@gmail.com';
+// Add selected helper / co-admin emails (lowercase) here — only the admin grants helper access.
+const HELPER_EMAILS = new Set([]);
+const SUPREME_ADMIN_AVATAR = 'png:b:ad3_08';
+const HELPER_AVATAR = 'png:b:ad3_09';
 // Special admin avatar emblem placeholder — change this emoji/text anytime you decide your custom logo.
 const ADMIN_BADGE_ICON = '👑';
 function isPujaAdminEmail(user) {
   return Boolean(user && user.emailVerified && typeof user.email === 'string' && user.email.trim().toLowerCase() === ADMIN_EMAIL);
+}
+function isPujaHelperEmail(email) {
+  return Boolean(typeof email === 'string' && HELPER_EMAILS.has(email.trim().toLowerCase()));
 }
 const DEFAULT_AVATAR='png:a:diya';
 let avatarPhotoBusy=false;
@@ -70,7 +77,7 @@ function normalizePujaPandal(raw) {
   p.thumbnail = safePujaImage(p.thumbnail) || 'assets/pandal-placeholder.png';
   p.images = Array.isArray(p.images) ? p.images.map(safePujaImage).filter(Boolean).slice(0,15) : [];
   p.userPhotos = Array.isArray(p.userPhotos) ? p.userPhotos.filter(x=>x && safePujaImage(x.url)).slice(0,20).map((x,i)=>({id:safePujaId(x.id)?x.id:'legacy-photo-'+i,url:safePujaImage(x.url),caption:safePujaText(x.caption,180),authorName:safePujaText(x.authorName,60)||'Hopper',authorRole:x.authorRole==='Admin'?'Admin':'Hopper',timestamp:safePujaText(x.timestamp,60),year:Number(x.year)||2026,createdAt:Number(x.createdAt)||0,authorId:safePujaId(x.authorId)?x.authorId:''})) : [];
-  p.userRatings = Array.isArray(p.userRatings) ? p.userRatings.filter(x=>x && safePujaId(x.userId)&&Number.isInteger(x.rating)&&x.rating>=1&&x.rating<=5).map(x=>({userId:x.userId,userName:safePujaText(x.userName,60),rating:x.rating,timestamp:Number(x.timestamp)||0})) : [];
+  p.userRatings = Array.isArray(p.userRatings) ? p.userRatings.filter(x=>x && safePujaId(x.userId)&&Number.isInteger(x.rating)&&x.rating>=1&&x.rating<=5).map(x=>({userId:x.userId,userName:safePujaText(x.userName,60),rating:x.rating,note:safePujaText(x.note,500),timestamp:Number(x.timestamp)||0})) : [];
   for (const k of ['rating','reviewCount','ratingCount','ratingSum','visitCount','photosPostedCount','estimatedQueueMins','initialBaseRating','initialReviewCount']) if (p[k]!==undefined) p[k] = Math.max(0, Number.isFinite(Number(p[k]))?Number(p[k]):0);
   p.rating ||= 0; p.reviewCount ||= 0; p.visitCount ||= 0; p.estimatedQueueMins ||= 0;
   if (!['low','moderate','heavy','jam'].includes(p.trafficLevel)) p.trafficLevel='low';
@@ -387,6 +394,9 @@ async function handlePujaSession(user) {
   visitPlans=normalizePlans(initial.plans);
   myPlanReady=true; accountReady=true;
   currentAuth={uid:user.uid,name:safePujaText(profile.displayName,48)||'Puja Hopper',role:isPujaAdminEmail(user)?'admin':'user',email:user.email,emailVerified:true};
+  if(currentAuth.role==='admin' && (!profile.avatar || profile.avatar==='png:a:diya')){
+    profile.avatar=SUPREME_ADMIN_AVATAR; selectedAvatar=SUPREME_ADMIN_AVATAR;
+  }
   updateAuthUI(); enterPujaApp(); renderItineraryList(); updatePlanCounter(); setAuthMessage('');
   let refreshing=false;
   const refresh=async()=>{
@@ -588,36 +598,46 @@ function renderAvatarPreview(){
 }
 function renderFrameOptions(){
   const box=$p('profile-frame-options');if(!box)return;
-  const xp=Math.max(0,Number(stats?.xp)||0);box.replaceChildren();
+  const isAdmin=currentAuth?.role==='admin';
+  const xp=isAdmin?Infinity:Math.max(0,Number(stats?.xp)||0);box.replaceChildren();
   for(const frame of [{id:'',name:'No frame',xp:0},...PujaArt.frames]){
-    const unlocked=xp>=frame.xp;
+    const unlocked=isAdmin||xp>=frame.xp;
     const b=document.createElement('button');b.type='button';b.className='puja-avatar-tile';
     b.disabled=!unlocked;b.classList.toggle('active',frame.id===selectedFrame);b.classList.toggle('avatar-locked',!unlocked);
-    b.setAttribute('aria-pressed',String(frame.id===selectedFrame));b.title=frame.name+' — '+(unlocked?'Available':frame.xp+' XP required');
+    b.setAttribute('aria-pressed',String(frame.id===selectedFrame));b.title=frame.name+' — '+(isAdmin?'Unlocked (Admin)':unlocked?'Available':frame.xp+' XP required');
     const visual=document.createElement('span');visual.className='puja-frame-tile-preview';paintPujaAvatar(visual,selectedAvatar==='google'?profile?.googlePicture:selectedAvatar,frame.id);
-    const name=document.createElement('strong');name.textContent=frame.name;const status=document.createElement('small');status.textContent=frame.id===selectedFrame?'Selected':unlocked?'Available':frame.xp.toLocaleString()+' XP';
+    const name=document.createElement('strong');name.textContent=frame.name;const status=document.createElement('small');status.textContent=frame.id===selectedFrame?'Selected':isAdmin?'Admin':unlocked?'Available':frame.xp.toLocaleString()+' XP';
     b.append(visual,name,status);b.onclick=()=>{selectedFrame=frame.id;profileEditing=true;renderFrameOptions();renderAvatarPreview();};box.append(b);
   }
-  textPuja('profile-frame-count',PujaArt.frames.filter(f=>xp>=f.xp).length+' / '+PujaArt.frames.length+' frames available');
+  textPuja('profile-frame-count',isAdmin?'All '+PujaArt.frames.length+' frames unlocked (Admin)':PujaArt.frames.filter(f=>xp>=f.xp).length+' / '+PujaArt.frames.length+' frames available');
 }
 function renderAvatarOptions(){
   const box=$p('profile-avatar-options');if(!box)return;
   const tier=$p('profile-avatar-tier')?.value||'all';
-  const xp=Math.max(0,Number(stats?.xp)||0);
-  const catalog=AVATARS.filter(a=>tier==='all'||PujaArt.avatarCollection(a)===tier).sort((a,b)=>a.xp-b.xp);
+  const isAdmin=currentAuth?.role==='admin';
+  const xp=isAdmin?Infinity:Math.max(0,Number(stats?.xp)||0);
+  const isHelper=isPujaHelperEmail(currentAuth?.email);
+  const eligible=AVATARS.filter(a=>{
+    if(a.id===SUPREME_ADMIN_AVATAR)return isAdmin;
+    if(a.id===HELPER_AVATAR)return isAdmin||isHelper;
+    return true;
+  });
+  const catalog=eligible.filter(a=>tier==='all'||PujaArt.avatarCollection(a)===tier).sort((a,b)=>a.xp-b.xp);
   box.replaceChildren();
   for(const a of catalog){
-    const unlocked=xp>=a.xp;
+    const unlocked=isAdmin||xp>=a.xp;
     const b=document.createElement('button');b.type='button';b.className='puja-avatar-tile';b.classList.toggle('active',a.id===selectedAvatar);b.classList.toggle('avatar-locked',!unlocked);
-    b.setAttribute('aria-pressed',String(a.id===selectedAvatar));b.title=a.name+' — '+(unlocked?'Available':a.xp+' XP required');b.disabled=!unlocked;
+    b.setAttribute('aria-pressed',String(a.id===selectedAvatar));
+    b.title=a.name+' — '+(a.id===SUPREME_ADMIN_AVATAR?'Admin Only (Default)':isAdmin?'Unlocked (Admin)':a.id===HELPER_AVATAR?(unlocked?'Approved Helper':'Helper · '+a.xp+' XP required'):unlocked?'Available':a.xp+' XP required');
+    b.disabled=!unlocked;
     const image=document.createElement('span');image.innerHTML=PujaArt.emblem(a.id);
     const label=document.createElement('strong');label.textContent=a.name;
-    const status=document.createElement('small');status.textContent=a.id===selectedAvatar?'Selected':unlocked?'Available':a.xp+' XP';
+    const status=document.createElement('small');status.textContent=a.id===selectedAvatar?'Selected':a.id===SUPREME_ADMIN_AVATAR?'Admin Only':isAdmin?'Admin':unlocked?'Available':a.xp+' XP';
     b.append(image,label,status);
     b.onclick=()=>{selectedAvatar=a.id;profileEditing=true;renderAvatarOptions();};
     box.append(b);
   }
-  textPuja('profile-avatar-count',PujaArt.pngAvatars.filter(a=>xp>=a.xp).length+' / '+PujaArt.pngAvatars.length+' unlocked · '+catalog.length+' shown · '+xp+' XP');
+  textPuja('profile-avatar-count',isAdmin?'All '+eligible.length+' avatars unlocked (Admin)':eligible.filter(a=>xp>=a.xp).length+' / '+eligible.length+' unlocked · '+catalog.length+' shown · '+xp+' XP');
   const google=$p('avatar-google');if(google)google.hidden=!PujaArt.safePhoto(profile?.googlePicture);
   renderFrameOptions();renderAvatarPreview();
 }
@@ -667,7 +687,7 @@ function validateContribution(type,targetId,payload){
     const p=normalizePujaPandal({id:targetId,name:payload.name,pujaName:payload.pujaName,clubName:payload.clubName,phone:payload.phone,category:payload.category,pujaType:payload.pujaType,customEmoji:payload.customEmoji,icon:payload.icon,theme:payload.theme,description:payload.description,location:{lat,lng},address:payload.address,zone:payload.zone,city:payload.city,images:Array.isArray(payload.images)?payload.images.slice(0,1):[],thumbnail:payload.thumbnail,trafficLevel:payload.trafficLevel,estimatedQueueMins:integer(payload.estimatedQueueMins,0,600)?payload.estimatedQueueMins:0,rating:0,reviewCount:0,ratingCount:0,ratingSum:0,userRatings:[],userPhotos:[],visitCount:0,isBeautyPick:false,isHeritage:false});
     return p;
   }
-  if(type==='review'){if(!integer(payload.rating,1,5))throw Error('Select 1–5 stars.');return {rating:payload.rating};}
+  if(type==='review'){if(!integer(payload.rating,1,5))throw Error('Select 1–5 stars.');const note=t(payload.note,500);return note?{rating:payload.rating,note}:{rating:payload.rating};}
   if(type==='queue'){if(!integer(payload.minutes,0,600))throw Error('Queue must be 0–600 minutes.');return {minutes:payload.minutes};}
   if(type==='crowd'){if(!['low','moderate','heavy','jam'].includes(payload.level))throw Error('Select a crowd level.');return {level:payload.level};}
   if(type==='duplicate'){const reason=t(payload.reason,500);if(reason.length<8)throw Error('Describe the duplicate spot (at least 8 characters).');return {reason};}
@@ -781,6 +801,318 @@ async function reportPujaDuplicate(){
   if(reason===null)return;
   try{await submitContribution('duplicate',p,{reason});}catch(err){showToast(readablePujaError(err));}
 }
+// Unified Report & Suggest modal
+const REPORT_NON_PUJA = new Set(['food','streetfood','mela','medical','grocery','activity','icecream','bookstall','other']);
+function openPujaReportModal() {
+  if (!selectedPandal || !requirePujaAccount()) return;
+  const p = selectedPandal;
+  textPuja('report-spot-subtitle', `Spot: ${p.name}`);
+  const isNonPuja = REPORT_NON_PUJA.has(p.category) || Boolean(p.phone);
+  const canEdit = canEditPandal(p);
+  if ($p('report-opt-phone')) $p('report-opt-phone').hidden = !isNonPuja;
+  if ($p('report-opt-editform')) $p('report-opt-editform').hidden = !canEdit;
+  if ($p('report-opt-refill')) $p('report-opt-refill').hidden = canEdit;
+  if ($p('report-crowd-select')) $p('report-crowd-select').value = p.trafficLevel || 'low';
+  if ($p('report-queue-input')) $p('report-queue-input').value = Number(p.estimatedQueueMins) || 0;
+  if ($p('report-phone-input')) $p('report-phone-input').value = p.phone || '';
+  if ($p('report-value-input')) $p('report-value-input').value = '';
+  if ($p('report-note-input')) $p('report-note-input').value = '';
+  if ($p('report-kind')) $p('report-kind').value = '';
+  if ($p('report-dynamic-panel')) $p('report-dynamic-panel').hidden = true;
+  if ($p('report-error')) { $p('report-error').textContent = ''; $p('report-error').hidden = true; }
+  if ($p('report-submit-btn')) { $p('report-submit-btn').disabled = true; $p('report-submit-btn').textContent = 'Submit'; }
+  document.querySelectorAll('#report-options-grid .report-opt-btn').forEach(b => b.classList.remove('active'));
+  const catSel = $p('report-category-select');
+  if (catSel && catSel.options.length === 0 && typeof MARKER_CATEGORY_CONFIG !== 'undefined') {
+    for (const [k, cfg] of Object.entries(MARKER_CATEGORY_CONFIG)) {
+      const opt = document.createElement('option');
+      opt.value = k; opt.textContent = cfg.label || k;
+      catSel.appendChild(opt);
+    }
+  }
+  if (catSel) catSel.value = p.category || 'pandal_durga';
+  $p('modal-report-spot')?.classList.add('active');
+}
+function closePujaReportModal() {
+  $p('modal-report-spot')?.classList.remove('active');
+}
+function selectReportOption(kind) {
+  if (kind === 'edit_form') {
+    closePujaReportModal();
+    if (typeof openEditPandalModal === 'function') openEditPandalModal(selectedPandal?.id, false);
+    return;
+  }
+  if (kind === 'refill_form') {
+    closePujaReportModal();
+    if (typeof openEditPandalModal === 'function') openEditPandalModal(selectedPandal?.id, true);
+    return;
+  }
+  if (kind === 'reviews') {
+    closePujaReportModal();
+    openSpotReviewsModal();
+    return;
+  }
+  document.querySelectorAll('#report-options-grid .report-opt-btn').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
+  if ($p('report-kind')) $p('report-kind').value = kind;
+  if ($p('report-dynamic-panel')) $p('report-dynamic-panel').hidden = false;
+  if ($p('report-error')) { $p('report-error').textContent = ''; $p('report-error').hidden = true; }
+  for (const id of ['report-field-crowd','report-field-queue','report-field-phone','report-field-value','report-field-category','report-field-note','report-field-photo-shortcut']) {
+    if ($p(id)) $p(id).hidden = true;
+  }
+  const btn = $p('report-submit-btn');
+  if (btn) btn.disabled = false;
+  if (kind === 'crowd') {
+    if ($p('report-field-crowd')) $p('report-field-crowd').hidden = false;
+    if (btn) btn.textContent = 'Update Crowd';
+  } else if (kind === 'queue') {
+    if ($p('report-field-queue')) $p('report-field-queue').hidden = false;
+    if (btn) btn.textContent = 'Update Queue Time';
+  } else if (kind === 'duplicate') {
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Which existing spot does this duplicate?');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Name the duplicate spot and why (min 8 chars)...';
+    if (btn) btn.textContent = 'Report Duplicate';
+  } else if (kind === 'wrong_place') {
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Correct address / landmark or location issue');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Describe where this spot actually is...';
+    if (btn) btn.textContent = 'Send Location Report';
+  } else if (kind === 'wrong_picture') {
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    if ($p('report-field-photo-shortcut')) $p('report-field-photo-shortcut').hidden = false;
+    textPuja('report-note-label', 'What is wrong with the picture?');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Wrong place photo, blurry, outdated...';
+    if (btn) btn.textContent = 'Report Picture';
+  } else if (kind === 'wrong_phone') {
+    if ($p('report-field-phone')) $p('report-field-phone').hidden = false;
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Note (optional)');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'e.g. Old number disconnected';
+    if (btn) btn.textContent = 'Suggest Phone Update';
+  } else if (kind === 'wrong_name') {
+    if ($p('report-field-value')) $p('report-field-value').hidden = false;
+    textPuja('report-value-label', 'Correct spot name / spelling');
+    if ($p('report-value-input')) { $p('report-value-input').value = selectedPandal?.name || ''; $p('report-value-input').placeholder = 'Enter correct name'; }
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Note (optional)');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Spelling fix or official name...';
+    if (btn) btn.textContent = 'Suggest Name Fix';
+  } else if (kind === 'wrong_category') {
+    if ($p('report-field-category')) $p('report-field-category').hidden = false;
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Note (optional)');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Why should the category change?';
+    if (btn) btn.textContent = 'Suggest Category';
+  } else if (kind === 'wrong_marker') {
+    if ($p('report-field-value')) $p('report-field-value').hidden = false;
+    textPuja('report-value-label', 'Which marker icon should be used?');
+    if ($p('report-value-input')) { $p('report-value-input').value = ''; $p('report-value-input').placeholder = 'e.g. Temple icon, Food stall icon, Pharmacy...'; }
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Additional details (optional)');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Describe the marker issue...';
+    if (btn) btn.textContent = 'Report Wrong Marker';
+  } else if (kind === 'refill_form') {
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Full updated details for this spot');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Write corrected name, address, timings, phone, category, description...';
+    if (btn) btn.textContent = 'Submit Full Form Suggestion';
+  } else if (kind === 'suggestion') {
+    if ($p('report-field-note')) $p('report-field-note').hidden = false;
+    textPuja('report-note-label', 'Your suggestion or small detail change');
+    if ($p('report-note-input')) $p('report-note-input').placeholder = 'Timings, spelling, landmarks, menu items...';
+    if (btn) btn.textContent = 'Send Suggestion';
+  }
+}
+// Live Reviews Panel (any signed-in user can add/view; ONLY admin can delete)
+let reviewDraftStars = 0;
+function setReviewDraftStars(val) {
+  reviewDraftStars = Number(val) || 0;
+  document.querySelectorAll('#review-star-picker button').forEach(b => {
+    b.classList.toggle('active', Number(b.dataset.val) <= reviewDraftStars);
+  });
+  const labels = ['', '1 · Poor', '2 · Fair', '3 · Good', '4 · Very Good', '5 · Amazing!'];
+  textPuja('review-star-label', labels[reviewDraftStars] || 'Tap stars');
+}
+function openSpotReviewsModal() {
+  if (!selectedPandal) return;
+  const p = pandals.find(x => x.id === selectedPandal.id) || selectedPandal;
+  selectedPandal = p;
+  textPuja('reviews-spot-subtitle', `Reviews for: ${p.name}`);
+  const mine = (p.userRatings || []).find(r => currentAuth?.uid && r.userId === currentAuth.uid);
+  setReviewDraftStars(mine ? mine.rating : 0);
+  if ($p('review-note-input')) $p('review-note-input').value = mine?.note || '';
+  if ($p('review-form-error')) { $p('review-form-error').textContent = ''; $p('review-form-error').hidden = true; }
+  textPuja('review-submit-btn', mine ? 'Update My Review' : 'Post Review');
+  renderSpotReviewsList(p);
+  $p('modal-spot-reviews')?.classList.add('active');
+}
+function closeSpotReviewsModal() {
+  $p('modal-spot-reviews')?.classList.remove('active');
+}
+function renderSpotReviewsList(p) {
+  const listEl = $p('spot-reviews-list');
+  if (!listEl) return;
+  const reviews = Array.isArray(p?.userRatings) ? [...p.userRatings].sort((a,b) => (b.timestamp||0) - (a.timestamp||0)) : [];
+  textPuja('reviews-total-count', `${reviews.length} review${reviews.length===1?'':'s'}`);
+  listEl.replaceChildren();
+  if (!reviews.length) {
+    const empty = document.createElement('p');
+    empty.className = 'puja-muted';
+    empty.style.textAlign = 'center';
+    empty.textContent = 'No reviews yet. Be the first to share your review!';
+    listEl.appendChild(empty);
+    return;
+  }
+  const isAdmin = currentAuth?.role === 'admin';
+  reviews.forEach(r => {
+    const item = document.createElement('article');
+    item.className = 'spot-review-item';
+    const top = document.createElement('div');
+    top.className = 'spot-review-top';
+    const author = document.createElement('span');
+    author.className = 'spot-review-author';
+    author.textContent = r.userName || 'Hopper';
+    const stars = document.createElement('span');
+    stars.className = 'spot-review-stars';
+    stars.textContent = '★'.repeat(r.rating) + '☆'.repeat(Math.max(0, 5 - r.rating));
+    top.append(author, stars);
+    item.appendChild(top);
+    if (r.note) {
+      const note = document.createElement('p');
+      note.className = 'spot-review-note';
+      note.textContent = r.note;
+      item.appendChild(note);
+    }
+    const foot = document.createElement('div');
+    foot.className = 'spot-review-foot';
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = r.timestamp ? new Date(r.timestamp).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' }) : '';
+    foot.appendChild(dateSpan);
+    if (isAdmin) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn-delete-review';
+      del.textContent = '🗑️ Delete';
+      del.onclick = () => deletePujaReview(r.userId);
+      foot.appendChild(del);
+    }
+    item.appendChild(foot);
+    listEl.appendChild(item);
+  });
+}
+async function submitSpotReviewForm(e) {
+  e.preventDefault();
+  if (!requirePujaAccount() || !selectedPandal) return;
+  const errEl = $p('review-form-error');
+  const setErr = m => { if (errEl) { errEl.textContent = m; errEl.hidden = !m; } };
+  setErr('');
+  if (reviewDraftStars < 1 || reviewDraftStars > 5) return setErr('Please tap 1–5 stars first.');
+  const note = safePujaText($p('review-note-input')?.value, 500);
+  const btn = $p('review-submit-btn');
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
+  try {
+    await submitContribution('review', selectedPandal, { rating: reviewDraftStars, note });
+    const latest = pandals.find(x => x.id === selectedPandal.id) || selectedPandal;
+    selectedPandal = latest;
+    renderSpotReviewsList(latest);
+    textPuja('review-submit-btn', 'Update My Review');
+  } catch (err) {
+    setErr(readablePujaError(err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+async function deletePujaReview(reviewerUid) {
+  if (!requirePujaAdmin() || !selectedPandal) return;
+  if (!confirm('Permanently delete this user review?')) return;
+  const p = pandals.find(x => x.id === selectedPandal.id) || selectedPandal;
+  const nextRatings = (p.userRatings || []).filter(r => r.userId !== reviewerUid);
+  const baseRating = p.initialBaseRating ?? p.rating ?? 0;
+  const baseCount = p.initialReviewCount ?? 0;
+  const weight = baseCount > 0 ? 3 : 0;
+  const sum = nextRatings.reduce((a, x) => a + x.rating, 0);
+  const denom = nextRatings.length + weight;
+  const nextAvg = denom > 0 ? Number(((sum + baseRating * weight) / denom).toFixed(1)) : 0;
+  const nextCount = baseCount + nextRatings.length;
+  try {
+    const patch = { userRatings: nextRatings, rating: nextAvg, reviewCount: nextCount, ratingCount: nextCount };
+    await backend.f.updateDoc(pandalDoc('pandals', p.id), patch);
+    const updated = { ...p, ...patch };
+    publishCommittedSpot(updated);
+    selectedPandal = pandals.find(x => x.id === p.id) || updated;
+    renderSpotReviewsList(selectedPandal);
+    showToast('Review deleted.');
+  } catch (err) {
+    showToast('Could not delete review: ' + readablePujaError(err));
+  }
+}
+
+async function submitPujaReportForm(e) {
+  e.preventDefault();
+  if (!selectedPandal || !requirePujaAccount()) return;
+  const p = selectedPandal;
+  const kind = $p('report-kind')?.value || '';
+  const errEl = $p('report-error');
+  const setErr = (m) => { if (errEl) { errEl.textContent = m; errEl.hidden = !m; } };
+  setErr('');
+  const btn = $p('report-submit-btn');
+  if (btn?.disabled) return;
+  if (btn) btn.disabled = true;
+  try {
+    if (kind === 'crowd') {
+      const level = ($p('report-crowd-select')?.value || 'low').trim().toLowerCase();
+      await submitContribution('crowd', p, { level });
+    } else if (kind === 'queue') {
+      const minutes = Math.round(Number($p('report-queue-input')?.value));
+      if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600) throw Error('Enter wait time between 0 and 600 minutes.');
+      await submitContribution('queue', p, { minutes });
+    } else if (kind === 'duplicate') {
+      const reason = safePujaText($p('report-note-input')?.value, 500);
+      if (reason.length < 8) throw Error('Please describe the duplicate spot (at least 8 characters).');
+      await submitContribution('duplicate', p, { reason });
+    } else {
+      const note = safePujaText($p('report-note-input')?.value, 500);
+      const phone = safePujaText($p('report-phone-input')?.value, 20);
+      const suggestedName = safePujaText($p('report-value-input')?.value, 150);
+      const suggestedCategory = safePujaText($p('report-category-select')?.value, 80);
+      const reportPayload = { reportKind: kind, note };
+      if (kind === 'wrong_phone') {
+        if (!phone) throw Error('Enter the corrected phone number.');
+        reportPayload.suggestedPhone = phone;
+      } else if (kind === 'wrong_name') {
+        if (!suggestedName) throw Error('Enter the corrected spot name.');
+        reportPayload.suggestedName = suggestedName;
+      } else if (kind === 'wrong_category') {
+        reportPayload.suggestedCategory = suggestedCategory;
+      } else if (kind === 'wrong_marker') {
+        if (!suggestedName && note.length < 4) throw Error('Describe which marker icon should be used.');
+        if (suggestedName) reportPayload.suggestedMarker = suggestedName;
+      } else if (note.length < 5) {
+        throw Error('Please add a short description (at least 5 characters).');
+      }
+      const id = crypto.randomUUID();
+      await backend.f.setDoc(pandalDoc('submissions', id), {
+        uid: currentAuth.uid,
+        type: 'edit',
+        targetId: p.id,
+        targetName: safePujaText(p.name, 150) || 'Spot',
+        authorName: safePujaText(currentAuth.name, 48) || 'Puja Hopper',
+        avatar: '🪔',
+        payload: reportPayload,
+        status: 'pending',
+        rewarded: false,
+        createdAt: timestamp()
+      });
+      showToast('Report / suggestion sent to administrator!');
+    }
+    closePujaReportModal();
+  } catch (err) {
+    setErr(readablePujaError(err));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 function applyApprovedContribution(s,existing){
   const type=s.type,payload=validateContribution(type,s.targetId,s.payload);
   if(type==='new'){
@@ -799,7 +1131,7 @@ function applyApprovedContribution(s,existing){
     p.crowdUpdatedAt=new Date().toISOString();
   }else if(type==='crowd'){p.trafficLevel=payload.level;p.crowdUpdatedAt=new Date().toISOString();}
   else if(type==='review'){
-    p.userRatings=[{userId:s.uid,userName:safePujaText(s.authorName,48),rating:payload.rating,timestamp:Date.now()},...p.userRatings.filter(x=>x.userId!==s.uid)];
+    p.userRatings=[{userId:s.uid,userName:safePujaText(s.authorName,48),rating:payload.rating,note:safePujaText(payload.note,500),timestamp:Date.now()},...p.userRatings.filter(x=>x.userId!==s.uid)];
     const sum=p.userRatings.reduce((a,x)=>a+x.rating,0);
     p.initialBaseRating=p.initialBaseRating??p.rating??0;
     p.initialReviewCount=p.initialReviewCount??p.reviewCount??0;

@@ -3093,28 +3093,132 @@ function openToolboxFilterView() {
   syncToolboxFilterUI();
 }
 
+function toggleFilterGroupDrawer(drawerId, arrowId, e) {
+  if (e) e.stopPropagation();
+  const drawer = document.getElementById(drawerId);
+  const arrow = document.getElementById(arrowId);
+  if (!drawer) return;
+  const open = drawer.classList.toggle('open');
+  if (arrow) arrow.textContent = open ? '▲' : '▼';
+}
+window.toggleFilterGroupDrawer = toggleFilterGroupDrawer;
+
+function renderActiveFilterChips() {
+  const box = document.getElementById('active-filter-chips');
+  if (!box) return;
+  box.replaceChildren();
+  if (activeMapCategories.has('all') || activeMapCategories.size === 0) {
+    const pill = document.createElement('span');
+    pill.className = 'active-marker-pill is-all';
+    pill.textContent = '🌟 All locations active';
+    box.appendChild(pill);
+    return;
+  }
+  Array.from(activeMapCategories).forEach(cat => {
+    const cfg = MARKER_CATEGORY_CONFIG[cat];
+    const label = cfg ? cfg.label : (cat === 'pandal' ? 'All Pujas & Temples' : cat);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'active-marker-pill';
+    b.title = 'Click to remove filter';
+    b.textContent = `${label} ×`;
+    b.onclick = (e) => handleToolboxFilterToggle(cat, e);
+    box.appendChild(b);
+  });
+}
+
+function renderGroupedMarkerDropdowns() {
+  const host = document.getElementById('grouped-marker-dropdowns');
+  if (!host || host.dataset.built === 'true') return;
+  const groups = {
+    food: { title: 'Food & Cafes', icon: pinArt('food'), hint: 'Restaurants, street food, sweets & tea', items: [] },
+    shops: { title: 'Shops & Markets', icon: pinArt('market'), hint: 'Grocery, stalls, books, clothes & local shops', items: [] },
+    services: { title: 'Services & Essentials', icon: pinArt('medical'), hint: 'Medical, transport, ATM, parking & utilities', items: [] },
+    activities: { title: 'Events & Activities', icon: pinArt('mela'), hint: 'Mela, fairs, parks & community spaces', items: [] }
+  };
+  for (const [id, cfg] of Object.entries(MARKER_CATEGORY_CONFIG)) {
+    if (id === 'pandal' || sacredCategory(id)) continue;
+    const g = (cfg.group || '').toLowerCase();
+    const label = (cfg.label || '').toLowerCase();
+    let bucket = 'shops';
+    if (g === 'food' || ['food','streetfood','icecream'].includes(id) || /food|cafe|tea|sweet|biryani|bakery|juice|snack|restaurant/.test(label)) bucket = 'food';
+    else if (g === 'medical' || g === 'utility' || g === 'transport' || g === 'service' || ['medical','grocery'].includes(id) || /hospital|clinic|medical|pharmacy|police|atm|bank|toilet|parking|station|bus|metro|fuel|water|fire/.test(label)) bucket = 'services';
+    else if (g === 'event' || g === 'leisure' || ['mela','activity'].includes(id) || /mela|fair|park|stage|ground|museum|cinema|activity|club|garden/.test(label)) bucket = 'activities';
+    groups[bucket].items.push([id, cfg]);
+  }
+  host.replaceChildren();
+  for (const [key, g] of Object.entries(groups)) {
+    if (!g.items.length) continue;
+    const wrap = document.createElement('div');
+    wrap.className = 'filter-card-expandable-wrap filter-dynamic-group';
+    const drawerId = `filter-group-drawer-${key}`;
+    const arrowId = `filter-group-arrow-${key}`;
+    const header = document.createElement('button');
+    header.type = 'button';
+    header.className = 'filter-radio-card filter-card-parent';
+    header.innerHTML = `<span class="chip-custom-radio"></span><span class="filter-card-icon">${g.icon}</span><div class="filter-card-details"><div class="filter-card-name-row"><span class="filter-card-name">${g.title}</span><span class="filter-group-count">${g.items.length}</span></div><span class="filter-card-hint">${g.hint}</span></div><span class="btn-expand-subcategories"><span class="expand-icon" id="${arrowId}">▼</span></span>`;
+    header.onclick = (e) => toggleFilterGroupDrawer(drawerId, arrowId, e);
+    const drawer = document.createElement('div');
+    drawer.className = 'puja-subcategories-drawer';
+    drawer.id = drawerId;
+    const list = document.createElement('div');
+    list.className = 'puja-sub-cards-grid';
+    for (const [id, cfg] of g.items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'filter-radio-card filter-sub-card marker-filter-option';
+      btn.dataset.cat = id;
+      btn.setAttribute('role', 'checkbox');
+      btn.setAttribute('aria-checked', 'false');
+      btn.innerHTML = `<span class="chip-custom-radio"></span><span class="filter-card-icon sub-card-icon">${pinArt(id)}</span><div class="filter-card-details sub-card-text"><span class="filter-card-name sub-card-name"></span></div>`;
+      btn.querySelector('.sub-card-name').textContent = cfg.label;
+      btn.onclick = (e) => handleToolboxFilterToggle(id, e);
+      list.appendChild(btn);
+    }
+    drawer.appendChild(list);
+    wrap.append(header, drawer);
+    host.appendChild(wrap);
+  }
+  host.dataset.built = 'true';
+}
+
 function renderExpandedMarkerFilters() {
+  renderGroupedMarkerDropdowns();
   const grid=document.getElementById('expanded-marker-filters');
   if(!grid||grid.dataset.built)return;
-  const existing=new Set();
   document.querySelectorAll('#toolbox-view-filter [data-cat]').forEach(btn=>{
-    existing.add(btn.dataset.cat);
     const icon=btn.querySelector('.filter-card-icon,.filter-sub-icon,.sub-card-icon');
-    if(icon&&btn.dataset.cat!=='all')setPinArtPreview(icon,btn.dataset.cat);
+    if(icon&&btn.dataset.cat!=='all'&&!icon.querySelector('img'))setPinArtPreview(icon,btn.dataset.cat);
   });
-  for(const [id,cfg] of Object.entries(MARKER_CATEGORY_CONFIG)){
-    if(existing.has(id))continue;
-    const b=document.createElement('button');b.type='button';b.className='filter-radio-card marker-filter-option';b.dataset.cat=id;b.setAttribute('role','checkbox');b.setAttribute('aria-checked','false');
-    b.innerHTML='<span class="chip-custom-radio"></span><span class="filter-card-icon">'+pinArt(id)+'</span><span class="filter-card-details"></span>';
-    b.querySelector('.filter-card-details').textContent=cfg.label;
+  const allEntries=Object.entries(MARKER_CATEGORY_CONFIG).filter(([id])=>id!=='pandal');
+  const badge=document.getElementById('all-markers-count-badge');
+  if(badge)badge.textContent=`${allEntries.length} Total`;
+  const customIcon=document.getElementById('custom-all-markers-icon');
+  if(customIcon&&!customIcon.querySelector('img'))customIcon.innerHTML=pinArt('featured_place');
+  for(const [id,cfg] of allEntries){
+    const b=document.createElement('button');b.type='button';b.className='filter-radio-card filter-sub-card marker-filter-option';b.dataset.cat=id;b.setAttribute('role','checkbox');b.setAttribute('aria-checked','false');
+    b.innerHTML='<span class="chip-custom-radio"></span><span class="filter-card-icon sub-card-icon">'+pinArt(id)+'</span><div class="filter-card-details sub-card-text"><span class="filter-card-name sub-card-name"></span></div>';
+    b.querySelector('.sub-card-name').textContent=cfg.label;
     b.onclick=e=>handleToolboxFilterToggle(id,e);
     grid.append(b);
   }
   grid.dataset.built='true';
 }
 function searchMarkerFilters(value){
-  const needle=String(value||'').toLowerCase();
-  document.querySelectorAll('#expanded-marker-filters .marker-filter-option').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(needle));
+  const needle=String(value||'').trim().toLowerCase();
+  document.querySelectorAll('#expanded-marker-filters .marker-filter-option').forEach(b=>{
+    b.hidden=Boolean(needle)&&!b.textContent.toLowerCase().includes(needle);
+  });
+  document.querySelectorAll('#toolbox-view-filter .puja-sub-cards-grid .filter-sub-card').forEach(b=>{
+    b.hidden=Boolean(needle)&&!b.textContent.toLowerCase().includes(needle);
+  });
+  // Auto-open the All Markers drawer when actively searching so every match is visible immediately.
+  if(needle){
+    const d=document.getElementById('all-custom-markers-drawer');
+    const a=document.getElementById('all-custom-markers-arrow');
+    if(d)d.classList.add('open');
+    if(a)a.textContent='▲';
+  }
 }
 function closeToolboxFilterView() {
   const mainView = document.getElementById('toolbox-view-main');
@@ -3124,6 +3228,7 @@ function closeToolboxFilterView() {
     mainView.style.display = 'block';
   }
   updateToolboxFilterSummary();
+  renderActiveFilterChips();
 }
 
 function updateToolboxFilterSummary() {
@@ -3188,6 +3293,7 @@ function syncToolboxFilterUI() {
   }
 
   updateToolboxFilterSummary();
+  renderActiveFilterChips();
 }
 
 function updateCategoryFilterUI() {
@@ -4807,7 +4913,8 @@ window.onAddDistrictChange = onAddDistrictChange;
 // ----------------------------------------------------------------------------
 // 9E. Edit Pandal Details Handlers (Live Firestore Sync)
 // ----------------------------------------------------------------------------
-function openEditPandalModal(pandalId) {
+let editFormSuggestMode = false;
+function openEditPandalModal(pandalId, suggestMode = false) {
   if (!requirePujaAccount()) return;
   if (pandalId) {
     const target = pandals.find(p => p.id === pandalId);
@@ -4817,17 +4924,21 @@ function openEditPandalModal(pandalId) {
     showToast('Please select a location first');
     return;
   }
-  if (typeof canEditPandal === 'function' && !canEditPandal(selectedPandal)) {
-    showToast('Only the admin or the user who marked this spot can edit it.');
-    return;
+  const allowedDirectEdit = typeof canEditPandal === 'function' && canEditPandal(selectedPandal);
+  if (!suggestMode && !allowedDirectEdit) {
+    showToast('Only the admin or creator can edit directly. Opening suggestion form for review…');
+    suggestMode = true;
   }
+  editFormSuggestMode = Boolean(suggestMode && !allowedDirectEdit);
+  const submitBtn = document.querySelector('#modal-edit-pandal button[type="submit"]');
+  if (submitBtn) submitBtn.textContent = editFormSuggestMode ? '📨 Submit for Admin Review' : '💾 Save & Sync Updates';
 
   const p = selectedPandal;
   editLocationEpoch++;editLocationTarget=p.id;editLocationDraft=null;
   const editIdEl = document.getElementById('edit-pandal-id');
   if (editIdEl) editIdEl.value = p.id;
   const targetNameEl = document.getElementById('edit-pandal-target-name');
-  if (targetNameEl) targetNameEl.textContent = p.name;
+  if (targetNameEl) targetNameEl.textContent = editFormSuggestMode ? `${p.name} (Sent for Admin Review)` : p.name;
   const nameEl = document.getElementById('edit-pandal-name');
   if (nameEl) nameEl.value = p.name || '';
   const themeEl = document.getElementById('edit-pandal-theme');
@@ -4943,10 +5054,28 @@ async function submitEditPandal(e) {
   const cover = (document.getElementById('edit-pandal-cover')?.value || '').trim();
   if (cover && cover !== p.thumbnail){if(!safePujaImage(cover))throw Error('Choose a valid HTTPS image or a smaller image file.');data.thumbnail=cover;}
   if(editLocationTarget===p.id&&editLocationDraft)data.location={...editLocationDraft};
-    await submitContribution('edit', p, data);
+    if (editFormSuggestMode) {
+      const subId = crypto.randomUUID();
+      await backend.f.setDoc(pandalDoc('submissions', subId), {
+        uid: currentAuth.uid,
+        type: 'edit',
+        targetId: p.id,
+        targetName: safePujaText(p.name, 150) || 'Spot',
+        authorName: safePujaText(currentAuth.name, 48) || 'Puja Hopper',
+        avatar: '🪔',
+        payload: data,
+        status: 'pending',
+        rewarded: false,
+        createdAt: timestamp()
+      });
+      showToast('Full form suggestion sent for admin review!');
+    } else {
+      await submitContribution('edit', p, data);
+    }
+    editFormSuggestMode = false;
     closeEditPandalModal();
   } catch (err) { showEditError(readablePujaError(err)); }
-  finally { if (button) {button.disabled = false;button.textContent='Save & Sync Updates';} }
+  finally { if (button) {button.disabled = false;button.textContent=editFormSuggestMode?'📨 Submit for Admin Review':'💾 Save & Sync Updates';} }
 }
 
 async function handleEditCoverFile(e) {

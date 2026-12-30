@@ -8,9 +8,9 @@ const {PujaArt}=globalThis;
 const edge=fs.readFileSync('supabase/functions/puja-accounts/index.ts','utf8');
 const policy=stripTypeScriptTypes(edge.slice(edge.indexOf('const DEFAULT_AVATAR'),edge.indexOf('const REWARDS')));
 const backend=vm.runInNewContext(policy+'\n({avatarRequiredXP, frameRequiredXP, publicFrame, googlePhoto, privateJpeg, publicAvatar})',{URL,atob});
-test('50 unique PNG avatars, exact client/server unlock requirements',()=>{
-  assert.equal(PujaArt.avatars.length,50);
-  assert.equal(new Set(PujaArt.avatars.map(a=>a.id)).size,50);
+test('75 unique PNG avatars, exact client/server unlock requirements',()=>{
+  assert.equal(PujaArt.avatars.length,75);
+  assert.equal(new Set(PujaArt.avatars.map(a=>a.id)).size,75);
   for(const a of PujaArt.avatars){assert.equal(backend.avatarRequiredXP(a.id),a.xp);assert.match(PujaArt.emblem(a.id),/<img/);}
   assert.equal(backend.avatarRequiredXP('em:r:invalid'),null);
   assert.equal(backend.avatarRequiredXP('em:z:diya'),null);
@@ -47,13 +47,13 @@ test('map filters distinguish shops, pandals and temple subcategories',()=>{
   assert.equal(categoryMatches({category:'grocery',customEmoji:'art:leaf'},'other'),false);
 });
 
-test('all 181 uploaded paths exist and are individually registered',()=>{
+test('all 231 uploaded paths exist and are individually registered',()=>{
   const assets=[...PujaArt.pngAvatars,...PujaArt.frames,...PujaArt.pngMarkers];
-  assert.equal(PujaArt.pngAvatars.length,50);assert.equal(PujaArt.frames.length,6);assert.equal(PujaArt.pngMarkers.length,125);
-  assert.equal(new Set(assets.map(a=>a.src)).size,181);
+  assert.equal(PujaArt.pngAvatars.length,75);assert.equal(PujaArt.frames.length,6);assert.equal(PujaArt.pngMarkers.length,150);
+  assert.equal(new Set(assets.map(a=>a.src)).size,231);
   // CI checks actual files; the connector-only test environment can use the verified GitHub tree.
   const files=process.env.PUJA_ASSET_TREE?JSON.parse(fs.readFileSync(process.env.PUJA_ASSET_TREE,'utf8')):
-    ['designer_8','designer_9_10','others'].flatMap(dir=>fs.readdirSync(dir).filter(p=>p.endsWith('.png')).map(p=>dir+'/'+p));
+    ['assets/avatars','assets/frames','assets/markers'].flatMap(dir=>fs.readdirSync(dir).filter(p=>p.endsWith('.png')).map(p=>dir+'/'+p));
   assert.deepEqual(assets.map(a=>a.src).sort(),files.sort());
   for(const m of PujaArt.pngMarkers){
     assert.equal(PujaArt.markerById.get(m.id),m);
@@ -61,12 +61,12 @@ test('all 181 uploaded paths exist and are individually registered',()=>{
     assert.ok(PujaArt.extras.some(a=>a[0]===m.category)||Object.hasOwn(PujaArt.existing,m.category));
     assert.ok(PujaArt.markerValue(m.category).startsWith('art:png_'));
   }
-  assert.equal(PujaArt.markerDefaults.size,100);
+  assert.equal(PujaArt.markerDefaults.size,125);
   assert.notEqual(PujaArt.marker('temple_durga','art:png_durga_temple_alt'),PujaArt.marker('temple_durga'));
   assert.equal(PujaArt.marker('medical','art:pill'),PujaArt.marker('medical'));
   assert.match(PujaArt.marker('pandal_durga'),/<img/);
   assert.ok(PujaArt.marker('pandal_durga').includes('designer_10_r1_c1.png'));
-  assert.equal(PujaArt.keys.length,125);
+  assert.equal(PujaArt.keys.length,150);
   assert.equal(PujaArt.resolveAvatar('em:a:durga',0),'png:a:diya');
   assert.equal(PujaArt.resolveAvatar('em:a:durga',1000),'png:r:durga');
   assert.match(PujaArt.emblem('em:a:durga'),/<img/);
