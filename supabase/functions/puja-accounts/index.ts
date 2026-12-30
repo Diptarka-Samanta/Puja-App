@@ -98,7 +98,33 @@ async function sendOtpEmail(email: string, code: string, displayName: string): P
       to: [{ email, name: safeName }],
       subject: `Your Pandal Hopper verification code: ${code}`,
       textContent: `Namaskar ${safeName},\n\nYour email verification code for Pandal Hopper is:\n\n${code}\n\nEnter this code to continue creating your account and set your password. This code expires in 10 minutes.\n\nIf you did not request this, you can safely ignore this email.`,
-      htmlContent: `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:28px;background:#fffaf3;border:1px solid #e5cbb8;border-radius:16px;color:#3e2026"><h2 style="margin:0 0 8px;color:#911e25">🪔 Pandal Hopper</h2><p style="margin:0 0 18px;font-size:15px">Namaskar <strong>${safeName}</strong>,</p><p style="margin:0 0 12px;font-size:14px;color:#5c4440">Use this 6-digit code to verify your email and continue creating your account:</p><div style="margin:18px 0;padding:16px;background:#fff;border:2px dashed #c48366;border-radius:12px;text-align:center;font-size:32px;font-weight:800;letter-spacing:8px;color:#911e25">${code}</div><p style="margin:16px 0 0;font-size:12px;color:#78635c">This code expires in 10 minutes. If you didn’t request this, you can ignore this email.</p></div>`
+      htmlContent: `<div style="margin:0;padding:28px 16px;background:#070d22;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:500px;margin:0 auto;border-radius:20px;overflow:hidden;border:2px solid #e7b54a;background:#1a0710;box-shadow:0 18px 46px rgba(0,0,0,0.55)">
+    <tr>
+      <td style="padding:26px 24px 20px;text-align:center;background:linear-gradient(135deg,#991b1b 0%,#5f0a13 100%);border-bottom:2px solid #f2c155">
+        <div style="font-size:34px;line-height:1;margin-bottom:8px">🪔</div>
+        <div style="font-family:Georgia,serif;font-size:26px;font-weight:700;letter-spacing:0.6px;color:#ffe49c;margin:0">Pandal Hopper</div>
+        <div style="font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:#f7d58b;opacity:0.9;margin-top:6px">Durga Puja Pandal Explorer &amp; Location Mapper</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px 26px 24px;color:#fff4dc;background:radial-gradient(ellipse at top,#2b0916 0%,#12050d 100%)">
+        <p style="margin:0 0 12px;font-size:16px;color:#ffe49c">Namaskar <strong>${safeName}</strong>,</p>
+        <p style="margin:0 0 20px;font-size:14px;line-height:1.55;color:#f3dfc4">Enter this 6-digit verification code to confirm your email address and unlock the password step for your Pandal Hopper account:</p>
+        <div style="margin:22px 0;padding:18px 14px;background:linear-gradient(135deg,#5a0c16 0%,#3a050c 100%);border:2px solid #f2c155;border-radius:14px;text-align:center">
+          <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#f7cf73;margin-bottom:8px">Verification Code</div>
+          <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#fff2bd;font-family:'Courier New',monospace;padding-left:10px">${code}</div>
+        </div>
+        <p style="margin:18px 0 0;font-size:12.5px;line-height:1.5;color:#d6bea1;text-align:center">This code expires in <strong style="color:#ffe49c">10 minutes</strong>.<br>If you didn’t request this, you can safely ignore this email.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 20px;text-align:center;background:#0d040a;border-top:1px solid rgba(242,193,85,0.35);font-size:11.5px;letter-spacing:1px;color:#d9b567">
+        Explore &nbsp;•&nbsp; Navigate &nbsp;•&nbsp; Mark &nbsp;•&nbsp; Share
+      </td>
+    </tr>
+  </table>
+</div>`
     })
   });
   if (!res.ok) {

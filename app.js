@@ -7503,6 +7503,37 @@ function closeToolboxWindow() {
 // ----------------------------------------------------------------------------
 // 16. Live Clock & Autumn Weather Engine
 // ----------------------------------------------------------------------------
+function getBengaliDateInfo(date = new Date()) {
+  const bnDigits = ['০','১','২','৩','৪','৫','৬','৭','৮','৯'];
+  const toBn = n => String(n).replace(/\d/g, d => bnDigits[Number(d)]);
+  const months = ['বৈশাখ','জ্যৈষ্ঠ','আষাঢ়','শ্রাবণ','ভাদ্র','আশ্বিন','কার্তিক','অগ্রহায়ণ','পৌষ','মাঘ','ফাল্গুন','চৈত্র'];
+  const y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
+  const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+  // West Bengal / Bangabda solar calendar month start dates (approximate Gregorian alignment)
+  const starts = [
+    [1, 14, 9], [2, 13, 10], [3, isLeap ? 15 : 14, 11],
+    [4, 14, 0], [5, 15, 1], [6, 15, 2],
+    [7, 16, 3], [8, 17, 4], [9, 17, 5],
+    [10, 17, 6], [11, 16, 7], [12, 16, 8]
+  ];
+  let bYear = (m > 4 || (m === 4 && d >= 14)) ? y - 593 : y - 594;
+  let bMonthIdx = 8, bDay = 1;
+  const idx = m - 1;
+  const [sm, sd, bm] = starts[idx];
+  if (d >= sd) {
+    bMonthIdx = bm;
+    bDay = d - sd + 1;
+  } else {
+    const prevDate = new Date(y, m - 2, 1);
+    const prevDays = new Date(y, m - 1, 0).getDate();
+    const [, psd, pbm] = starts[(idx + 11) % 12];
+    bMonthIdx = pbm;
+    bDay = (prevDays - psd + 1) + d;
+    void prevDate;
+  }
+  return `${toBn(bDay)} ${months[bMonthIdx]} ${toBn(bYear)}`;
+}
+
 function startLiveClockAndWeather() {
   const updateClock = () => {
     const now = new Date();
@@ -7512,8 +7543,17 @@ function startLiveClockAndWeather() {
       second: '2-digit',
       hour12: true
     });
-    const el = document.getElementById('live-clock-text');
-    if (el) el.textContent = timeStr;
+    const enShort = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+    const enFull = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    const bnStr = getBengaliDateInfo(now);
+
+    const setTxt = (id, v) => { const node = document.getElementById(id); if (node) node.textContent = v; };
+    setTxt('live-clock-text', timeStr);
+    setTxt('toolbox-live-clock', timeStr);
+    setTxt('live-date-en', enShort);
+    setTxt('toolbox-live-date-en', enFull);
+    setTxt('live-date-bn', bnStr);
+    setTxt('toolbox-live-date-bn', bnStr);
   };
   updateClock();
   setInterval(updateClock, 1000);
@@ -7530,6 +7570,8 @@ async function fetchKolkataWeather() {
         const temp = Math.round(data.current.temperature_2m);
         const el = document.getElementById('live-weather-text');
         if (el) el.textContent = `${temp}°C`;
+        const tbEl = document.getElementById('toolbox-live-weather');
+        if (tbEl) tbEl.textContent = `${temp}°C`;
       }
     }
   } catch (e) {

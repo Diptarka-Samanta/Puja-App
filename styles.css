@@ -7349,8 +7349,8 @@ body[data-active-tab="itinerary"] .matrix-radar-banner,
     padding: 2px 5px;
   }
   .top-right-capsule-container {
-    transform: scale(0.92);
-    transform-origin: right center;
+    transform: none;
+    position: static;
   }
 
   /* 2. Top Pills Overlay: Single-row, non-redundant, compact pills */

@@ -96,6 +96,15 @@ function showLanding() {
   $p('app-container').hidden=true; $p('app-container').inert=true;
   document.body.classList.add('puja-front-visible');
   document.querySelectorAll('.modal-overlay.active').forEach(el=>el.classList.remove('active'));
+  toggleTrinetraBloom(false);
+}
+function toggleTrinetraBloom(force) {
+  const dock = $p('trinetra-dock');
+  const core = $p('trinetra-core');
+  if (!dock) return;
+  const open = typeof force === 'boolean' ? force : !dock.classList.contains('is-open');
+  dock.classList.toggle('is-open', open);
+  if (core) core.setAttribute('aria-expanded', String(open));
 }
 function showSignIn(mode='login') {
   if (currentAuth.uid && accountReady) { enterPujaApp(); openProfile(); return; }
@@ -285,14 +294,34 @@ function applyAdminAvatarBadge(el, isAdmin) {
 }
 function updateAuthUI() {
   const admin=currentAuth.role==='admin';
+  const helper=!admin && Boolean(currentAuth.uid) && isPujaHelperEmail(currentAuth.email);
+  const roleLabel=admin?'Administrator':helper?'Helper':currentAuth.uid?'Regular User':'Guest';
   paintPujaAvatar($p('toolbox-avatar-icon'),profile?.avatar,profile?.avatarFrame);
   applyAdminAvatarBadge($p('toolbox-avatar-icon'),admin);
   textPuja('toolbox-profile-name',currentAuth.name || 'Guest');
-  textPuja('toolbox-role-tag',admin?'Administrator':currentAuth.uid?'My profile':'Sign in / join');
+  textPuja('toolbox-role-tag',roleLabel);
   if ($p('btn-tool-admin-manager')) $p('btn-tool-admin-manager').hidden=!admin;
   if ($p('btn-review-contributions')) $p('btn-review-contributions').hidden=!admin;
   if ($p('btn-admin-delete-pandal')) $p('btn-admin-delete-pandal').style.display=admin?'inline-flex':'none';
-  const header=$p('header-account-button');if(header){header.replaceChildren();if(currentAuth.uid){const icon=document.createElement('span');icon.className='puja-header-avatar';paintPujaAvatar(icon,profile?.avatar,profile?.avatarFrame);applyAdminAvatarBadge(icon,admin);header.append(icon,document.createTextNode(admin?' Admin':' Profile'));}else header.textContent='Sign in';}
+  const header=$p('header-account-button');
+  if(header){
+    header.replaceChildren();
+    if(currentAuth.uid){
+      header.classList.add('icon-only');
+      header.title=roleLabel+' · Open profile';
+      header.setAttribute('aria-label',roleLabel+' profile');
+      const icon=document.createElement('span');
+      icon.className='puja-header-avatar';
+      paintPujaAvatar(icon,profile?.avatar,profile?.avatarFrame);
+      applyAdminAvatarBadge(icon,admin);
+      header.append(icon);
+    }else{
+      header.classList.remove('icon-only');
+      header.title='Sign in or create account';
+      header.setAttribute('aria-label','Sign in');
+      header.textContent='Sign in';
+    }
+  }
 }
 function updateCloudPandalsCount(){ textPuja('cloud-pandals-count',pandals.length+' visible locations'); textPuja('header-pandal-count',pandals.length); }
 function updateCloudStatus(status, live) {
