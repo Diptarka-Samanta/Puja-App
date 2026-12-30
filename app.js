@@ -1923,6 +1923,10 @@ const MAPBOX_ACCESS_TOKEN = (typeof atob === 'function')
 
 function getModeMeta(mode) {
   switch (mode) {
+    case 'cycle':
+      return {id:'cycle',label:'Bicycle',icon:'🚲',speedKmH:13,trafficMul:1.05,osrmProfile:'cycling',mapboxProfile:'cycling',corridorNote:'Cycle-accessible paths'};
+    case 'auto':
+      return {id:'auto',label:'Auto-rickshaw',icon:'AUTO',speedKmH:18,trafficMul:1.2,osrmProfile:'driving',mapboxProfile:'driving-traffic',corridorNote:'Auto-accessible roads (provider routes use driving profile)'};
     case 'bike':
       return {
         id: 'bike',
@@ -1930,9 +1934,9 @@ function getModeMeta(mode) {
         icon: '🛵',
         speedKmH: 26,
         trafficMul: 1.08,
-        osrmProfile: 'cycling',
-        mapboxProfile: 'cycling',
-        corridorNote: 'Navigating via bike-friendly routes & narrow alleys'
+        osrmProfile: 'driving',
+        mapboxProfile: 'driving-traffic',
+        corridorNote: 'Motorcycle routes (provider uses driving profile)'
       };
     case 'walk':
       return {
@@ -1994,7 +1998,12 @@ function generateRealisticRoadCoordinates(start, end) {
   return pts;
 }
 
-async function fetchRealRoadRoute(start, end, mode = null) {
+async function fetchRealRoadRoute(start,end,mode=null){
+  const base=await fetchProviderRoadRoute(start,end,mode);
+  const candidate=window.PujaRoadMapper?.candidate(start,end,base.synthetic?[]:[base.coordinates],mode||currentFinderMode||'car');
+  return candidate&&(base.synthetic||candidate.distanceKm+0.015<base.distanceKm)?candidate:base;
+}
+async function fetchProviderRoadRoute(start, end, mode = null) {
   const activeMode = mode || currentFinderMode || 'car';
   const meta = getModeMeta(activeMode);
 
@@ -2052,6 +2061,7 @@ async function fetchRealRoadRoute(start, end, mode = null) {
   return {
     distanceKm: dist,
     durationMins: durationMins,
+    synthetic:true,
     coordinates: generateRealisticRoadCoordinates(start, end, 'elevated')
   };
 }
@@ -2455,6 +2465,7 @@ function initMap() {
   map.addControl(new mapboxgl.NavigationControl({ showCompass: true, showZoom: false }), 'bottom-right');
 
   map.on('load', () => {
+    window.PujaRoadMapper?.render();
     setupTrafficLayer();
     if (is3DMode) {
       apply3DEnvironment();
@@ -2470,6 +2481,7 @@ function initMap() {
   });
 
   map.on('style.load', () => {
+    window.PujaRoadMapper?.render();
     setupTrafficLayer();
     if (is3DMode) {
       apply3DEnvironment();
@@ -9428,7 +9440,7 @@ function onRouteChange() {
 
 // Travel Mode Switcher Handler (Car, Bike, Walk, Bus)
 function setRouteMode(mode) {
-  if (!['car', 'bike', 'walk', 'bus'].includes(mode)) mode = 'car';
+  if (!['car', 'bike', 'cycle', 'auto', 'walk', 'bus'].includes(mode)) mode = 'car';
   currentFinderMode = mode;
   currentPlannerTravelMode = mode;
 
@@ -9670,8 +9682,10 @@ async function fetchMultiCorridorRoutes(origin, dest, mode = null) {
     }
   }
 
-  // 4. Clean fallback without any fake spikes
+  // 4. Community-only route when the directions provider has no route.
   if (mapboxRoutes.length === 0) {
+    const community=window.PujaRoadMapper?.addCandidate(origin,dest,[],activeMode);
+    if(community?.length)return community;
     const distKm = directDistKm;
     const durMins = Math.max(1, Math.round((distKm / meta.speedKmH) * 60 * meta.trafficMul));
     return [
@@ -9740,7 +9754,7 @@ async function fetchMultiCorridorRoutes(origin, dest, mode = null) {
   ];
 
   // Map each genuine real-road route
-  return mapboxRoutes.slice(0, 4).map((r, idx) => {
+  const providerRoutes=mapboxRoutes.slice(0, 4).map((r, idx) => {
     const cfg = ROUTE_CONFIGS[idx] || ROUTE_CONFIGS[ROUTE_CONFIGS.length - 1];
     const distKm = +(r.distance / 1000).toFixed(1);
     let durMins = Math.max(1, Math.round(r.duration / 60));
@@ -9774,6 +9788,7 @@ async function fetchMultiCorridorRoutes(origin, dest, mode = null) {
       stopages: stopages
     };
   });
+  return window.PujaRoadMapper?.addCandidate(origin,dest,providerRoutes,activeMode)||providerRoutes;
 }
 
 async function calculateAndDisplayMultiRoutes() {
