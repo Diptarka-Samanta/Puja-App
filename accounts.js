@@ -337,6 +337,7 @@ function publishCommittedSpots(spots){
   try{refreshPujaViews();}catch(err){console.warn('Location saved; view refresh failed:',err);}
 }
 function startPublicListeners(){
+  window.PujaRoadMapper?.sync();
   stopListeners(publicUnsubs);
   const f=backend.f,c=catalogState;
   c.livePandals=c.liveTombstones=false;
@@ -370,6 +371,7 @@ async function handlePujaSession(user) {
     if(currentAuth.uid===user.uid){currentAuth.role=isPujaAdminEmail(user)?'admin':'user';updateAuthUI();} return;
   }
   const epoch=++authEpoch;
+  await window.PujaRoadMapper?.discard(false);
   closeProfile();
   stopListeners(personalUnsubs); accountReady=false; myPlanReady=false; profile=null;stats=null;mySubmissions=[];myReceipts=[];
   currentAuth={role:'guest',name:'Guest'}; visitPlans=loadStoredPlans(); updateAuthUI(); renderItineraryList(); updatePlanCounter();
@@ -524,7 +526,7 @@ async function resetPujaPassword(){
 async function resendPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await backend.a.sendEmailVerification(u);setAuthMessage('Verification email sent.','success');}catch(err){setAuthMessage(readablePujaError(err),'error');}}
 async function checkPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await u.reload();if(!u.emailVerified)throw Error('Email is not verified yet. Check your inbox.');await u.getIdToken(true);await handlePujaSession(u);}catch(err){setAuthMessage(readablePujaError(err),'error');}}
 async function signOutPuja(asGuest=false){
-  try { if(backend)await backend.a.signOut(backend.auth);
+  try { await window.PujaRoadMapper?.discard(false); if(backend)await backend.a.signOut(backend.auth);
     ++authEpoch;stopListeners(personalUnsubs);profile=null;stats=null;accountReady=false;profileEditing=false;mySubmissions=[];myReceipts=[];
     currentAuth={role:'guest',name:'Guest'};visitPlans=loadStoredPlans();myPlanReady=true;
     closeProfile();updateAuthUI();refreshPujaViews();showLanding();

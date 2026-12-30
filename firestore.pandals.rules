@@ -84,6 +84,55 @@ service cloud.firestore {
         || (resource.data.status in ['approved','rejected'] && request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rewarded']) && request.resource.data.rewarded == true));
       allow delete: if false;
     }
+    // Separate immutable community road catalog. No changes to pandal or account permissions.
+    function roadLeaseOwned(cell, recording) {
+      let lease = get(/databases/$(database)/documents/road_recording_locks/$(cell));
+      return lease.data.uid == request.auth.uid
+        && lease.data.sessionId == recording
+        && lease.data.expiresAt > request.time;
+    }
+    function validRoadLease(cell) {
+      let d = request.resource.data;
+      return verified() && cell.matches('^-?[0-9]{1,6}_-?[0-9]{1,6}$')
+        && d.keys().hasOnly(['uid','sessionId','expiresAt'])
+        && d.uid == request.auth.uid && d.sessionId is string
+        && d.sessionId.matches('^[a-f0-9-]{36}$')
+        && d.expiresAt is timestamp && d.expiresAt > request.time
+        && d.expiresAt <= request.time + duration.value(5, 'm');
+    }
+    match /road_recording_locks/{cell} {
+      allow get: if verified();
+      allow list: if false;
+      allow create: if validRoadLease(cell);
+      allow update: if validRoadLease(cell) &&
+        (resource.data.expiresAt <= request.time ||
+          (resource.data.uid == request.auth.uid && resource.data.sessionId == request.resource.data.sessionId));
+      allow delete: if verified() && resource.data.uid == request.auth.uid;
+    }
+    function validNewRoad(id) {
+      let d = request.resource.data;
+      return verified() && id.matches('^[a-f0-9-]{36}$')
+        && d.keys().hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','recordingId','verified','createdAt'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && d.category in ['foot','cycle','motorcycle','auto','car','heavy']
+        && d.color in ['#0d9488','#2563eb','#9333ea','#d97706','#e11d48','#475569','#059669','#db2777','#0891b2','#7c3aed']
+        && d.direction in ['both','forward']
+        && d.width is number && d.width >= 0 && d.width <= 100
+        && d.geometry is string && d.geometry.size() >= 12 && d.geometry.size() <= 33000
+        && d.geometry.matches('^[-0-9.,;]+$')
+        && d.startCell is string && d.startCell.matches('^-?[0-9]{1,6}_-?[0-9]{1,6}$')
+        && d.endCell is string && d.endCell.matches('^-?[0-9]{1,6}_-?[0-9]{1,6}$')
+        && d.recordingId == id
+        && d.verified == false && d.createdAt == request.time
+        && roadLeaseOwned(d.startCell, id) && roadLeaseOwned(d.endCell, id);
+    }
+    match /community_roads/{id} {
+      allow read: if true;
+      allow create: if validNewRoad(id);
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified'])
+        && request.resource.data.verified is bool;
+      allow delete: if admin();
+    }
     // Old users/admins password-hash collections remain locked.
     match /{document=**} { allow read, write: if false; }
   }

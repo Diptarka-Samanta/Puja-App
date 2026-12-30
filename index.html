@@ -26,7 +26,8 @@
 
     <!-- Custom Festive Stylesheet -->
     <link rel="stylesheet" href="./styles.css?v=22.0" />
-    <link rel="stylesheet" href="./accounts.css?v=5" />
+    <link rel="stylesheet" href="./accounts.css?v=6" />
+    <link rel="stylesheet" href="./road-mapper.css?v=1" />
 
     <!-- Critical Inline Styles for Festive Puja Subcategories Drawer (immune to CSS cache) -->
     <style id="puja-subcategories-critical-styles">
@@ -566,6 +567,9 @@
                       <span class="tile-desc">Drop pin & add puja</span>
                     </div>
                   </button>
+                  <button type="button" class="tool-tile tile-round" onclick="PujaRoadMapper.open()" title="Record a new road using live GPS">
+                    <div class="tile-icon-circle icon-emerald">◎</div><div class="tile-content"><span class="tile-title">Road Mapper</span><span class="tile-desc">Walk &amp; record new roads</span></div>
+                  </button>
                 </div>
 
                 <!-- Column 2 (Right - Boxed Tool Buttons) -->
@@ -925,6 +929,7 @@
             <div class="banner-mode-quick" style="display:flex; gap:3px;">
               <button type="button" class="banner-mode-btn active" data-mode="car" onclick="setRouteMode('car')" title="Car / Cab">🚗</button>
               <button type="button" class="banner-mode-btn" data-mode="bike" onclick="setRouteMode('bike')" title="Bike / Two-Wheeler">🛵</button>
+              <button type="button" class="banner-mode-btn" data-mode="cycle" onclick="setRouteMode('cycle')" title="Bicycle">🚲</button><button type="button" class="banner-mode-btn" data-mode="auto" onclick="setRouteMode('auto')" title="Auto-rickshaw">AUTO</button>
               <button type="button" class="banner-mode-btn" data-mode="walk" onclick="setRouteMode('walk')" title="Walking">🚶</button>
               <button type="button" class="banner-mode-btn" data-mode="bus" onclick="setRouteMode('bus')" title="Bus / Transit">🚌</button>
             </div>
@@ -1162,6 +1167,7 @@
                 <div class="route-mode-chips">
                   <button type="button" class="mode-chip active" data-mode="car" onclick="setRouteMode('car')">🚗 Car / Cab</button>
                   <button type="button" class="mode-chip" data-mode="bike" onclick="setRouteMode('bike')">🛵 Bike</button>
+                  <button type="button" class="mode-chip" data-mode="cycle" onclick="setRouteMode('cycle')">Bicycle</button><button type="button" class="mode-chip" data-mode="auto" onclick="setRouteMode('auto')">Auto-rickshaw</button>
                   <button type="button" class="mode-chip" data-mode="walk" onclick="setRouteMode('walk')">🚶 Walk</button>
                   <button type="button" class="mode-chip" data-mode="bus" onclick="setRouteMode('bus')">🚌 Bus</button>
                 </div>
@@ -1456,6 +1462,8 @@
                     <input type="radio" name="plan-travel-mode" value="bike" onchange="updateTravelModeUi()" />
                     <span>🛵 Bike / Scooter (~26 km/h, lane nimble)</span>
                   </label>
+                  <label class="travel-chip" id="travel-chip-cycle"><input type="radio" name="plan-travel-mode" value="cycle" onchange="updateTravelModeUi()"><span>Bicycle (~13 km/h)</span></label>
+                  <label class="travel-chip" id="travel-chip-auto"><input type="radio" name="plan-travel-mode" value="auto" onchange="updateTravelModeUi()"><span>Auto-rickshaw (~18 km/h)</span></label>
                   <label class="travel-chip" id="travel-chip-walk">
                     <input type="radio" name="plan-travel-mode" value="walk" onchange="updateTravelModeUi()" />
                     <span>🚶 Walk (~4.5 km/h, beats jams)</span>
@@ -2874,6 +2882,24 @@
         </div>
       </div>
 
+      <section id="road-mapper-panel" class="road-panel" aria-label="Road Mapper" hidden>
+        <header><div><h3>Road Mapper</h3><p>Walk along a public road to record its shape.</p></div><button type="button" id="road-close" onclick="PujaRoadMapper.close()" aria-label="Close Road Mapper">✕</button></header>
+        <p id="road-status" role="status" aria-live="polite">Connecting to road database…</p>
+        <div class="road-actions"><button type="button" id="road-start" onclick="PujaRoadMapper.startRecording()" disabled>Start marking</button><button type="button" id="road-stop" onclick="PujaRoadMapper.stopRecording()" disabled>Stop marking</button><button type="button" id="road-discard" onclick="PujaRoadMapper.discard()" hidden>Discard</button></div>
+        <div id="road-progress" hidden><strong id="road-distance">0 m · 0 GPS points</strong><small>◎···◎ turns &amp; endpoints · draft visible only to you · save within 5 min of stopping</small></div>
+        <form id="road-compose" onsubmit="PujaRoadMapper.publish(event)" hidden>
+          <label>Road name<input id="road-name" required maxlength="80" placeholder="Name this road"></label>
+          <label>Road category (required)<select id="road-category" required onchange="PujaRoadMapper.categoryChanged()"><option value="">Select who may use the road</option></select></label>
+          <div class="road-fields"><label>Road color<select id="road-color" onchange="PujaRoadMapper.render()"></select></label><label>Width in metres (optional)<input type="number" id="road-width" min="0" max="100" step="0.1" placeholder="Unknown"></label></div>
+          <label>Direction<select id="road-direction"><option value="both">Both directions</option><option value="forward">One-way in recorded direction</option></select></label>
+          <p class="road-note">Publishing shares the road geometry publicly. An administrator verifies access before navigation uses it.</p>
+          <button type="submit" id="road-publish">Publish completed road</button>
+        </form>
+        <details class="road-catalog"><summary>Community roads <span id="road-count"></span></summary>
+          <label class="road-checkbox"><input type="checkbox" id="road-show" checked onchange="PujaRoadMapper.toggle()"> Show roads on map</label><label>Filter by category<select id="road-filter" onchange="PujaRoadMapper.filterChanged()"><option value="all">All road categories</option></select></label>
+          <input id="road-search" type="search" placeholder="Search road name" aria-label="Search roads" oninput="PujaRoadMapper.refreshList()"><div id="road-library"></div>
+        </details>
+      </section>
     </div>
 
     <!-- Mapbox GL JS (CDN) -->
@@ -2883,8 +2909,10 @@
 
     <!-- Pure Vanilla Application Logic -->
     <script src="./account-config.js"></script>
-    <script src="./puja-art.js?v=3"></script>
-    <script src="./app.js?v=25.0"></script>
-    <script src="./accounts.js?v=5"></script>
+    <script src="./puja-art.js?v=4"></script>
+    <script src="./road-core.js?v=1"></script>
+    <script src="./app.js?v=26.0"></script>
+    <script src="./accounts.js?v=6"></script>
+    <script src="./road-mapper.js?v=1"></script>
   </body>
 </html>
