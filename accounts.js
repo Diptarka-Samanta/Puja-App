@@ -223,6 +223,11 @@ function enterPujaApp() {
   }
   try { map?.resize(); startGeolocationTracking(); } catch {}
   switchTab('map'); refreshPujaViews(); updateAuthUI();
+  try {
+    if (!localStorage.getItem('puja_permissions_prompted_v1')) {
+      setTimeout(() => openPermissionsModal(false), 600);
+    }
+  } catch {}
 }
 function enterGuest() {
   if (currentAuth.uid && accountReady) { enterPujaApp(); return; }
@@ -298,6 +303,89 @@ function updateCloudStatus(status, live) {
 }
 function openCloudModal(){ closeToolboxWindow(); updateCloudPandalsCount(); $p('modal-cloud-sync')?.classList.add('active'); }
 function closeCloudModal(){ $p('modal-cloud-sync')?.classList.remove('active'); }
+// App Permissions Prompt (Location, Camera, Files/Drive, Notifications)
+function setPermRowState(kind, state, note) {
+  const btn = $p('perm-btn-' + kind);
+  const status = $p('perm-status-' + kind);
+  if (status && note) status.textContent = note;
+  if (!btn) return;
+  btn.classList.remove('granted', 'denied');
+  if (state === 'granted') {
+    btn.classList.add('granted'); btn.textContent = 'Allowed ✓'; btn.disabled = true;
+  } else if (state === 'denied') {
+    btn.classList.add('denied'); btn.textContent = 'Blocked'; btn.disabled = false;
+  } else {
+    btn.textContent = 'Allow'; btn.disabled = false;
+  }
+}
+async function refreshPermissionStatuses() {
+  try {
+    if (navigator.permissions?.query) {
+      const geo = await navigator.permissions.query({ name: 'geolocation' }).catch(() => null);
+      if (geo?.state === 'granted') setPermRowState('location', 'granted', 'Live GPS access enabled');
+      else if (geo?.state === 'denied') setPermRowState('location', 'denied', 'Enable location in browser settings');
+      const cam = await navigator.permissions.query({ name: 'camera' }).catch(() => null);
+      if (cam?.state === 'granted') setPermRowState('camera', 'granted', 'Camera access enabled');
+      else if (cam?.state === 'denied') setPermRowState('camera', 'denied', 'Enable camera in browser settings');
+    }
+  } catch {}
+  try {
+    if (localStorage.getItem('puja_files_perm_ack') === '1') setPermRowState('files', 'granted', 'File & Drive picker ready');
+  } catch {}
+  if (typeof Notification !== 'undefined') {
+    if (Notification.permission === 'granted') setPermRowState('notifications', 'granted', 'Notifications enabled');
+    else if (Notification.permission === 'denied') setPermRowState('notifications', 'denied', 'Enable notifications in browser settings');
+  }
+}
+function openPermissionsModal(fromUser = false) {
+  if (fromUser) closeToolboxWindow();
+  refreshPermissionStatuses();
+  $p('modal-app-permissions')?.classList.add('active');
+}
+function closePermissionsModal(remember = true) {
+  if (remember) { try { localStorage.setItem('puja_permissions_prompted_v1', '1'); } catch {} }
+  $p('modal-app-permissions')?.classList.remove('active');
+}
+async function requestAppPermission(kind) {
+  if (kind === 'location') {
+    if (!navigator.geolocation) return setPermRowState('location', 'denied', 'GPS not supported on this device');
+    await new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        () => { setPermRowState('location', 'granted', 'Live GPS access enabled'); try { startGeolocationTracking(); } catch {} resolve(); },
+        () => { setPermRowState('location', 'denied', 'Location denied — enable in browser settings'); resolve(); },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+  } else if (kind === 'camera') {
+    if (!navigator.mediaDevices?.getUserMedia) return setPermRowState('camera', 'denied', 'Camera API unavailable (use HTTPS)');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      stream.getTracks().forEach(t => t.stop());
+      setPermRowState('camera', 'granted', 'Camera access enabled');
+    } catch {
+      setPermRowState('camera', 'denied', 'Camera denied — enable in browser settings');
+    }
+  } else if (kind === 'files') {
+    try { localStorage.setItem('puja_files_perm_ack', '1'); } catch {}
+    setPermRowState('files', 'granted', 'File & Drive picker ready for uploads');
+  } else if (kind === 'notifications') {
+    if (typeof Notification === 'undefined') return setPermRowState('notifications', 'denied', 'Notifications not supported');
+    try {
+      const res = await Notification.requestPermission();
+      if (res === 'granted') setPermRowState('notifications', 'granted', 'Notifications enabled');
+      else setPermRowState('notifications', 'denied', 'Notifications blocked in browser settings');
+    } catch {
+      setPermRowState('notifications', 'denied', 'Could not request notifications');
+    }
+  }
+}
+async function requestAllAppPermissions() {
+  for (const kind of ['location', 'camera', 'files', 'notifications']) {
+    await requestAppPermission(kind);
+  }
+  showToast('Permission preferences updated!');
+  setTimeout(() => closePermissionsModal(true), 500);
+}
 function stopListeners(list){ for(const unsub of list.splice(0)) try{unsub();}catch{} }
 async function connectPuja() {
   if(backend) return backend;

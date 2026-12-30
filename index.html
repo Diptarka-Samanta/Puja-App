@@ -15,6 +15,8 @@
     <meta property="og:title" content="Durga Puja Parikrama Bengal — Live GPS Hopper" />
     <meta property="og:description" content="Explore top Durga Puja pandals in Kolkata, Howrah, Hooghly, Nadia, and Siliguri with dynamic live GPS tracking and shortest distance calculator." />
     <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" href="./assets/tab-logo.png?v=2" />
+    <link rel="apple-touch-icon" href="./assets/app-logo.png?v=2" />
 
     <!-- Google Fonts: Cinzel & Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,7 +28,7 @@
 
     <!-- Custom Festive Stylesheet -->
     <link rel="stylesheet" href="./styles.css?v=22.0" />
-    <link rel="stylesheet" href="./accounts.css?v=6" />
+    <link rel="stylesheet" href="./accounts.css?v=7" />
     <link rel="stylesheet" href="./road-mapper.css?v=1" />
 
     <!-- Critical Inline Styles for Festive Puja Subcategories Drawer (immune to CSS cache) -->
@@ -384,7 +386,7 @@
       <section id="puja-front-auth" class="puja-auth-layer" hidden>
         <div class="puja-auth-card">
           <button class="puja-back" type="button" onclick="showLanding()">← Back to home</button>
-          <div class="puja-auth-symbol">🪔</div>
+          <div class="puja-auth-symbol puja-auth-logo-wrap"><img src="./assets/login-logo.png" alt="Pandal Hopper" class="puja-auth-logo-img" /></div>
           <h2 id="account-heading">Welcome back</h2>
           <p class="puja-muted">Your personal parikrama, contributions and achievements.</p>
           <div class="puja-auth-tabs"><button class="active" type="button" id="account-mode-login" onclick="switchUserMode('login')">Sign in</button><button type="button" id="account-mode-signup" onclick="switchUserMode('signup')">Create account</button></div>
@@ -435,8 +437,8 @@
       <!-- 1. Top Festive Navbar (Matching UI Mockup) -->
       <header id="main-navbar">
         <div class="nav-brand">
-          <div class="brand-icon-circle">
-            <span>🪔</span>
+          <div class="brand-icon-circle app-brand-logo-wrap">
+            <img src="./assets/app-logo.png" alt="Pandal Hopper logo" class="app-brand-logo" />
           </div>
           <div class="brand-titles">
             <div class="brand-title-row">
@@ -444,7 +446,7 @@
               <span class="badge-live">WEST BENGAL LIVE</span>
             </div>
             <p class="brand-subtitle">
-              <span>📍</span> <span id="header-pandal-count">17</span> Famous Pujo Pandals on Map
+              <span>📍</span> <span id="header-pandal-count">17</span> Location Markers on Map
             </p>
           </div>
         </div>
@@ -627,9 +629,27 @@
                     <div class="tile-icon-box icon-amber">🎯</div>
                     <div class="tile-content">
                       <span class="tile-title">Filter</span>
-                      <span class="tile-desc" id="tool-filter-summary">Pandals, food, stalls & fair</span>
+                      <span class="tile-desc" id="tool-filter-summary">All locations showing</span>
                     </div>
                   </button>
+
+                  <!-- 7. App Permissions -->
+                  <button class="tool-tile tile-square" type="button" onclick="openPermissionsModal(true)" title="Manage location, camera, files & notification permissions">
+                    <div class="tile-icon-box icon-indigo">🔐</div>
+                    <div class="tile-content">
+                      <span class="tile-title">Permissions</span>
+                      <span class="tile-desc">GPS, camera, files &amp; alerts</span>
+                    </div>
+                  </button>
+                </div>
+
+                <!-- Credits Section -->
+                <div class="toolbox-credits-card">
+                  <img src="./assets/app-logo.png" alt="Pandal Hopper" class="credits-logo" />
+                  <div class="credits-text">
+                    <strong>Created by Diptarka Samanta</strong>
+                    <small>App concept, idea &amp; development</small>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2461,6 +2481,46 @@
               </button>
             </div>
           </form>
+        </div>
+      </div>
+
+      <!-- Modal: App Permissions Prompt (shown on open & from Toolbox) -->
+      <div id="modal-app-permissions" class="modal-overlay">
+        <div class="modal-card permissions-modal-card">
+          <div class="modal-drag-handle"></div>
+          <div class="modal-header">
+            <h3 style="display:flex;align-items:center;gap:8px;"><img src="./assets/app-logo.png" alt="" style="width:24px;height:24px;border-radius:6px;" /> Enable App Permissions</h3>
+            <button type="button" class="close-btn" onclick="closePermissionsModal(true)">✕</button>
+          </div>
+          <div class="modal-body">
+            <p class="puja-muted" style="margin:0 0 12px;">Allow these permissions for the best live map, photo upload, file access, and alert experience.</p>
+            <div class="permissions-list">
+              <div class="perm-row">
+                <span class="perm-icon">📍</span>
+                <div class="perm-info"><strong>Location (GPS)</strong><small id="perm-status-location">Tap Allow for live map &amp; routes</small></div>
+                <button type="button" class="perm-btn" id="perm-btn-location" onclick="requestAppPermission('location')">Allow</button>
+              </div>
+              <div class="perm-row">
+                <span class="perm-icon">📷</span>
+                <div class="perm-info"><strong>Camera</strong><small id="perm-status-camera">Tap Allow to capture spot photos</small></div>
+                <button type="button" class="perm-btn" id="perm-btn-camera" onclick="requestAppPermission('camera')">Allow</button>
+              </div>
+              <div class="perm-row">
+                <span class="perm-icon">📁</span>
+                <div class="perm-info"><strong>Files &amp; Drive Access</strong><small id="perm-status-files">Allows choosing images &amp; files when uploading</small></div>
+                <button type="button" class="perm-btn" id="perm-btn-files" onclick="requestAppPermission('files')">Allow</button>
+              </div>
+              <div class="perm-row">
+                <span class="perm-icon">🔔</span>
+                <div class="perm-info"><strong>Notifications</strong><small id="perm-status-notifications">Tap Allow for updates &amp; crowd alerts</small></div>
+                <button type="button" class="perm-btn" id="perm-btn-notifications" onclick="requestAppPermission('notifications')">Allow</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:14px;">
+              <button type="button" class="btn-secondary" style="flex:1;justify-content:center;padding:11px;" onclick="closePermissionsModal(true)">Skip for now</button>
+              <button type="button" class="btn-festive" style="flex:1.4;justify-content:center;padding:11px;font-weight:800;" onclick="requestAllAppPermissions()">Allow All</button>
+            </div>
+          </div>
         </div>
       </div>
 
