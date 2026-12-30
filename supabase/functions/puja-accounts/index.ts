@@ -82,6 +82,80 @@ function generateToken(): string {
   crypto.getRandomValues(bytes);
   return toHex(bytes);
 }
+async function sendResetEmail(email: string, resetUrl: string): Promise<{ok:boolean;error?:string;status?:number}> {
+  const apiKey = Deno.env.get("BREVO_API_KEY");
+  const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL");
+  if (!apiKey || !senderEmail) {
+    return { ok: false, status: 503, error: "Email service is not configured yet. Add BREVO_API_KEY and BREVO_SENDER_EMAIL to Supabase Edge Function secrets." };
+  }
+  const senderName = Deno.env.get("BREVO_SENDER_NAME") || "Pandal Hopper";
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": apiKey, "Content-Type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: { name: senderName, email: senderEmail },
+      to: [{ email }],
+      subject: "Reset your Pandal Hopper password",
+      textContent: `Namaskar,\n\nWe received a request to reset your Pandal Hopper password.\n\nOpen this link to choose a new password:\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
+      htmlContent: `<div style="margin:0;padding:28px 16px;background:#070d22;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:500px;margin:0 auto;border-radius:20px;overflow:hidden;border:2px solid #e7b54a;background:#1a0710;box-shadow:0 18px 46px rgba(0,0,0,0.55)">
+    <tr>
+      <td style="padding:26px 24px 20px;text-align:center;background:linear-gradient(135deg,#991b1b 0%,#5f0a13 100%);border-bottom:2px solid #f2c155">
+        <div style="font-size:34px;line-height:1;margin-bottom:8px">🪔</div>
+        <div style="font-family:Georgia,serif;font-size:26px;font-weight:700;letter-spacing:0.6px;color:#ffe49c;margin:0">Pandal Hopper</div>
+        <div style="font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:#f7d58b;opacity:0.9;margin-top:6px">Durga Puja Pandal Explorer &amp; Location Mapper</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:28px 26px 24px;color:#fff4dc;background:radial-gradient(ellipse at top,#2b0916 0%,#12050d 100%);text-align:center">
+        <p style="margin:0 0 12px;font-size:17px;color:#ffe49c">Namaskar,</p>
+        <p style="margin:0 0 22px;font-size:14px;line-height:1.55;color:#f3dfc4">We received a request to reset the password for your Pandal Hopper account (<strong style="color:#ffe49c">${email}</strong>).</p>
+        <div style="margin:24px 0">
+          <a href="${resetUrl}" style="display:inline-block;padding:14px 30px;border-radius:12px;background:linear-gradient(135deg,#ffe799 0%,#f5b942 60%,#d98d1e 100%);color:#36080d;font-size:15px;font-weight:800;text-decoration:none;letter-spacing:0.3px;box-shadow:0 8px 22px rgba(245,185,66,0.35)">Reset My Password</a>
+        </div>
+        <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#d6bea1">If the button doesn’t open, copy and paste this link:<br><span style="color:#f7cf73;word-break:break-all">${resetUrl}</span></p>
+        <p style="margin:16px 0 0;font-size:12px;color:#b89c82">If you didn’t ask to reset your password, you can safely ignore this email.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 20px;text-align:center;background:#0d040a;border-top:1px solid rgba(242,193,85,0.35);font-size:11.5px;letter-spacing:1px;color:#d9b567">
+        Explore &nbsp;•&nbsp; Navigate &nbsp;•&nbsp; Mark &nbsp;•&nbsp; Share
+      </td>
+    </tr>
+  </table>
+</div>`
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    console.error("Brevo reset email failed", res.status, errText.slice(0, 300));
+    return { ok: false, status: 502, error: "Could not send password reset email right now." };
+  }
+  return { ok: true };
+}
+async function generateFirebaseResetUrl(email: string): Promise<string | null> {
+  const accessToken = await getFirebaseAccessToken();
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:sendOobCode`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ requestType: "PASSWORD_RESET", email, returnOobLink: true })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = data?.error?.message || "";
+    if (code.includes("EMAIL_NOT_FOUND")) return null;
+    console.error("Firebase reset link failed", res.status, code);
+    throw Object.assign(Error("Could not generate password reset link right now."), { status: 502 });
+  }
+  if (!data.oobLink) return null;
+  try {
+    const oobCode = new URL(data.oobLink).searchParams.get("oobCode");
+    if (!oobCode) return null;
+    return `https://diptarka-samanta.github.io/Puja-App/reset-password.html?mode=resetPassword&oobCode=${encodeURIComponent(oobCode)}`;
+  } catch {
+    return null;
+  }
+}
 async function sendOtpEmail(email: string, code: string, displayName: string): Promise<{ok:boolean;error?:string;status?:number}> {
   const apiKey = Deno.env.get("BREVO_API_KEY");
   const senderEmail = Deno.env.get("BREVO_SENDER_EMAIL");
@@ -204,6 +278,16 @@ Deno.serve(async (req) => {
     if(body.action==="leaderboard"){
       const rows=required(await db.from("puja_leaderboard").select("display_name,avatar,xp,approved,avatar_frame").order("xp",{ascending:false}).limit(50));
       return out({rows:rows.map((r:any)=>({displayName:r.display_name,avatar:publicAvatar(r.avatar),avatarFrame:publicFrame(r.avatar_frame),xp:Number(r.xp),approved:Number(r.approved)}))});
+    }
+    // Send branded Puja-themed password reset email via Brevo (no Firebase template needed).
+    if(body.action==="send-reset"){
+      if(!validEmail(body.email))return out({error:"Enter a valid email address."},400);
+      const email=normEmail(body.email);
+      const resetUrl=await generateFirebaseResetUrl(email);
+      if(!resetUrl)return out({ok:true});
+      const sent=await sendResetEmail(email,resetUrl);
+      if(!sent.ok)return out({error:sent.error||"Could not send reset email."},sent.status||502);
+      return out({ok:true});
     }
     // Step 1: Send 6-digit email verification code (no password yet).
     if(body.action==="send-otp"){

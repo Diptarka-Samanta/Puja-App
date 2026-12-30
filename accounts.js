@@ -637,8 +637,13 @@ async function signInWithPujaGoogle() {
 async function resetPujaPassword(){
   const email=$p('account-email').value.trim();
   if(!email||!$p('account-email').checkValidity())return setAuthMessage('Enter your email address first.','error');
-  try{await connectPuja();await backend.a.sendPasswordResetEmail(backend.auth,email);setAuthMessage('If the account exists, a reset link has been sent.','success');}
-  catch(err){if(err.code==='auth/user-not-found')setAuthMessage('If the account exists, a reset link has been sent.','success');else setAuthMessage(readablePujaError(err),'error');}
+  try{
+    await pujaApi('send-reset',{email},null,true);
+    setAuthMessage('If the account exists, a Puja-themed reset link has been sent to your email.','success');
+  }catch(err){
+    try{await connectPuja();await backend.a.sendPasswordResetEmail(backend.auth,email);setAuthMessage('If the account exists, a reset link has been sent.','success');}
+    catch(fbErr){if(fbErr.code==='auth/user-not-found')setAuthMessage('If the account exists, a reset link has been sent.','success');else setAuthMessage(readablePujaError(fbErr),'error');}
+  }
 }
 async function resendPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await backend.a.sendEmailVerification(u);setAuthMessage('Verification email sent.','success');}catch(err){setAuthMessage(readablePujaError(err),'error');}}
 async function checkPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await u.reload();if(!u.emailVerified)throw Error('Email is not verified yet. Check your inbox.');await u.getIdToken(true);await handlePujaSession(u);}catch(err){setAuthMessage(readablePujaError(err),'error');}}
