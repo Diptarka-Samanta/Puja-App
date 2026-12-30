@@ -3489,7 +3489,12 @@ function openPandalDetail(pandal) {
   // Render Google Maps Style Community Gallery
   renderCommunityGallery(selectedPandal);
 
-  // Admin or Spot Creator delete button toggle
+  // Admin or Spot Creator edit & delete button toggles
+  const editDetailBtn = document.getElementById('btn-detail-edit-pandal');
+  if (editDetailBtn) {
+    const canEdit = Boolean(typeof canEditPandal === 'function' ? canEditPandal(pandal) : (currentAuth?.role === 'admin' || (currentAuth?.uid && pandal.contributorUid === currentAuth.uid)));
+    editDetailBtn.style.display = canEdit ? 'inline-flex' : 'none';
+  }
   const deleteBtn = document.getElementById('btn-admin-delete-pandal');
   if (deleteBtn) {
     const isAdmin = Boolean(currentAuth && currentAuth.role === 'admin');
@@ -4812,6 +4817,10 @@ function openEditPandalModal(pandalId) {
     showToast('Please select a location first');
     return;
   }
+  if (typeof canEditPandal === 'function' && !canEditPandal(selectedPandal)) {
+    showToast('Only the admin or the user who marked this spot can edit it.');
+    return;
+  }
 
   const p = selectedPandal;
   editLocationEpoch++;editLocationTarget=p.id;editLocationDraft=null;
@@ -4870,6 +4879,8 @@ function openEditPandalModal(pandalId) {
   refreshCrowdModelUI('edit', p.location, p);
   renderLandmarkSuggestions('edit', p.location, p.id, matchedZone, p.city || '');
 
+  const editErrEl = document.getElementById('edit-pandal-error');
+  if (editErrEl) { editErrEl.textContent = ''; editErrEl.hidden = true; }
   const modal = document.getElementById('modal-edit-pandal');
   if (modal) modal.classList.add('active');
 }
@@ -4880,6 +4891,8 @@ function useCurrentLocationForEdit() {
 
 function closeEditPandalModal() {
   editLocationEpoch++;editLocationTarget=null;editLocationDraft=null;
+  const editErrEl = document.getElementById('edit-pandal-error');
+  if (editErrEl) { editErrEl.textContent = ''; editErrEl.hidden = true; }
   const modal = document.getElementById('modal-edit-pandal');
   if (modal) modal.classList.remove('active');
   const panel = document.getElementById('edit-cat-dropdown-panel');
@@ -4891,18 +4904,27 @@ function closeEditPandalModal() {
 async function submitEditPandal(e) {
   e?.preventDefault();
   if (!requirePujaAccount()) return;
-  const p = pandals.find(x => x.id === document.getElementById('edit-pandal-id').value);
-  if (!p) return showToast('This location no longer exists.');
-  if(editCoverBusy)return showToast('Please wait for the cover photo to finish preparing.');
+  const errBox = document.getElementById('edit-pandal-error');
+  const showEditError = (msg) => {
+    if (errBox) { errBox.textContent = msg; errBox.hidden = !msg; }
+    if (msg) showToast(msg);
+  };
+  showEditError('');
+  const targetId = document.getElementById('edit-pandal-id')?.value || selectedPandal?.id;
+  const p = pandals.find(x => x.id === targetId) || selectedPandal;
+  if (!p) return showEditError('This location no longer exists.');
+  if(editCoverBusy)return showEditError('Please wait for the cover photo to finish preparing.');
   const button = document.querySelector('#modal-edit-pandal button[type="submit"]');
   if (button?.disabled) return;
   if (button) {button.disabled = true;button.textContent='Saving…';}
   try {
   const v = (id, max=200) => safePujaText(document.getElementById(id)?.value, max);
-  const category = document.getElementById('edit-category')?.value || p.category || 'pandal_durga';
+  const rawCat = document.getElementById('edit-category')?.value || p.category || 'pandal_durga';
+  const category = rawCat === 'pandal' ? 'pandal_durga' : rawCat;
   const cfg = MARKER_CATEGORY_CONFIG[category] || MARKER_CATEGORY_CONFIG.pandal_durga;
   const emoji = pinValue(category,document.getElementById('edit-marker-emoji')?.value);
   const isNonPuja = NON_PUJA_CATEGORIES.has(category);
+  const waitVal = Math.round(Math.max(0, Math.min(600, Number(document.getElementById('edit-pandal-wait')?.value) || 0)));
   const data = {
     name: v('edit-pandal-name') || p.name,
     category,
@@ -4910,20 +4932,20 @@ async function submitEditPandal(e) {
     icon: emoji,
     phone: isNonPuja ? v('edit-pandal-phone', 20) : '',
     theme: v('edit-pandal-theme') || (isNonPuja ? cfg.label : p.theme),
-    zone: v('edit-pandal-zone'),
-    city: v('edit-pandal-city'),
+    zone: v('edit-pandal-zone') || p.zone || 'Kolkata',
+    city: v('edit-pandal-city') || p.city || '',
     pujaName: isNonPuja ? (v('edit-pandal-name') || p.name) : v('edit-pandal-puja'),
-    address: v('edit-pandal-address', 300),
+    address: v('edit-pandal-address', 300) || p.address || '',
     description: v('edit-pandal-desc', 1500),
     trafficLevel: v('edit-pandal-traffic') || 'low',
-    estimatedQueueMins: Math.max(0, Math.min(600, Number(document.getElementById('edit-pandal-wait').value) || 0))
+    estimatedQueueMins: waitVal
   };
-  const cover = document.getElementById('edit-pandal-cover').value.trim();
+  const cover = (document.getElementById('edit-pandal-cover')?.value || '').trim();
   if (cover && cover !== p.thumbnail){if(!safePujaImage(cover))throw Error('Choose a valid HTTPS image or a smaller image file.');data.thumbnail=cover;}
   if(editLocationTarget===p.id&&editLocationDraft)data.location={...editLocationDraft};
     await submitContribution('edit', p, data);
     closeEditPandalModal();
-  } catch (err) { showToast(readablePujaError(err)); }
+  } catch (err) { showEditError(readablePujaError(err)); }
   finally { if (button) {button.disabled = false;button.textContent='Save & Sync Updates';} }
 }
 

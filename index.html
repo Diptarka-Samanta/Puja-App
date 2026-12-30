@@ -1820,7 +1820,7 @@
               <button type="button" onclick="openAddPhotoModal()" class="btn-festive-amber" style="flex:1.1; justify-content:center; padding:10px 12px; font-size:12px;" title="Upload your picture of this pandal">
                 📸 Add Photo
               </button>
-              <button type="button" onclick="openEditPandalModal()" class="btn-secondary" style="flex:1; justify-content:center; padding:10px 12px; font-size:12px;" title="Edit details of this pandal">
+              <button type="button" id="btn-detail-edit-pandal" onclick="openEditPandalModal()" class="btn-secondary" style="flex:1; justify-content:center; padding:10px 12px; font-size:12px;" title="Edit details of this spot">
                 ✏️ Edit Info
               </button>
               <button type="button" onclick="addToItinerary()" class="btn-secondary" style="padding:10px 12px; font-size:12px;" title="Schedule Visit">
@@ -2148,6 +2148,8 @@
                 <input type="file" id="edit-cover-file-input" accept="image/*" style="display:none;" onchange="handleEditCoverFile(event)" />
               </div>
             </div>
+
+            <p id="edit-pandal-error" role="alert" hidden style="margin:8px 0 0; padding:9px 12px; border-radius:10px; background:#ffe4e6; color:#9f1239; font-size:12px; font-weight:700; line-height:1.4;"></p>
 
             <div style="display:flex; gap:10px; margin-top:12px;">
               <button type="button" class="btn-secondary" onclick="closeEditPandalModal()" style="flex:1; justify-content:center; padding:10px;">

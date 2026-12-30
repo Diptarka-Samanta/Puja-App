@@ -123,6 +123,11 @@
 .btn-sync-auto:hover{background:#0d9488;color:#fff}
 @media(max-width:520px){.crowd-model-grid{grid-template-columns:1fr}.cat-grid-2x3{gap:6px}}
 
+/* Special Admin Badge/Logo overlay on avatar (swap ADMIN_BADGE_ICON in accounts.js anytime) */
+.puja-admin-avatar-wrap{position:relative!important;overflow:visible!important}
+.puja-admin-avatar-badge{position:absolute;right:-5px;bottom:-5px;width:19px;height:19px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#b45309);border:1.5px solid #fff;display:grid;place-items:center;font-size:11px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.35);pointer-events:none;z-index:2}
+#profile-avatar-large .puja-admin-avatar-badge{width:28px;height:28px;font-size:16px;right:-2px;bottom:-2px;border-width:2px}
+
 
 /* Puja artwork: readable pictograms on the map; ornate medallions in profiles. */
 .puja-glyph{width:1.1em;height:1.1em;display:inline-block;vertical-align:middle;flex:none}

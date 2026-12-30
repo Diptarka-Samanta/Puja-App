@@ -5,6 +5,12 @@ const BADGES = [
   ['🏅','Festival Hero',500], ['🛡️','Puja Guardian',1000], ['👑','Bengal Legend',2500]
 ];
 const AVATARS = PujaArt.avatars;
+const ADMIN_EMAIL = 'itsbaloon404@gmail.com';
+// Special admin avatar emblem placeholder — change this emoji/text anytime you decide your custom logo.
+const ADMIN_BADGE_ICON = '👑';
+function isPujaAdminEmail(user) {
+  return Boolean(user && user.emailVerified && typeof user.email === 'string' && user.email.trim().toLowerCase() === ADMIN_EMAIL);
+}
 const DEFAULT_AVATAR='png:a:diya';
 let avatarPhotoBusy=false;
 const REWARDS = {new:50, photo:15, edit:20, crowd:10, queue:10, review:5, duplicate:20};
@@ -227,10 +233,13 @@ function requirePujaVerifiedAccount() {
   if (requirePujaAccount() && backend?.auth.currentUser?.emailVerified) return true;
   showToast('Verify your email to access your cloud profile & XP.'); return false;
 }
-function canDeletePandal(p) {
+function canEditPandal(p) {
   if (!p || !currentAuth?.uid || !backend?.auth.currentUser) return false;
   if (currentAuth.role === 'admin') return true;
   return Boolean(p.contributorUid && p.contributorUid === currentAuth.uid);
+}
+function canDeletePandal(p) {
+  return canEditPandal(p);
 }
 function requirePujaAdmin() {
   if (currentAuth.role==='admin' && requirePujaVerifiedAccount()) return true;
@@ -245,15 +254,33 @@ function refreshPujaViews() {
     try{if(p){const body=$p('modal-pandal-detail')?.querySelector('.modal-body');const scroll=body?.scrollTop||0;openPandalDetail(p);if(body)body.scrollTop=scroll;}else closePandalDetail();}catch(err){console.warn('Detail refresh failed:',err);}
   }
 }
+function applyAdminAvatarBadge(el, isAdmin) {
+  if (!el) return;
+  el.classList.toggle('puja-admin-avatar-wrap', Boolean(isAdmin));
+  let badge = el.querySelector('.puja-admin-avatar-badge');
+  if (isAdmin) {
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'puja-admin-avatar-badge';
+      badge.title = 'Administrator';
+      badge.setAttribute('aria-label', 'Administrator');
+      el.appendChild(badge);
+    }
+    badge.textContent = ADMIN_BADGE_ICON;
+  } else if (badge) {
+    badge.remove();
+  }
+}
 function updateAuthUI() {
-  paintPujaAvatar($p('toolbox-avatar-icon'),profile?.avatar,profile?.avatarFrame);
-  textPuja('toolbox-profile-name',currentAuth.name || 'Guest');
-  textPuja('toolbox-role-tag',currentAuth.role==='admin'?'Administrator':currentAuth.uid?'My profile':'Sign in / join');
   const admin=currentAuth.role==='admin';
+  paintPujaAvatar($p('toolbox-avatar-icon'),profile?.avatar,profile?.avatarFrame);
+  applyAdminAvatarBadge($p('toolbox-avatar-icon'),admin);
+  textPuja('toolbox-profile-name',currentAuth.name || 'Guest');
+  textPuja('toolbox-role-tag',admin?'Administrator':currentAuth.uid?'My profile':'Sign in / join');
   if ($p('btn-tool-admin-manager')) $p('btn-tool-admin-manager').hidden=!admin;
   if ($p('btn-review-contributions')) $p('btn-review-contributions').hidden=!admin;
   if ($p('btn-admin-delete-pandal')) $p('btn-admin-delete-pandal').style.display=admin?'inline-flex':'none';
-  const header=$p('header-account-button');if(header){header.replaceChildren();if(currentAuth.uid){const icon=document.createElement('span');icon.className='puja-header-avatar';paintPujaAvatar(icon,profile?.avatar,profile?.avatarFrame);header.append(icon,document.createTextNode(' Profile'));}else header.textContent='Sign in';}
+  const header=$p('header-account-button');if(header){header.replaceChildren();if(currentAuth.uid){const icon=document.createElement('span');icon.className='puja-header-avatar';paintPujaAvatar(icon,profile?.avatar,profile?.avatarFrame);applyAdminAvatarBadge(icon,admin);header.append(icon,document.createTextNode(admin?' Admin':' Profile'));}else header.textContent='Sign in';}
 }
 function updateCloudPandalsCount(){ textPuja('cloud-pandals-count',pandals.length+' visible locations'); textPuja('header-pandal-count',pandals.length); }
 function updateCloudStatus(status, live) {
@@ -298,7 +325,7 @@ function publishCommittedSpot(spot){publishCommittedSpots([spot]);}
 function publishCommittedSpots(spots){
   // Only confirmed writes are published locally.
   const merged=new Map(pandals.map(p=>[p.id,p]));
-  for(const spot of spots){const p=combineCatalogSpot(spot.id,spot);catalogState.remote.set(p.id,p);merged.set(p.id,sanitizePandalImages(p));}
+  for(const spot of spots){const p=combineCatalogSpot(spot.id,spot);catalogState.remote.set(p.id,p);merged.set(p.id,sanitizePandalImages(p));if(selectedPandal&&selectedPandal.id===p.id)selectedPandal=p;}
   savePandals([...merged.values()]);
   try{refreshPujaViews();}catch(err){console.warn('Location saved; view refresh failed:',err);}
 }
@@ -333,7 +360,7 @@ async function initAuth() {
 }
 async function handlePujaSession(user) {
   if(user?.emailVerified && accountReady && user.uid===currentAuth.uid){
-    const token=await user.getIdTokenResult(); if(currentAuth.uid===user.uid){currentAuth.role=token.claims.admin===true?'admin':'user';updateAuthUI();} return;
+    if(currentAuth.uid===user.uid){currentAuth.role=isPujaAdminEmail(user)?'admin':'user';updateAuthUI();} return;
   }
   const epoch=++authEpoch;
   closeProfile();
@@ -359,7 +386,7 @@ async function handlePujaSession(user) {
   stats=initial.stats; profile={...initial.profile,avatar:PujaArt.resolveAvatar(initial.profile.avatar,Number(stats?.xp)||0)}; selectedAvatar=profile.avatar; myReceipts=initial.receipts||[];
   visitPlans=normalizePlans(initial.plans);
   myPlanReady=true; accountReady=true;
-  currentAuth={uid:user.uid,name:safePujaText(profile.displayName,48)||'Puja Hopper',role:token.claims.admin===true?'admin':'user',email:user.email,emailVerified:true};
+  currentAuth={uid:user.uid,name:safePujaText(profile.displayName,48)||'Puja Hopper',role:isPujaAdminEmail(user)?'admin':'user',email:user.email,emailVerified:true};
   updateAuthUI(); enterPujaApp(); renderItineraryList(); updatePlanCounter(); setAuthMessage('');
   let refreshing=false;
   const refresh=async()=>{
@@ -521,7 +548,9 @@ function closeProfile(){ $p('modal-profile')?.classList.remove('active');profile
 function renderProfile(force=false){
   if(!profile||!$p('modal-profile'))return;
   if(force||!profileEditing){$p('profile-displayname').value=profile.displayName;const previous=selectedAvatar;selectedAvatar=PujaArt.resolveAvatar(profile.avatar,Number(stats?.xp)||0);selectedFrame=profile.avatarFrame||'';const tier=$p('profile-avatar-tier');if(tier&&force)tier.value='all';renderAvatarOptions();}
-  paintPujaAvatar($p('profile-avatar-large'),profile.avatar,profile.avatarFrame);textPuja('profile-title',profile.displayName);
+  paintPujaAvatar($p('profile-avatar-large'),profile.avatar,profile.avatarFrame);
+  applyAdminAvatarBadge($p('profile-avatar-large'),currentAuth.role==='admin');
+  textPuja('profile-title',profile.displayName);
   textPuja('profile-email',currentAuth.email||'');textPuja('profile-uid',currentAuth.uid);
   const xp=Math.max(0,Number(stats?.xp)||0), badge=getBadge(xp), next=BADGES.find(b=>b[2]>xp);
   textPuja('profile-xp',xp+' XP');textPuja('profile-badge',badge[1]);
@@ -701,6 +730,9 @@ async function submitContribution(type,target,payload){
         const builtin=MASTER_DEFAULT_SPOTS.find(p=>p.id===targetId);
         const original=remote.exists()?{...builtin,...remote.data(),id:targetId}:builtin;
         if(!original)throw Error('Location not found.');
+        if(!admin && type==='edit' && data.location===undefined && (!remote.exists() || original.contributorUid!==uid)){
+          throw Error('Only the admin or the user who marked this location can edit its details.');
+        }
         if(!admin && (!remote.exists() || (type==='edit' && data.location!==undefined))){
           if(!backend.auth.currentUser.emailVerified)throw Error('Verify your email before submitting this change for approval.');
           const ref=pandalDoc('submissions',pendingId);
@@ -717,7 +749,22 @@ async function submitContribution(type,target,payload){
     });
     if(committed.pendingSubmission){showToast('Sent for administrator approval. The map updates automatically once approved.');return committed.pendingSubmission;}
     publishCommittedSpot(committed);
-    showToast(type==='new'?'Location marked · live on everyone’s map!':'Update saved · live on everyone’s map!');
+    // Record verified live contribution receipt in Supabase so XP, badges & leaderboard update immediately.
+    let xpToast='';
+    if(backend?.auth.currentUser?.emailVerified && Object.hasOwn(REWARDS,type) && type!=='duplicate'){
+      try{
+        const awarded=await accountApi('award-live',{targetId,type,submissionId:id},uid);
+        if(awarded?.stats && currentAuth.uid===uid){
+          stats=awarded.stats;
+          if(awarded.receipt && !myReceipts.some(r=>r.id===awarded.receipt.id)){
+            myReceipts=[awarded.receipt,...myReceipts].slice(0,100);
+            xpToast=` · +${awarded.receipt.points} XP`;
+          }
+          if($p('modal-profile')?.classList.contains('active')) renderProfile();
+        }
+      }catch(xpErr){console.warn('XP receipt sync deferred:',xpErr.message);}
+    }
+    showToast((type==='new'?'Location marked · live on everyone’s map!':'Update saved · live on everyone’s map!')+xpToast);
     return id;
   }finally{inFlight.delete(id);}
 }

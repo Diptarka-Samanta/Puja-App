@@ -53,8 +53,7 @@ function push(col,rows,fromCache=false,pending=false){
  assert.match(writes.at(-1).key,/^submissions\//);
  assert.equal(writes.at(-1).data.payload.location.lat,24.1);
  assert.equal(run("pandals.find(x=>x.id==='pandal-custom-test').location.lat"),24);
- await run("submitContribution('edit',{id:'pandal-1',name:'Original'},{name:'Renamed built-in',estimatedQueueMins:0,trafficLevel:'low'})");
- assert.match(writes.at(-1).key,/^submissions\//);
+ await assert.rejects(()=>run("submitContribution('edit',{id:'pandal-1',name:'Original'},{name:'Renamed built-in',estimatedQueueMins:0,trafficLevel:'low'})"),/Only the admin or the user who marked this location can edit/);
  assert.equal(documents.has('pandals/pandal-1'),false);
  run("currentAuth.role='admin'");
  await run("submitContribution('edit',{id:'pandal-1',name:'Original'},{name:'Renamed built-in',estimatedQueueMins:0,trafficLevel:'low'})");

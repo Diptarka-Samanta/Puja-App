@@ -3,7 +3,13 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function verified() { return signedIn() && request.auth.token.email_verified == true; }
-    function admin() { return verified() && request.auth.token.admin == true; }
+    // Only ONE admin account is authorized.
+    function admin() { return verified() && request.auth.token.email == 'itsbaloon404@gmail.com'; }
+    function isOwner() {
+      return signedIn()
+        && ('contributorUid' in resource.data)
+        && resource.data.contributorUid == request.auth.uid;
+    }
     function validLocation(loc) {
       return loc is map
         && loc.lat is number && loc.lat >= -90 && loc.lat <= 90
@@ -18,9 +24,9 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 300
         && validLocation(request.resource.data.location);
     }
-    function validPandalCommunityUpdate() {
-      return signedIn()
-        && (!('contributorUid' in resource.data) || request.resource.data.contributorUid == resource.data.contributorUid)
+    function validPandalOwnerEdit() {
+      return isOwner()
+        && request.resource.data.contributorUid == resource.data.contributorUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name','theme','zone','city','pujaName','phone','address','description',
           'category','customEmoji','icon',
@@ -33,11 +39,24 @@ service cloud.firestore {
         && (!('estimatedQueueMins' in request.resource.data) || (request.resource.data.estimatedQueueMins is number && request.resource.data.estimatedQueueMins >= 0 && request.resource.data.estimatedQueueMins <= 600))
         && (!('trafficLevel' in request.resource.data) || request.resource.data.trafficLevel in ['low','moderate','heavy','jam']);
     }
+    // Other regular users can still use community services (crowd, queue, ratings, photos) without editing someone else's spot details.
+    function validPandalCommunityService() {
+      return signedIn()
+        && (!('contributorUid' in resource.data) || request.resource.data.contributorUid == resource.data.contributorUid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'trafficLevel','estimatedQueueMins','crowdUpdatedAt',
+          'thumbnail','userPhotos','photosPostedCount',
+          'userRatings','rating','reviewCount','ratingCount',
+          'initialBaseRating','initialReviewCount'
+        ])
+        && (!('estimatedQueueMins' in request.resource.data) || (request.resource.data.estimatedQueueMins is number && request.resource.data.estimatedQueueMins >= 0 && request.resource.data.estimatedQueueMins <= 600))
+        && (!('trafficLevel' in request.resource.data) || request.resource.data.trafficLevel in ['low','moderate','heavy','jam']);
+    }
     match /pandals/{id} {
       allow read: if true;
       allow create: if admin() || validPandalCreate(id);
-      allow update: if admin() || validPandalCommunityUpdate();
-      allow delete: if admin() || (signedIn() && resource.data.contributorUid == request.auth.uid);
+      allow update: if admin() || validPandalOwnerEdit() || validPandalCommunityService();
+      allow delete: if admin() || isOwner();
     }
     match /deleted_pandals/{id} {
       allow read: if true;
@@ -65,7 +84,7 @@ service cloud.firestore {
         || (resource.data.status in ['approved','rejected'] && request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rewarded']) && request.resource.data.rewarded == true));
       allow delete: if false;
     }
-    // In particular, old users/admins password-hash collections are no longer accessible.
+    // Old users/admins password-hash collections remain locked.
     match /{document=**} { allow read, write: if false; }
   }
 }

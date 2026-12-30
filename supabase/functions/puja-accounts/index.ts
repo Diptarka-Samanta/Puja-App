@@ -3,11 +3,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from "npm:jose@5.10.0";
 const PROJECT = "pujo-parikrama-d047a";
+const ADMIN_EMAIL = "itsbaloon404@gmail.com";
+const isAdminClaims = (c:any) => c?.email_verified === true && typeof c?.email === "string" && c.email.trim().toLowerCase() === ADMIN_EMAIL;
 const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
-const LEGACY_AVATARS = ["🪔","🌺","🌸","🐚","🦚","🐯","🦉","🌙","⭐","🎨","🧭","👤"];
-const DEFAULT_AVATAR = "em:a:diya";
-const AVATAR_MOTIFS = new Set("diya lotus shankha trishul chakra durga kali ganesha shiva krishna lakshmi saraswati jagannath lion tiger owl peacock mouse bull swan garuda makara serpent damaru veena mace bow sword bell kalash crown temple chariot dhak alpana dhunuchi".split(" "));
-const AVATAR_TIERS: Record<string,number> = {a:0,b:250,g:500,r:1000};
+const DEFAULT_AVATAR = "png:a:diya";
 const PNG_AVATAR_XP = new Map<string,number>([["png:a:cat",0],["png:b:trishul",250],["png:b:chakra",250],["png:b:gada",250],["png:b:bow",250],["png:b:sword",250],["png:g:vajra",500],["png:g:parashu",500],["png:b:spear",250],["png:a:diya",0],["png:a:lotus",0],["png:a:shankha",0],["png:b:damaru",250],["png:b:veena",250],["png:a:bell",0],["png:b:kalash",250],["png:g:crown",500],["png:b:rudraksha",250],["png:a:tulsi",0],["png:b:temple",250],["png:b:ratha",250],["png:a:dhak",0],["png:a:alpana",0],["png:b:dhunuchi",250],["png:g:shankha_sound",500],["png:r:durga",1000],["png:r:kali",1000],["png:r:ganesha",1000],["png:r:shiva",1000],["png:r:krishna",1000],["png:r:lakshmi",1000],["png:r:saraswati",1000],["png:r:jagannath",1000],["png:g:hanuman",500],["png:r:rama",1000],["png:r:radha",1000],["png:g:kartik",500],["png:g:lion",500],["png:g:tiger",500],["png:b:owl",250],["png:a:peacock",0],["png:a:mouse",0],["png:g:nandi",500],["png:g:swan",500],["png:g:garuda",500],["png:g:makara",500],["png:g:cobra",500],["png:g:elephant",500],["png:g:horse",500],["png:b:dog",250]]);
 const FRAME_XP = new Map<string,number>([["bronze",0],["silver",250],["gold",500],["emerald",1000],["amethyst",2500],["diamond",5000]]);
 function frameRequiredXP(value: unknown): number | null {
@@ -16,9 +15,7 @@ function frameRequiredXP(value: unknown): number | null {
 function publicFrame(value: unknown): string { return typeof value === "string" && FRAME_XP.has(value) ? value : ""; }
 function avatarRequiredXP(value: unknown): number | null {
   if(typeof value!=="string")return null;
-  if(PNG_AVATAR_XP.has(value))return PNG_AVATAR_XP.get(value)!;
-  const match=/^em:([abgr]):([a-z]+)$/.exec(value);
-  return match && AVATAR_MOTIFS.has(match[2]) ? AVATAR_TIERS[match[1]] : null;
+  return PNG_AVATAR_XP.has(value) ? PNG_AVATAR_XP.get(value)! : null;
 }
 function googlePhoto(value: unknown): string | null {
   if(typeof value!=="string"||value.length>1024)return null;
@@ -48,7 +45,7 @@ function privateJpeg(value: unknown): value is string {
   return false;
 }
 function publicAvatar(value: unknown): string {
-  return avatarRequiredXP(value)!==null||LEGACY_AVATARS.includes(value as string)?value as string:DEFAULT_AVATAR;
+  return typeof value === "string" && PNG_AVATAR_XP.has(value) ? value : DEFAULT_AVATAR;
 }
 const REWARDS: Record<string,number> = {new:50,photo:15,edit:20,crowd:10,queue:10,review:5,duplicate:20};
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS", "Cache-Control":"no-store" };
@@ -294,8 +291,8 @@ Deno.serve(async (req) => {
       }else if(googlePhoto(avatar)){
         const existing=required(await db.from("profiles").select("avatar").eq("uid",uid).single());
         if(existing.avatar!==avatar)return out({error:"Select the Google photo from your own verified account."},400);
-      }else if(!LEGACY_AVATARS.includes(avatar)&&!privateJpeg(avatar)){
-        return out({error:"Invalid profile avatar."},400);
+      }else if(!privateJpeg(avatar)){
+        return out({error:"Invalid profile avatar. Choose one of the custom avatars or upload a photo."},400);
       }
       const update: Record<string,unknown>={display_name:name,avatar};
       if(Object.hasOwn(body,"avatarFrame")){
@@ -317,13 +314,35 @@ Deno.serve(async (req) => {
       required(await db.from("plans").upsert({uid,items,updated_at:new Date().toISOString()},{onConflict:"uid"}));return out({ok:true});
     }
     if(body.action==="moderation-profile"){
-      if(claims.admin!==true)return out({error:"Administrator required"},403);
+      if(!isAdminClaims(claims))return out({error:"Administrator required"},403);
       if(!validId(body.uid,128))return out({error:"Invalid contributor"},400);
       const p=required(await db.from("profiles").select("*").eq("uid",body.uid).maybeSingle());
       return out({profile:p?profileOut(p):null});
     }
+    if(body.action==="award-live"){
+      const targetId=body.targetId,type=body.type;
+      if(!validId(targetId,140)||!Object.hasOwn(REWARDS,type)||type==="duplicate")return out({error:"Invalid contribution"},400);
+      // Verify the live spot directly in Firestore using the user's verified Firebase token.
+      const response=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/pandals/"+encodeURIComponent(targetId),{headers:{Authorization:"Bearer "+token}});
+      if(!response.ok)return out({error:"Could not verify live Firestore location"},409);
+      const fields=(await response.json()).fields||{};
+      const val=(key:string)=>fields?.[key]?.stringValue||"";
+      if(type==="new" && val("contributorUid")!==uid)return out({error:"Only the creator can claim XP for marking this spot"},403);
+      const date=new Date().toISOString().slice(0,10);
+      // Deterministic receipt ID prevents duplicate XP rewards for the same action.
+      const submissionId=type==="new"||type==="review"?`live_${uid}_${type}_${targetId}`:type==="photo"&&validId(body.submissionId,180)?`live_${uid}_photo_${body.submissionId}`:`live_${uid}_${type}_${targetId}_${date}`;
+      // Ensure profile exists before inserting receipt (FK constraint).
+      await db.from("profiles").upsert({uid,display_name:text(claims.name,48)||"Puja Hopper",avatar:DEFAULT_AVATAR},{onConflict:"uid",ignoreDuplicates:true});
+      const row={submission_id:submissionId,uid,contribution_type:type,pandal_id:targetId,target_name:text(val("name"),150)||targetId,status:"approved",points:REWARDS[type]};
+      required(await db.from("receipts").upsert(row,{onConflict:"submission_id",ignoreDuplicates:true}));
+      const [receiptRes,statsRes]=await Promise.all([
+        db.from("receipts").select("*").eq("submission_id",submissionId).single(),
+        db.from("puja_leaderboard").select("xp,approved").eq("uid",uid).maybeSingle()
+      ]);
+      return out({ok:true,receipt:receiptOut(required(receiptRes)),stats:required(statsRes)||{xp:0,approved:0}});
+    }
     if(body.action==="receipt"){
-      if(claims.admin!==true)return out({error:"Administrator required"},403);
+      if(!isAdminClaims(claims))return out({error:"Administrator required"},403);
       if(!validId(body.submissionId,400))return out({error:"Invalid submission ID"},400);
       // Never trust a browser's requested points: re-read the moderated submission
       // from Firestore with the administrator's verified Firebase token.

@@ -6,7 +6,7 @@ const {stripTypeScriptTypes}=require('node:module');
 require('../puja-art.js');
 const {PujaArt}=globalThis;
 const edge=fs.readFileSync('supabase/functions/puja-accounts/index.ts','utf8');
-const policy=stripTypeScriptTypes(edge.slice(edge.indexOf('const LEGACY_AVATARS'),edge.indexOf('const REWARDS')));
+const policy=stripTypeScriptTypes(edge.slice(edge.indexOf('const DEFAULT_AVATAR'),edge.indexOf('const REWARDS')));
 const backend=vm.runInNewContext(policy+'\n({avatarRequiredXP, frameRequiredXP, publicFrame, googlePhoto, privateJpeg, publicAvatar})',{URL,atob});
 test('50 unique PNG avatars, exact client/server unlock requirements',()=>{
   assert.equal(PujaArt.avatars.length,50);
@@ -28,10 +28,11 @@ test('photos are not exposed by leaderboard, spoofed Google host and image strin
   assert.equal(backend.googlePhoto(google),google);
   assert.equal(backend.googlePhoto('https://lh3.googleusercontent.com.evil.test/a'),null);
   assert.equal(backend.googlePhoto('https://person@lh3.googleusercontent.com/a'),null);
-  assert.equal(backend.publicAvatar(google),'em:a:diya');
-  assert.equal(backend.publicAvatar('data:image/jpeg;base64,/9j/AAAA'),'em:a:diya');
+  assert.equal(backend.publicAvatar(google),'png:a:diya');
+  assert.equal(backend.publicAvatar('data:image/jpeg;base64,/9j/AAAA'),'png:a:diya');
   assert.equal(backend.privateJpeg('data:image/jpeg;base64,/9j/AAAA'),false);
-  assert.equal(backend.publicAvatar('em:r:diya'),'em:r:diya');
+  assert.equal(backend.publicAvatar('em:r:diya'),'png:a:diya');
+  assert.equal(backend.publicAvatar('png:r:durga'),'png:r:durga');
   assert.equal(backend.privateJpeg('data:image/svg+xml;base64,PHN2Zz4='),false);
 });
 test('map filters distinguish shops, pandals and temple subcategories',()=>{

@@ -1298,11 +1298,13 @@ h1, h2, h3, .festive-font {
 }
 
 #gps-toast {
-  position: absolute;
-  top: 14px;
+  position: fixed;
+  top: 84px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 999;
+  z-index: 5000;
+  max-width: min(92vw, 480px);
+  text-align: center;
   background: rgba(15, 23, 42, 0.95);
   color: #fff;
   padding: 8px 16px;
