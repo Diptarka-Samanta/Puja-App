@@ -1,0 +1,90 @@
+name: Android Demo APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-demo-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android build requirements
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build and lint the Android app
+        run: gradle -p android --no-daemon --stacktrace :app:assembleDebug :app:lintDebug
+      - name: Verify APK signature and prepare files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/Pandal-Hopper-v1.0.0-demo.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs release-apk/Pandal-Hopper-v1.0.0-demo.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release-apk/Pandal-Hopper-v1.0.0-demo.apk | sed -n '1,25p'
+          (cd release-apk && sha256sum Pandal-Hopper-v1.0.0-demo.apk > SHA256SUMS.txt)
+      - name: Upload verified demo APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pandal-Hopper-Android-demo
+          path: release-apk/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified APK
+        uses: actions/download-artifact@v4
+        with:
+          name: Pandal-Hopper-Android-demo
+          path: release-apk
+      - name: Publish first demo prerelease (do not overwrite a published APK)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG=v1.0.0-demo
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. A verified new build is available in this run's artifacts."
+            exit 0
+          fi
+          cat > notes.md <<'NOTES'
+          ## Pandal Hopper — Android final-year project demo
+
+          Install the APK on Android 6.0+ (including Redmi 12 5G) using the Android package installer.
+          Open Pandal Hopper and use a supported HTTPS browser such as Chrome. Internet access is required.
+          The APK is an Android launcher for the live web application: map, login, avatars, XP, contributions and existing databases are shared with the website.
+          This is a **debug-signed demonstration build**, not a Google Play production release.
+          A new debug build may have a different signing certificate; uninstall the old demo before installing another if Android rejects the update.
+          SHA256SUMS.txt contains the APK checksum.
+          NOTES
+          gh release create "$TAG" release-apk/Pandal-Hopper-v1.0.0-demo.apk release-apk/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Pandal Hopper v1.0.0 — Android Demo" --prerelease --notes-file notes.md

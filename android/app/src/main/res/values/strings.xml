@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pandal Hopper</string>
+    <string name="subtitle">Your Bengal festival companion</string>
+    <string name="description">Explore pandals, find routes, contribute locations and keep your festival profile. An internet connection is required.</string>
+    <string name="open_app">Open Pandal Hopper</string>
+    <string name="no_browser">Install or enable Chrome or another HTTPS browser to open Pandal Hopper.</string>
+</resources>

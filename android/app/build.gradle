@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Resize the existing website logo into an Android launcher resource, using JDK ImageIO.
+// The source stays in the website's assets folder; there is no duplicate asset to maintain.
+def iconSource = rootProject.file('../assets/app-logo.png')
+def iconRes = layout.buildDirectory.dir('generated/pandalIcon/res')
+def generateLauncherIcon = tasks.register('generateLauncherIcon') {
+    inputs.file(iconSource)
+    outputs.dir(iconRes)
+    doLast {
+        def source = javax.imageio.ImageIO.read(iconSource)
+        if (source == null) throw new GradleException('The website app logo is not a supported image.')
+        def folder = new File(iconRes.get().asFile, 'drawable-nodpi')
+        folder.mkdirs()
+        def target = new java.awt.image.BufferedImage(192, 192, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def g = target.createGraphics()
+        try {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            def factor = Math.min(192d / source.width, 192d / source.height)
+            int w = Math.max(1, Math.round(source.width * factor) as int)
+            int h = Math.max(1, Math.round(source.height * factor) as int)
+            g.drawImage(source, (192 - w).intdiv(2), (192 - h).intdiv(2), w, h, null)
+        } finally {
+            g.dispose()
+        }
+        if (!javax.imageio.ImageIO.write(target, 'png', new File(folder, 'app_logo.png'))) {
+            throw new GradleException('Could not generate the launcher icon.')
+        }
+    }
+}
+
+android {
+    namespace 'org.pandalhopper.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'org.pandalhopper.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0-demo'
+    }
+
+    sourceSets {
+        main.res.srcDir(iconRes)
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn(generateLauncherIcon) }
+
+dependencies {
+    implementation 'androidx.browser:browser:1.8.0'
+}
