@@ -34,7 +34,7 @@
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=11" />
+  <link rel="stylesheet" href="./road-mapper.css?v=12" />
   <link rel="stylesheet" href="./ui-polish.css?v=5" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
@@ -3725,7 +3725,7 @@ body.puja-front-visible #app-container {
             <label>4 · Bottom left<input id="map-import-coord-3" placeholder="Latitude, longitude" autocomplete="off"></label>
           </div>
           <button class="road-primary" type="button" onclick="PujaMapImport.applyCoordinates()">Mark four coordinates</button>
-          <p class="road-note">Upload the cropped rectangular map image next. The four image edges will be aligned automatically.</p>
+          <p class="road-note">Upload the map image next, then click the four corners of its marked rectangle. The surrounding screenshot is excluded.</p>
         </div>
         <label class="road-join-check"><input id="map-import-rights" type="checkbox"> I have permission to digitize and publish roads from this map.</label>
         <label>Upload a clean top-down map</label>
@@ -3735,14 +3735,14 @@ body.puja-front-visible #app-container {
         </div>
         <div id="map-import-image-view" hidden>
           <div class="map-import-zoombar" aria-label="Uploaded image zoom"><button type="button" onclick="PujaMapImport.zoomImage(-0.5)" aria-label="Zoom out">−</button><button type="button" onclick="PujaMapImport.zoomImage(0)">Fit</button><span id="map-import-zoom-level">100%</span><button type="button" onclick="PujaMapImport.zoomImage(0.5)" aria-label="Zoom in">+</button></div>
-          <div id="map-import-image-scroll" title="Scroll down to zoom in at your pointer; scroll up to zoom out"><canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" aria-label="Uploaded map for matching four landmarks"></canvas></div>
+          <div id="map-import-image-scroll" title="Scroll down to zoom in at your pointer; scroll up to zoom out"><canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" onpointerdown="PujaMapImport.sourcePointerDown(event)" onpointermove="PujaMapImport.sourcePointerMove(event)" onpointerup="PujaMapImport.sourcePointerUp(event)" onpointercancel="PujaMapImport.sourcePointerCancel(event)" onlostpointercapture="PujaMapImport.sourcePointerCancel(event)" aria-label="Uploaded map for matching four landmarks"></canvas></div>
         </div>
         <label>Source and license<input id="map-import-source" maxlength="240" placeholder="Own survey / licensed map, attribution"></label>
         <p id="map-import-progress" class="road-note" aria-live="polite">0 / 4 pairs matched</p>
         <div class="road-actions"><button type="button" id="map-import-undo" onclick="PujaMapImport.undo()" disabled>Undo last point</button><button type="button" id="map-import-reset" onclick="PujaMapImport.reset()" disabled>Reset points</button></div>
-        <div id="map-import-coordinate-options" class="road-actions" hidden><button type="button" onclick="PujaMapImport.chooseImageCorners()">Pick image corners</button><button type="button" onclick="PujaMapImport.useImageEdges()">Use image edges</button></div>
+        <div id="map-import-coordinate-options" class="road-actions" hidden><button type="button" onclick="PujaMapImport.chooseImageCorners()">Pick marked rectangle</button><button type="button" onclick="PujaMapImport.useImageEdges()">Use full image (already cropped)</button></div>
         <button type="button" id="map-import-show-image" onclick="PujaMapImport.toggleImage()" hidden>Show uploaded image</button>
-        <div id="map-import-adjust-tools" hidden><div class="road-actions"><button type="button" id="map-import-side-image" aria-pressed="true" onclick="PujaMapImport.setAdjustSide('image')">Shadow image</button><button type="button" id="map-import-side-map" aria-pressed="false" onclick="PujaMapImport.setAdjustSide('map')">Live map</button></div><p class="road-note">Zoom the live map for precision. Drag a numbered point, then lock.</p></div>
+        <div id="map-import-adjust-tools" hidden><div class="road-actions"><button type="button" id="map-import-side-image" aria-pressed="true" onclick="PujaMapImport.setAdjustSide('image')">Shadow image</button><button type="button" id="map-import-side-map" aria-pressed="false" onclick="PujaMapImport.setAdjustSide('map')">Live map</button></div><p class="road-note" id="map-import-source-adjust-note" hidden>Gold frame stays fixed. Drag blue corners or square side handles on the uploaded image. The overlay updates on release.</p><p class="road-note" id="map-import-manual-adjust-note">Zoom the live map for precision. Drag a numbered point, then lock.</p></div>
         <button type="button" id="map-import-lock" onclick="PujaMapImport.togglePoints()" disabled>Unlock points</button>
         <button type="button" id="map-import-detect" class="road-primary" onclick="PujaMapImport.detect()" disabled>Detect road previews</button>
         <div id="map-import-overlay-controls" hidden>
@@ -3790,7 +3790,7 @@ body.puja-front-visible #app-container {
   <script src="./accounts.js?v=16"></script>
   <script src="./road-mapper.js?v=7"></script>
   <script src="./road-image-core.js?v=7"></script>
-  <script src="./road-image-import.js?v=8"></script>
+  <script src="./road-image-import.js?v=9"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 

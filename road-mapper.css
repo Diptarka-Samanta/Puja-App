@@ -117,3 +117,6 @@
 .map-measure-panel{bottom:100px;left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 16px))}.map-measure-panel #map-measure-total{font-size:22px;color:#713bb7}.map-measure-panel p{font-size:12px;margin:5px 0 8px}
 .map-measure-button{font-size:17px!important}.map-coordinate-grid{display:grid;grid-template-columns:1fr;gap:7px;margin:8px 0}.map-coordinate-grid input{font-variant-numeric:tabular-nums}
 body:not([data-active-tab="map"]) .map-context-menu,body:not([data-active-tab="map"]) .map-measure-panel{display:none!important}
+/* Coordinate frame stays on the map; the source rectangle is refined in the image viewer. */
+@media(min-width:761px){.map-import-panel[data-method="coordinates"][data-unlocked="true"]{width:min(455px,calc(100vw - 24px));max-height:calc(100dvh - 175px)}}
+.map-import-panel[data-method="coordinates"][data-unlocked="true"] #map-import-source-adjust-note{padding:7px 9px;background:#e6f2f7;border-radius:6px;color:#155571}

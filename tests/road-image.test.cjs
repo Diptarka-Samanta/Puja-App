@@ -49,7 +49,7 @@ test('admin can pair four points sequentially and preview without a database wri
  const markers=[];class Marker{constructor(opts){this.opts=opts;markers.push(this)}setLngLat(p){this.p=p;return this}addTo(){return this}on(name,fn){this[name]=fn;return this}getLngLat(){return {lng:this.p[0],lat:this.p[1]}}remove(){this.removed=true;}}
  const map={isStyleLoaded:()=>true,getSource:id=>sources.get(id),addSource:(id,s)=>sources.set(id,{data:s.data,setData(v){this.data=v}}),getLayer:id=>layers.get(id),addLayer:l=>layers.set(l.id,l),removeLayer:id=>layers.delete(id),removeSource:id=>sources.delete(id),setPaintProperty(){}};
  const db=new Map([['existing',{name:'Previously published'}]]);let txCount=0,failWrite=false;
- const env={mapboxgl:{Marker},PujaRoadCore:C,PujaRoadImageCore:I,document:{getElementById:el,createElement:()=>({width:0,height:0,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}),toDataURL:()=> 'data:image/png;base64,synthetic'}),body:{classList:{toggle(){}}}},currentAuth:{role:'admin'},backend:{pandal:{},auth:{currentUser:{emailVerified:true}},f:{doc:(_,col,id)=>col+'/'+id,serverTimestamp:()=>123,runTransaction:async(_,fn)=>{txCount++;const writes=[];await fn({get:async id=>({exists:()=>db.has(id)}),set:(id,v)=>writes.push([id,v])});if(failWrite)throw Error('simulated transaction failure');for(const [id,v] of writes)db.set(id,v);}}},crypto:require('node:crypto').webcrypto,map,confirm:()=>true,requirePujaAdmin:()=>true,PujaRoadMapper:{closeAdmin:()=>true,close(){},closeReport(){}},closeToolboxWindow(){},switchTab(){},Option:function(t,v){this.text=t;this.value=v},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Image:class{width=w;height=h;async decode(){}},console,setTimeout};
+ let lastRectify=null;const env={mapboxgl:{Marker},PujaRoadCore:C,PujaRoadImageCore:{...I,rectify(...args){lastRectify={points:JSON.parse(JSON.stringify(args[3])),geo:JSON.parse(JSON.stringify(args[4])),context:args[5]};return I.rectify(...args)}},document:{getElementById:el,createElement:()=>({width:0,height:0,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}),toDataURL:()=> 'data:image/png;base64,synthetic'}),body:{classList:{toggle(){}}}},currentAuth:{role:'admin'},backend:{pandal:{},auth:{currentUser:{emailVerified:true}},f:{doc:(_,col,id)=>col+'/'+id,serverTimestamp:()=>123,runTransaction:async(_,fn)=>{txCount++;const writes=[];await fn({get:async id=>({exists:()=>db.has(id)}),set:(id,v)=>writes.push([id,v])});if(failWrite)throw Error('simulated transaction failure');for(const [id,v] of writes)db.set(id,v);}}},crypto:require('node:crypto').webcrypto,map,confirm:()=>true,requirePujaAdmin:()=>true,PujaRoadMapper:{closeAdmin:()=>true,close(){},closeReport(){}},closeToolboxWindow(){},switchTab(){},Option:function(t,v){this.text=t;this.value=v},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Image:class{width=w;height=h;async decode(){}},console,setTimeout};
  env.window=env;vm.runInNewContext(fs.readFileSync('road-image-import.js','utf8'),env);const M=env.PujaMapImport;M.open();el('map-import-rights').checked=true;el('map-import-file').files=[{size:100,type:'image/png'}];await M.load();
  M.zoomImage(1);assert.equal(el('map-import-canvas').style.width,'200%');assert.equal(el('map-import-zoom-level').textContent,'200%');M.zoomImage(0);assert.equal(el('map-import-canvas').style.width,'100%');
  const box=el('map-import-image-scroll'),cv=el('map-import-canvas');assert.equal(box.wheelOptions.passive,false);let prevented=0,stopped=0;const target={clientX:47,clientY:152,deltaY:120,deltaMode:0,preventDefault(){prevented++},stopPropagation(){stopped++}};
@@ -107,17 +107,25 @@ test('admin can pair four points sequentially and preview without a database wri
  failWrite=false;await M.saveOne();assert.equal(db.size,2);assert.equal(M.draftLines().length,n-1);await M.save();assert.equal(db.size,n+1);assert.equal(M.draftLines().length,0);assert.equal(db.get('existing').name,'Previously published');
  assert.ok([...db.entries()].filter(([k])=>k!=='existing').every(([,v])=>v.verified===false&&v.importSource==='Synthetic fixture'&&typeof v.turnMarkers==='string'));
 
- // Alternate workflow: coordinates first, image second, with manual image-corner option.
+ // Coordinate frame stays fixed and is never automatically filled by the whole screenshot.
  M.close(true);M.open();assert.equal(M.setMethod('coordinates'),true);
  geo.forEach((p,i)=>el('map-import-coord-'+i).value=p.join(', '));assert.equal(M.applyCoordinates(),true,el('map-import-status').textContent);
  assert.equal(M.active(),false);assert.equal(el('map-import-panel').dataset.area,'false');assert.equal(el('map-import-detect').disabled,true);
- assert.equal(sources.get('puja-map-import').data.features.filter(f=>f.properties.kind==='anchor').length,4);
+ const frame=()=>JSON.stringify(sources.get('puja-map-import').data.features.filter(f=>['anchor','boundary'].includes(f.properties.kind)));
+ const fixedFrame=frame();assert.equal(sources.get('puja-map-import').data.features.filter(f=>f.properties.kind==='anchor').length,4);
  assert.equal(sources.has('puja-map-image-overlay'),false);
  el('map-import-rights').checked=true;el('map-import-file').files=[{size:100,type:'image/png'}];await M.load();
- assert.equal(M.active(),true);assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.ok(sources.has('puja-map-image-overlay'));assert.equal(M.draftLines().length,0);
- assert.equal(M.chooseImageCorners(),true);for(const p of image)M.clickImage({clientX:p[0],clientY:p[1]});
- assert.equal(M.active(),true);assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.equal(M.draftLines().length,0);
- assert.equal(M.useImageEdges(),true);M.togglePoints();assert.equal(el('map-import-detect').disabled,false);await M.detect();assert.ok(M.draftLines().length>=4);
+ assert.equal(M.active(),false);assert.equal(sources.has('puja-map-image-overlay'),false);assert.equal(frame(),fixedFrame);assert.equal(el('map-import-detect').disabled,true);
+ for(const p of image)M.clickImage({clientX:p[0],clientY:p[1]});
+ assert.equal(M.active(),true);assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.ok(sources.has('puja-map-image-overlay'));assert.equal(M.draftLines().length,0);assert.equal(frame(),fixedFrame);
+ assert.deepEqual(lastRectify.points,image);assert.equal(lastRectify.context,false);assert.equal(M.movePoint(0,[23.18105,88.56]),false);assert.equal(frame(),fixedFrame);
+ const pointer=(x,y)=>({pointerId:1,clientX:x,clientY:y,button:0,isPrimary:true,preventDefault(){}});
+ M.sourcePointerDown(pointer(20,20));M.sourcePointerMove(pointer(25,25));M.sourcePointerUp(pointer(25,25));assert.deepEqual(lastRectify.points[0],[25,25]);assert.deepEqual(lastRectify.points[1],[220,20]);assert.equal(frame(),fixedFrame);
+ // The side handle moves both adjacent corners, but not the geographic reference points.
+ M.sourcePointerDown(pointer(122.5,22.5));M.sourcePointerMove(pointer(122.5,28.5));M.sourcePointerUp(pointer(122.5,28.5));assert.deepEqual(lastRectify.points[0],[25,31]);assert.deepEqual(lastRectify.points[1],[220,26]);assert.equal(frame(),fixedFrame);
+ M.togglePoints();assert.equal(el('map-import-detect').disabled,false);await M.detect();assert.ok(M.draftLines().length>=4);assert.equal(frame(),fixedFrame);
+ el('map-import-source').value='Synthetic coordinate fixture';for(const d of M.draftLines()){if(C.validTrace(d.points))assert.equal(M.stageDraft(d.id,patch(d)),true);else M.eraseDraft(d.id,[]);}await M.save();
+ assert.equal(M.draftLines().length,0);assert.equal(frame(),fixedFrame);assert.equal(el('map-import-detect').disabled,true);
  M.close(true);M.open();assert.equal(M.setMethod('manual'),true);
  env.currentAuth.role='user';M.syncAuth();assert.equal(el('map-import-panel').hidden,true);assert.equal(sources.get('puja-map-import').data.features.length,0);assert.equal(sources.has('puja-map-image-overlay'),false);
 });
@@ -147,4 +155,10 @@ test('pasted coordinate pairs accept decimal lat-long and validate clockwise non
  assert.throws(()=>I.parseCoordinate('23, invalid'));assert.throws(()=>I.parseCoordinate('88.56, 23.18'));
  const p=['23.181,88.56','23.181,88.562','23.179,88.562','23.179,88.56'];assert.equal(I.validateCoordinates(p).length,4);assert.throws(()=>I.validateCoordinates([p[0],p[2],p[1],p[3]]));assert.throws(()=>I.validateCoordinates(p.slice().reverse()));
  assert.deepEqual(I.imageEdges(240,200),[[0,0],[239,0],[239,199],[0,199]]);
+});
+
+test('coordinate alignment uses only the selected interior region, not surrounding screenshot pixels',()=>{
+ const w=120,h=100,data=new Uint8ClampedArray(w*h*4),p=[[25,20],[95,20],[95,80],[25,80]],g=[[23.181,88.56],[23.181,88.562],[23.179,88.562],[23.179,88.56]];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set(x>=25&&x<=95&&y>=20&&y<=80?[10,180,70,255]:[245,0,0,255],(y*w+x)*4);
+ const r=I.rectify(data,w,h,p,g,false);let opaque=0;for(let i=0;i<r.data.length;i+=4)if(r.data[i+3]){opaque++;assert.ok(r.data[i]<100,'screenshot margin leaked into selected overlay');}assert.ok(opaque>100);
 });
