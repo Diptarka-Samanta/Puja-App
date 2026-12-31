@@ -5,6 +5,8 @@
 - Renamed all 231 existing catalog images in the consolidated artwork folders without changing their stored IDs or contents.
 - Added 25 landmark and transport marker designs (175 markers total; 256 catalog PNGs).
 - Added dedicated Heritage & Landmarks and Travel & Transport filtering and artwork selection.
+- Corrected the Bankim Chandra Chattopadhyay marker label and filename while retaining stable category and artwork IDs.
+- Stacked the crowd legend and radar badge above the Mapbox attribution, with responsive wrapping for narrow screens.
 - No account database migration is required.
 
 This file records the project's released demo and summarizes the existing web application. Future changes should be listed with their release/date.

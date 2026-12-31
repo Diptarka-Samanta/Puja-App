@@ -252,7 +252,7 @@
     ["png_vidyasagar_statue","Ishwar Chandra Vidyasagar Statue","statue_vidyasagar","landmark","assets/markers/vidyasagar-statue.png",false],
     ["png_nazrul_statue","Kazi Nazrul Islam Statue","statue_nazrul","landmark","assets/markers/nazrul-statue.png",false],
     ["png_historical_figure_statue","Historical Figure Statue (Turban)","statue_historical_figure","landmark","assets/markers/historical-figure-statue.png",false],
-    ["png_traditional_scholar_statue","Traditional Scholar Statue","statue_traditional_scholar","landmark","assets/markers/traditional-scholar-statue.png",false],
+    ["png_traditional_scholar_statue","Bankim Chandra Chattopadhyay Statue","statue_traditional_scholar","landmark","assets/markers/bankim-chandra-chattopadhyay-statue.png",false],
     ["png_patel_statue","Sardar Vallabhbhai Patel Statue","statue_patel","landmark","assets/markers/patel-statue.png",false],
     ["png_shivaji_statue","Chhatrapati Shivaji Maharaj Statue","statue_shivaji","landmark","assets/markers/shivaji-statue.png",false],
     ["png_airport","Airport / Air Terminal","airport","travel","assets/markers/airport.png",false],
@@ -332,3 +332,4 @@
   }
   root.PujaArt=Object.freeze({avatars,tiers,byId,extras,existing,groupColors,marker,glyph,emblem,markerValue,safePhoto,resolveAvatar,pngAvatars,frames,frameById,frameImage,avatarCollection,pngMarkers,markerById,markerDefaults,keys:[...markerById.keys()]});
 })(typeof window!=='undefined'?window:globalThis);
+

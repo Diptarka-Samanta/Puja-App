@@ -90,3 +90,11 @@ test('new landmark and transport designs keep distinct stable categories',()=>{
   assert.equal(PujaArt.markerValue('temple_durga','art:png_durga_temple_alt'),'art:png_durga_temple_alt');
   assert.ok(PujaArt.byId.has('png:b:ad3_08'));
 });
+
+
+test("confirmed Bankim statue retains existing saved marker/category IDs",()=>{
+  const m=PujaArt.markerById.get("png_traditional_scholar_statue");
+  assert.equal(m.category,"statue_traditional_scholar");
+  assert.equal(m.name,"Bankim Chandra Chattopadhyay Statue");
+  assert.equal(m.src,"assets/markers/bankim-chandra-chattopadhyay-statue.png");
+});

@@ -12,7 +12,7 @@ The production artwork is organized by type under `assets/`. Descriptive kebab-c
 
 ## New location marker designs
 
-The names describe illustrated subjects rather than verified physical monuments. Two ambiguous statue illustrations use neutral names pending author confirmation.
+The names describe illustrated subjects rather than verified physical monuments. Bankim Chandra Chattopadhyay's illustration is named as confirmed by the project author. One remaining ambiguous statue illustration uses a neutral name pending confirmation.
 
 | Supplied image | Display name | Category | File |
 |---|---|---|---|
@@ -24,7 +24,7 @@ The names describe illustrated subjects rather than verified physical monuments.
 | `new_r2_c1.png` | Ishwar Chandra Vidyasagar Statue | `statue_vidyasagar` | `vidyasagar-statue.png` |
 | `new_r2_c2.png` | Kazi Nazrul Islam Statue | `statue_nazrul` | `nazrul-statue.png` |
 | `new_r2_c3.png` | Historical Figure Statue (Turban) | `statue_historical_figure` | `historical-figure-statue.png` |
-| `new_r2_c4.png` | Traditional Scholar Statue | `statue_traditional_scholar` | `traditional-scholar-statue.png` |
+| `new_r2_c4.png` | Bankim Chandra Chattopadhyay Statue | `statue_traditional_scholar` | `bankim-chandra-chattopadhyay-statue.png` |
 | `new_r2_c5.png` | Sardar Vallabhbhai Patel Statue | `statue_patel` | `patel-statue.png` |
 | `new_r3_c1.png` | Chhatrapati Shivaji Maharaj Statue | `statue_shivaji` | `shivaji-statue.png` |
 | `new_r3_c2.png` | Airport / Air Terminal | `airport` | `airport.png` |

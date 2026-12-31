@@ -32,7 +32,7 @@
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css" rel="stylesheet" />
 
   <!-- Custom Festive Stylesheet -->
-  <link rel="stylesheet" href="./styles.css?v=23.0" />
+  <link rel="stylesheet" href="./styles.css?v=23.1" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
   <link rel="stylesheet" href="./road-mapper.css?v=1" />
   <link rel="stylesheet" href="./ui-polish.css?v=4" />
@@ -1159,20 +1159,23 @@ body.puja-front-visible #app-container {
         </div>
       </div>
 
-      <!-- Real-Time Radar Coverage & Scale Ratio HUD Badge (Single-line, positioned right of (i) button above crowd legend, auto-fading) -->
-      <div id="map-radar-ratio-badge" class="map-radar-ratio-badge single-line"
-        title="Live Scale Ratio & Real-World Coverage (Fades out when idle)">
-        <span class="ratio-pill-item ratio-pill-scale" id="radar-ratio-val">1:417</span>
-        <span class="ratio-pill-divider">•</span>
-        <span class="ratio-pill-item ratio-pill-measure" id="radar-ratio-radius">ø 13m (r = 6m)</span>
-      </div>
+      <!-- Keep the map HUD above the native attribution and logo, with no overlapping controls. -->
+      <div class="map-bottom-left-hud">
+        <!-- Real-Time Radar Coverage & Scale Ratio HUD Badge (above crowd legend, auto-fading) -->
+        <div id="map-radar-ratio-badge" class="map-radar-ratio-badge single-line"
+          title="Live Scale Ratio & Real-World Coverage (Fades out when idle)">
+          <span class="ratio-pill-item ratio-pill-scale" id="radar-ratio-val">1:417</span>
+          <span class="ratio-pill-divider">•</span>
+          <span class="ratio-pill-item ratio-pill-measure" id="radar-ratio-radius">ø 13m (r = 6m)</span>
+        </div>
 
-      <!-- Bottom-Left Floating Live Crowd Legend -->
-      <div class="map-crowd-legend">
-        <span class="legend-title">● Live Crowd:</span>
-        <span class="legend-item"><span class="legend-dot dot-smooth"></span> Smooth</span>
-        <span class="legend-item"><span class="legend-dot dot-moderate"></span> Moderate</span>
-        <span class="legend-item"><span class="legend-dot dot-packed"></span> Packed</span>
+        <!-- Bottom-Left Floating Live Crowd Legend -->
+        <div class="map-crowd-legend">
+          <span class="legend-title">● Live Crowd:</span>
+          <span class="legend-item"><span class="legend-dot dot-smooth"></span> Smooth</span>
+          <span class="legend-item"><span class="legend-dot dot-moderate"></span> Moderate</span>
+          <span class="legend-item"><span class="legend-dot dot-packed"></span> Packed</span>
+        </div>
       </div>
 
       <!-- Bottom-Right Clean Zoom Controls -->
@@ -3681,7 +3684,7 @@ body.puja-front-visible #app-container {
 
   <!-- Pure Vanilla Application Logic -->
   <script src="./account-config.js"></script>
-  <script src="./puja-art.js?v=5"></script>
+  <script src="./puja-art.js?v=6"></script>
   <script src="./road-core.js?v=1"></script>
   <script src="./app.js?v=32.0"></script>
   <script src="./accounts.js?v=14"></script>
