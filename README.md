@@ -5,6 +5,7 @@
   <p>A community-powered festival map for West Bengal.</p>
 
   <a href="https://diptarka-samanta.github.io/Puja-App/"><img alt="Live website" src="https://img.shields.io/badge/Live%20Demo-Open%20Map-A51E42?style=for-the-badge"></a>
+  <a href="https://diptarka-samanta.github.io/Puja-App/download/"><img alt="Share or download the app" src="https://img.shields.io/badge/Download-Share%20App-A51E42?style=for-the-badge"></a>
   <a href="https://github.com/Diptarka-Samanta/Puja-App/releases/tag/v1.0.0-demo"><img alt="Android demo release" src="https://img.shields.io/badge/Android-v1.0.0--demo-DA942B?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="MIT license for original code" src="https://img.shields.io/badge/License-MIT%20(code)-2E734B?style=for-the-badge"></a>
   <a href="https://github.com/Diptarka-Samanta/Puja-App/actions/workflows/android-release.yml"><img alt="Android build workflow" src="https://github.com/Diptarka-Samanta/Puja-App/actions/workflows/android-release.yml/badge.svg"></a>
@@ -23,6 +24,7 @@ Developed by **Diptarka Samanta** as a B.Tech CSE (AI & ML) final-year project a
 | Platform | Link |
 | --- | --- |
 | Web application | [Open Pandal Hopper](https://diptarka-samanta.github.io/Puja-App/) |
+| Download & share page | [Share Pandal Hopper](https://diptarka-samanta.github.io/Puja-App/download/) |
 | Android APK | [Download the demo APK](https://github.com/Diptarka-Samanta/Puja-App/releases/download/v1.0.0-demo/Pandal-Hopper-v1.0.0-demo.apk) |
 | Releases and checksum | [View release assets](https://github.com/Diptarka-Samanta/Puja-App/releases/tag/v1.0.0-demo) |
 | Android instructions | [Installation and build guide](docs/ANDROID.md) |
