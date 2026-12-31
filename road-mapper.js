@@ -72,21 +72,65 @@
     return out;
   }
   function persistDraft(){if(!edit?.draft||!hasUnsavedAdmin()||!window.PujaMapImport?.saveLocal)return true;const patch={name:$('road-admin-name').value.trim()||edit.base.name,category:$('road-admin-category').value,color:$('road-admin-color').value,width:Number($('road-admin-width').value||0),direction:$('road-admin-direction').value,points:edit.points.map(p=>p.slice()),circles:edit.circles==null?null:edit.circles.map(p=>p.slice())};if(!window.PujaMapImport.saveLocal(edit.base.id,patch)){adminStatus('Keep draft geometry within the aligned area before switching tools.');return false;}edit.base={...edit.base,...patch};edit.dirty=false;return true;}
+  // Move the actual editor, not a duplicate form, into the image workbench.
+  let workbenchHomes=null;
+  function refreshWorkbench(){
+    const panel=$('road-admin-panel'),toolbar=$('road-admin-toolbar'),form=$('road-admin-form'),embedded=!!workbenchHomes;
+    if(!toolbar||!form)return;
+    toolbar.hidden=!embedded&&!edit;
+    if(!embedded)return;
+    panel.hidden=false;panel.dataset.draft='true';form.hidden=false;
+    for(const el of form.querySelectorAll('input,select,button'))el.disabled=!edit;
+    for(const mode of ['bend','ends','eraser'])$('road-mode-'+mode).disabled=!edit;
+    $('road-mode-remove').hidden=false;$('road-verify-selected').hidden=true;
+    $('road-undo-step').disabled=!edit?.history.length;
+    const mode=areaMode!=='pan'?areaMode:edit?editMode:'pan';
+    for(const m of ['pan','bend','ends','pencil','eraser','remove'])$('road-mode-'+m).setAttribute('aria-pressed',String(mode===m));
+    if(!edit){
+      text('road-admin-selected','Select a draft road to edit its details');
+      for(const id of ['name','category','width'])$('road-admin-'+id).value='';
+      text('road-admin-preview','Select a road to smooth, join, or review it.');
+      text('road-mode-tip',mode==='pencil'?'Click to add a circle; drag to draw or redraw roads.':mode==='remove'?'Swipe across any visible draft road to erase it.':'Pan the map, or select a draft road to edit.');
+    }
+    $('road-admin-save').textContent='Save reviewed draft';
+  }
+  function mountWorkbench(enabled){
+    const panel=$('road-admin-panel'),toolbar=$('road-admin-toolbar'),host=$('map-import-editor-host'),tools=$('map-import-toolbar-host');
+    if(!panel?.parentNode||!toolbar?.parentNode||!host?.appendChild||!tools?.appendChild)return false;
+    if(enabled&&admin()){
+      if(!workbenchHomes){
+        workbenchHomes=[panel,toolbar].map(el=>[el,el.parentNode,el.nextSibling]);
+        host.appendChild(panel);tools.appendChild(toolbar);panel.dataset.embedded='true';host.hidden=false;tools.hidden=false;
+        if(!edit)adminStatus('Select any draft road to edit it.');
+      }
+      refreshWorkbench();return true;
+    }
+    if(workbenchHomes){
+      for(const [el,parent,next] of workbenchHomes)parent.insertBefore(el,next?.parentNode===parent?next:null);
+      workbenchHomes=null;delete panel.dataset.embedded;host.hidden=true;tools.hidden=true;
+      for(const el of $('road-admin-form').querySelectorAll('input,select,button'))el.disabled=false;
+      for(const mode of ['bend','ends','eraser'])$('road-mode-'+mode).disabled=false;
+      panel.hidden=!edit; $('road-admin-form').hidden=!edit;
+      $('road-mode-remove').hidden=!edit?.draft; $('road-verify-selected').hidden=!!edit?.draft;
+      refreshWorkbench();
+    }
+    return false;
+  }
   function stopAreaMode(){if(gesture?.kind?.startsWith('area-'))cancelGesture();areaMode='pan';window.PujaMapImport?.modeChanged?.('pan');if(pointerSurface?.style)pointerSurface.style.cursor='';}
   function setAreaMode(mode){if(!admin()||adminBusy||!window.PujaMapImport?.workable?.()||!['pan','pencil','remove'].includes(mode))return false;
     cancelGesture();if(!persistDraft())return false;edit=null;picking=false;areaMode=mode;editMode='pan';window.PujaMapImport.modeChanged(mode);
     $('road-admin-form').hidden=true;$('road-admin-panel').dataset.draft='true';$('road-admin-panel').dataset.editMode='pan';
     adminStatus(mode==='pencil'?'Area pencil active. Draw any visible road or add a new blue line.':mode==='remove'?'Area eraser active. Swipe across any visible draft road.':'Pan the map or select a draft to edit its details.');
-    if(pointerSurface?.style)pointerSurface.style.cursor=mode==='pan'?'':'crosshair';render();window.PujaMapImport.render();return true;}
+    if(pointerSurface?.style)pointerSurface.style.cursor=mode==='pan'?'':'crosshair';refreshWorkbench();render();window.PujaMapImport.render();return true;}
   function setEditMode(mode){
-    if(edit?.draft&&window.PujaMapImport?.workable?.()&&['pencil','remove'].includes(mode)){setAreaMode(mode);return;}
+    if(window.PujaMapImport?.workable?.()&&((edit?.draft&&['pencil','remove'].includes(mode))||(!edit&&['pan','pencil','remove'].includes(mode)))){setAreaMode(mode);return;}
     stopAreaMode();
     if(!['pan','bend','ends','circle','pencil','eraser','remove'].includes(mode)||!admin()||!edit||adminBusy||(mode==='remove'&&!edit.draft))return;
-    cancelGesture();picking=false;editMode=mode;$('road-admin-panel').dataset.editMode=mode;if(mode!=='pan')$('road-admin-panel').scrollTop=0;
+    cancelGesture();picking=false;editMode=mode;$('road-admin-panel').dataset.editMode=mode;if(mode!=='pan'&&!workbenchHomes)$('road-admin-panel').scrollTop=0;
     for(const id of ['pan','bend','ends','circle','pencil','eraser','remove']){const b=$('road-mode-'+id);if(b?.setAttribute)b.setAttribute('aria-pressed',String(id===mode));}
     text('road-mode-tip',{pan:'Drag anywhere to pan the map.',bend:'Drag the highlighted line to bend it gently; drag empty map to pan.',ends:'Drag either large gold endpoint. An endpoint within 1.5 m of another road snaps into place.',circle:'Tap to toggle a circle.',pencil:'Tap the road to add a dot. Drag from any point on the road to another to redraw. Drag off the road to draw a new draft in the area.',eraser:'Swipe or tap small circles to remove them without changing the road.',remove:'Swipe over the selected draft line to erase just that section. Other roads stay intact.'}[mode]);
     if(pointerSurface?.style)pointerSurface.style.cursor=mode==='pan'?'':['circle','pencil','eraser','remove'].includes(mode)?'crosshair':'grab';
-    renderEdit();
+    refreshWorkbench();renderEdit();
   }
   function pointerPoint(e){const bounds=pointerSurface.getBoundingClientRect();return [e.clientX-bounds.left,e.clientY-bounds.top];}
   function geoAt(v){const q=map.unproject(v);return [q.lat,q.lng];}
@@ -361,7 +405,7 @@
     if(window.PujaMapImport?.close()===false)return;closeReport();closeToolboxWindow();switchTab('map');options();$('road-mapper-panel').hidden=true;$('road-admin-panel').hidden=false;
     refreshAdminList();refreshReports();if(typeof id==='string')selectAdmin(id);
   }
-  function closeAdmin(force=false){if(!force&&(adminBusy||(edit?.draft&&window.PujaMapImport?.saveLocal?!persistDraft():hasUnsavedAdmin()&&!confirm('Discard unsaved road changes?'))))return false;stopAreaMode();cancelGesture();editMode='pan';$('road-admin-panel').dataset.editMode='pan';if(pointerSurface?.style)pointerSurface.style.cursor='';edit=null;picking=false;$('road-admin-panel').hidden=true;$('road-admin-panel').dataset.draft='false';$('road-admin-form').hidden=true;$('road-admin-reports').replaceChildren();render();window.PujaMapImport?.render?.();return true;}
+  function closeAdmin(force=false){if(!force&&(adminBusy||(edit?.draft&&window.PujaMapImport?.saveLocal?!persistDraft():hasUnsavedAdmin()&&!confirm('Discard unsaved road changes?'))))return false;stopAreaMode();cancelGesture();editMode='pan';$('road-admin-panel').dataset.editMode='pan';if(pointerSurface?.style)pointerSurface.style.cursor='';edit=null;picking=false;$('road-admin-panel').hidden=true;$('road-admin-panel').dataset.draft='false';$('road-admin-form').hidden=true;$('road-admin-reports').replaceChildren();if(admin())refreshWorkbench();else mountWorkbench(false);render();window.PujaMapImport?.render?.();return true;}
   function refreshAdminList(){
     if(!admin())return;const list=$('road-admin-library');list.replaceChildren();
     const q=$('road-admin-search').value.toLowerCase();
@@ -483,7 +527,7 @@
     const colors=[['#eab308','#b45309','tag-yellow'],['#f97316','#c2410c','tag-orange'],['#ef4444','#991b1b','tag-red']];
     return [c,...routes.slice(0,3).map((x,i)=>({...x,id:i+1,color:colors[i][0],casingColor:colors[i][1],tagClass:colors[i][2],title:'Provider alternative '+(i+1),tag:'PROVIDER ROUTE'}))];
   }
-  window.PujaRoadMapper={sync,syncAuth,render,open,close,startRecording,stopRecording,discard,publish,refreshList,candidate,addCandidate,previewJoin,colorChanged,openAdmin,openDraft,hasDraftEdit,activeDraftId,canPickDraft,closeAdmin,refreshAdminList,selectOnMap,handleMapClick,setEditMode,setAreaMode,stopAreaMode,undoAdminStep,resetAdmin,smoothAdmin,joinAdmin,saveAdmin,verifySelected,refreshReports,openReport,closeReport,submitReport,adminColorChanged(){colorFill('road-admin-color');renderEdit();},categoryChanged(){let c=C.CATEGORIES[$('road-category').value];if(c)$('road-color').value=c.color;colorChanged();},filterChanged(){filter=$('road-filter').value;render();refreshList();},toggle(){shown=$('road-show').checked;render();}};
+  window.PujaRoadMapper={mountWorkbench,sync,syncAuth,render,open,close,startRecording,stopRecording,discard,publish,refreshList,candidate,addCandidate,previewJoin,colorChanged,openAdmin,openDraft,hasDraftEdit,activeDraftId,canPickDraft,closeAdmin,refreshAdminList,selectOnMap,handleMapClick,setEditMode,setAreaMode,stopAreaMode,undoAdminStep,resetAdmin,smoothAdmin,joinAdmin,saveAdmin,verifySelected,refreshReports,openReport,closeReport,submitReport,adminColorChanged(){colorFill('road-admin-color');renderEdit();},categoryChanged(){let c=C.CATEGORIES[$('road-category').value];if(c)$('road-color').value=c.color;colorChanged();},filterChanged(){filter=$('road-filter').value;render();refreshList();},toggle(){shown=$('road-show').checked;render();}};
   // No upload on page close; the remaining leases expire automatically.
   window.addEventListener('pagehide',()=>{cancelGesture();if(session){stopWatch(session);clearInterval(session.timer);session.phase='discarded';session=null;}});
   window.addEventListener('pageshow',()=>{if($('road-start'))ui();});

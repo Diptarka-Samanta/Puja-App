@@ -34,7 +34,7 @@
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=12" />
+  <link rel="stylesheet" href="./road-mapper.css?v=13" />
   <link rel="stylesheet" href="./ui-polish.css?v=5" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
@@ -3675,8 +3675,7 @@ body.puja-front-visible #app-container {
       <div class="road-actions"><button type="button" onclick="PujaRoadMapper.selectOnMap()">Select on map</button><button type="button" onclick="PujaRoadMapper.refreshReports()">Refresh reports</button></div>
       <label>Find road<input type="search" id="road-admin-search" placeholder="Search by name" oninput="PujaRoadMapper.refreshAdminList()"></label>
       <div id="road-admin-library" class="road-admin-library"></div>
-      <form id="road-admin-form" onsubmit="PujaRoadMapper.saveAdmin(event)" hidden>
-        <strong id="road-admin-selected"></strong>
+      <div id="road-admin-toolbar" hidden>
         <div class="road-edit-tools" aria-label="Direct road editing tools">
           <button type="button" id="road-mode-pan" aria-pressed="true" onclick="PujaRoadMapper.setEditMode('pan')">✋ Pan map</button>
           <button type="button" id="road-mode-bend" aria-pressed="false" onclick="PujaRoadMapper.setEditMode('bend')">〰 Bend line</button>
@@ -3687,6 +3686,9 @@ body.puja-front-visible #app-container {
         </div>
         <p class="road-note" id="road-mode-tip" aria-live="polite">Pan the map, or select a direct editing tool.</p>
         <div class="road-actions road-undo-row"><button type="button" id="road-undo-step" onclick="PujaRoadMapper.undoAdminStep()" disabled>Undo last edit</button></div>
+      </div>
+      <form id="road-admin-form" onsubmit="PujaRoadMapper.saveAdmin(event)" hidden>
+        <strong id="road-admin-selected"></strong>
         <label>Road name<input id="road-admin-name" maxlength="80" required></label>
         <label>Road category<select id="road-admin-category" required><option value="">Choose actual road access</option></select></label>
         <div class="road-fields"><label>Road color<span class="road-color-field"><span id="road-admin-color-swatch" class="road-color-swatch" aria-hidden="true"></span><select id="road-admin-color" onchange="PujaRoadMapper.adminColorChanged()"></select></span></label><label>Width (m)<input id="road-admin-width" type="number" min="0" max="100" step="0.1"></label></div>
@@ -3713,6 +3715,8 @@ body.puja-front-visible #app-container {
       <header><div><h3>Map Image → Roads</h3><p>Match four corners to preview road paths.</p></div><button type="button" onclick="PujaMapImport.close()" aria-label="Close map import">✕</button></header>
       <p id="map-import-status" role="status" aria-live="polite"></p>
       <button id="map-import-cancel-pick" type="button" onclick="PujaMapImport.cancelPick()">Cancel map point selection</button>
+      <div id="map-import-preview-dock" hidden></div>
+      <div id="map-import-toolbar-host" hidden></div>
       <div class="map-import-fields">
         <div class="map-import-setup">
         <label>Alignment method<select id="map-import-method" onchange="PujaMapImport.setMethod(this.value)"><option value="manual">Match landmarks manually</option><option value="coordinates">Paste four coordinates</option></select></label>
@@ -3735,7 +3739,7 @@ body.puja-front-visible #app-container {
         </div>
         <div id="map-import-image-view" hidden>
           <div class="map-import-zoombar" aria-label="Uploaded image zoom"><button type="button" onclick="PujaMapImport.zoomImage(-0.5)" aria-label="Zoom out">−</button><button type="button" onclick="PujaMapImport.zoomImage(0)">Fit</button><span id="map-import-zoom-level">100%</span><button type="button" onclick="PujaMapImport.zoomImage(0.5)" aria-label="Zoom in">+</button></div>
-          <div id="map-import-image-scroll" title="Scroll down to zoom in at your pointer; scroll up to zoom out"><canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" onpointerdown="PujaMapImport.sourcePointerDown(event)" onpointermove="PujaMapImport.sourcePointerMove(event)" onpointerup="PujaMapImport.sourcePointerUp(event)" onpointercancel="PujaMapImport.sourcePointerCancel(event)" onlostpointercapture="PujaMapImport.sourcePointerCancel(event)" aria-label="Uploaded map for matching four landmarks"></canvas></div>
+          <div id="map-import-image-scroll" title="Scroll up to zoom in at your pointer; scroll down to zoom out"><canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" onpointerdown="PujaMapImport.sourcePointerDown(event)" onpointermove="PujaMapImport.sourcePointerMove(event)" onpointerup="PujaMapImport.sourcePointerUp(event)" onpointercancel="PujaMapImport.sourcePointerCancel(event)" onlostpointercapture="PujaMapImport.sourcePointerCancel(event)" aria-label="Uploaded map for matching four landmarks"></canvas></div>
         </div>
         <label>Source and license<input id="map-import-source" maxlength="240" placeholder="Own survey / licensed map, attribution"></label>
         <p id="map-import-progress" class="road-note" aria-live="polite">0 / 4 pairs matched</p>
@@ -3762,6 +3766,7 @@ body.puja-front-visible #app-container {
           <div class="road-actions"><button type="button" id="map-import-edit" onclick="PujaMapImport.editSelected()">Edit selected road</button><button type="button" id="map-import-remove" onclick="PujaMapImport.discard()">Remove selected road</button></div>
           <button type="button" onclick="PujaMapImport.mergeTouching()">Merge selected with touching draft</button>
         </div>
+        <div id="map-import-editor-host" hidden></div>
         <div id="map-import-area-actions" class="road-actions">
           <button type="button" id="map-import-area-undo" onclick="PujaMapImport.undoArea()" disabled>Undo area edit</button>
           <button type="button" class="road-primary" id="map-import-save" onclick="PujaMapImport.save()" disabled>Save all reviewed roads</button>
@@ -3788,9 +3793,9 @@ body.puja-front-visible #app-container {
   <script src="./map-measure.js?v=1"></script>
   <script src="./app.js?v=34.1"></script>
   <script src="./accounts.js?v=16"></script>
-  <script src="./road-mapper.js?v=7"></script>
+  <script src="./road-mapper.js?v=8"></script>
   <script src="./road-image-core.js?v=7"></script>
-  <script src="./road-image-import.js?v=9"></script>
+  <script src="./road-image-import.js?v=10"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 

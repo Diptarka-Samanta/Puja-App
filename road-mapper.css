@@ -120,3 +120,43 @@ body:not([data-active-tab="map"]) .map-context-menu,body:not([data-active-tab="m
 /* Coordinate frame stays on the map; the source rectangle is refined in the image viewer. */
 @media(min-width:761px){.map-import-panel[data-method="coordinates"][data-unlocked="true"]{width:min(455px,calc(100vw - 24px));max-height:calc(100dvh - 175px)}}
 .map-import-panel[data-method="coordinates"][data-unlocked="true"] #map-import-source-adjust-note{padding:7px 9px;background:#e6f2f7;border-radius:6px;color:#155571}
+
+/* One admin workbench: pinned uploaded image and drawing controls, scrollable review. */
+#road-admin-toolbar{display:grid;gap:6px;margin:8px 0}
+.map-import-panel[data-workbench="true"]{display:flex;flex-direction:column;gap:6px;width:min(475px,calc(100vw - 24px));max-height:calc(100dvh - 175px);overflow:hidden;scrollbar-gutter:auto;right:18px;left:auto;bottom:90px;padding:12px}
+.map-import-panel[data-workbench="true"]>header,.map-import-panel[data-workbench="true"]>#map-import-status,.map-import-panel[data-workbench="true"]>#map-import-preview-dock,.map-import-panel[data-workbench="true"]>#map-import-toolbar-host{flex-shrink:0}
+.map-import-panel[data-workbench="true"] #map-import-status{margin:0;font-size:12px;line-height:1.25}
+.map-import-panel[data-workbench="true"] #map-import-image-scroll{max-height:min(21dvh,200px);aspect-ratio:auto!important;height:min(21dvh,200px)}
+.map-import-panel[data-workbench="true"] .map-import-zoombar{margin-bottom:4px}
+.map-import-panel[data-workbench="true"] .map-import-zoombar button{min-height:28px;padding:3px 8px}
+.map-import-panel[data-workbench="true"] #map-import-toolbar-host{display:grid;gap:4px}
+.map-import-panel[data-workbench="true"] #road-admin-toolbar{margin:0;gap:4px}
+.map-import-panel[data-workbench="true"] .road-edit-tools{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px}
+.map-import-panel[data-workbench="true"] .road-edit-tools button{min-height:32px;padding:4px;font-size:12px;white-space:normal}
+.map-import-panel[data-workbench="true"] #road-mode-tip{font-size:11px;min-height:0}
+.map-import-panel[data-workbench="true"] .road-undo-row{margin:0}
+.map-import-panel[data-workbench="true"] #road-undo-step{min-height:28px;padding:3px 8px}
+.map-import-panel[data-workbench="true"] #map-import-mode-pan,.map-import-panel[data-workbench="true"] #map-import-mode-pencil,.map-import-panel[data-workbench="true"] #map-import-mode-remove{display:none}
+.map-import-panel[data-workbench="true"] #map-import-drawing-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.map-import-panel[data-workbench="true"] #map-import-drawing-tools .road-edit-tools{display:block;background:none;border:none;padding:0}
+.map-import-panel[data-workbench="true"] #map-import-drawing-tools .map-import-color-key{margin:0;font-size:11px}
+.map-import-panel[data-workbench="true"] .map-import-fields{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;align-content:start;padding:4px 3px 4px 0;scrollbar-gutter:stable}
+.road-admin-panel[data-embedded="true"]{position:static;inset:auto;width:100%;max-height:none!important;padding:0!important;overflow:visible;box-shadow:none;border:0;border-radius:0;scrollbar-gutter:auto}
+.road-admin-panel[data-embedded="true"]>header{display:none}
+.road-admin-panel[data-embedded="true"] #road-admin-form{margin-top:4px;padding-top:8px}
+.map-import-panel[data-workbench="true"] .map-import-fields>#map-import-overlay-controls{order:-5}
+.map-import-panel[data-workbench="true"] .map-import-fields>#map-import-results{order:-4}
+.map-import-panel[data-workbench="true"] .map-import-fields>#map-import-editor-host{order:-3}
+.map-import-panel[data-workbench="true"] .map-import-fields>#map-import-area-actions{order:-2}
+.map-import-panel[data-workbench="true"] .map-import-fields>#map-import-area-note{order:-1}
+@media(max-width:760px){
+ .map-import-panel[data-workbench="true"]{top:auto;bottom:76px;right:8px;left:auto;width:min(440px,calc(100vw - 16px));max-height:58dvh;padding:8px;overflow:auto;display:block}
+ .map-import-panel[data-workbench="true"] #map-import-image-scroll{height:min(16dvh,130px);max-height:min(16dvh,130px)}
+ .map-import-panel[data-workbench="true"] .map-import-fields{overflow:visible}
+ .road-admin-panel[data-embedded="true"] #road-admin-form>label,.road-admin-panel[data-embedded="true"] #road-admin-form>.road-fields{display:grid}
+ .road-admin-panel[data-embedded="true"] .road-admin-auto-tools{display:flex}
+}
+@media(min-width:761px) and (max-height:650px){
+ .map-import-panel[data-workbench="true"]{overflow:auto;display:block}
+ .map-import-panel[data-workbench="true"] .map-import-fields{overflow:visible}
+}

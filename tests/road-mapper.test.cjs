@@ -60,6 +60,17 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   assert.equal(revisions.length,1);assert.equal(revisions[0][1].before.name,value.name);
   await M.verifySelected();assert.equal(db.get(key).verified,true);
   assert.equal([...db.keys()].filter(k=>k.startsWith('community_roads/')).length,1);
+  // The image workbench uses the same toolbar/form and restores their original parents.
+  const move=(parent,node,before=null)=>{if(node.parentNode){const old=node.parentNode.children;old.splice(old.indexOf(node),1);}const n=before?parent.children.indexOf(before):-1;parent.children.splice(n<0?parent.children.length:n,0,node);node.parentNode=parent;};
+  for(const id of ['road-admin-panel','road-admin-toolbar','map-import-editor-host','map-import-toolbar-host','road-admin-form','workbench-test-root']){
+    const node=element(id);node.appendChild=child=>move(node,child);node.insertBefore=(child,before)=>move(node,child,before);node.querySelectorAll=()=>[];node.setAttribute=()=>{};
+    Object.defineProperty(node,'nextSibling',{get(){return node.parentNode?.children[node.parentNode.children.indexOf(node)+1]||null;}});
+  }
+  for(const mode of ['pan','bend','ends','pencil','eraser','remove'])element('road-mode-'+mode).setAttribute=()=>{};
+  const root=element('workbench-test-root'),adminPanel=element('road-admin-panel'),toolbar=element('road-admin-toolbar'),form=element('road-admin-form');
+  root.appendChild(adminPanel);adminPanel.appendChild(toolbar);adminPanel.appendChild(form);
+  assert.equal(M.mountWorkbench(true),true);assert.equal(adminPanel.parentNode,element('map-import-editor-host'));assert.equal(toolbar.parentNode,element('map-import-toolbar-host'));assert.equal(toolbar.hidden,false);assert.equal(form.hidden,false);
+  assert.equal(M.mountWorkbench(false),false);assert.equal(adminPanel.parentNode,root);assert.equal(toolbar.parentNode,adminPanel);assert.equal(adminPanel.children.indexOf(toolbar)<adminPanel.children.indexOf(form),true);
   // Mouse and touch gestures use the same pointer protocol, and do not write until save.
   const handlers=new Map(),source=new Map(),layers=new Map();
   let captured=null,pan=true,zoom=true;

@@ -72,7 +72,7 @@ function zoomImage(delta,anchor){
 function wheelImage(e){
  if(!admin()||!raster||panel().hidden)return;
  e.preventDefault();e.stopPropagation?.();const raw=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?250:1);if(!Number.isFinite(raw)||raw===0)return;
- const factor=Math.exp(Math.max(-200,Math.min(200,raw))*.003);
+ const factor=Math.exp(Math.max(-200,Math.min(200,raw))*-.003);
  zoomImage(imageZoom*(factor-1),e);
 }
 function toggleImage(){if(!admin()||!raster)return;showImage=!showImage;controls();draw();}
@@ -98,12 +98,26 @@ function movePoint(i,p){if(!admin()||!unlocked||busy||method==='coordinates'||!N
  geo=next;syncCoordinates();candidates=shifted;history=[];buildOverlay();populate();status('Alignment adjusted. Review moved roads again; previous erase undo history was cleared.');return true;
  }catch(e){status(e.message);return false;}}
 function togglePoints(){if(!active()||busy)return;if(unlocked){if(method==='coordinates')showImage=false;lockPoints();status('Alignment locked. Select Detect road previews when ready.');return;}unlockPoints();}
-function controls(){const n=geo.length,ready=aligned(),coord=method==='coordinates';
+let layoutHomes=null;
+function syncWorkbench(enabled){
+ const dock=$('map-import-preview-dock'),host=$('map-import-toolbar-host'),image=$('map-import-image-view'),drawing=$('map-import-drawing-tools');
+ if(!dock?.appendChild||!host?.appendChild||!image?.parentNode||!drawing?.parentNode)return false;
+ const mounted=PujaRoadMapper.mountWorkbench?.(enabled)===true;
+ if(mounted&&!layoutHomes){
+  layoutHomes=[image,drawing].map(el=>[el,el.parentNode,el.nextSibling]);
+  dock.appendChild(image);host.appendChild(drawing);dock.hidden=false;
+ }else if(!mounted&&layoutHomes){
+  for(const [el,parent,next] of layoutHomes)parent.insertBefore(el,next?.parentNode===parent?next:null);
+  layoutHomes=null;dock.hidden=true;
+ }
+ panel().dataset.workbench=String(mounted);return mounted;
+}
+function controls(){const n=geo.length,ready=aligned(),coord=method==='coordinates',workbench=syncWorkbench(ready&&!unlocked&&!panel().hidden&&admin());
  $('map-import-method').value=method;$('map-import-coordinate-settings').hidden=!coord;
  $('map-import-drawing-tools').hidden=!ready||unlocked;$('map-import-toggle-generated').textContent=showGenerated?'Hide generated roads':'Show generated roads';$('map-import-toggle-generated').disabled=busy||unlocked;panel().dataset.area=String(ready);panel().dataset.method=method;
  $('map-import-progress').textContent=coord?n+' / 4 coordinates marked · '+points.length+' / 4 image corners':n+' / 4 pairs matched';
  $('map-import-lock').disabled=busy||!ready||coordinatePublished;$('map-import-lock').textContent=unlocked?'Lock points':'Unlock points';panel().dataset.unlocked=String(unlocked);$('map-import-adjust-tools').hidden=!unlocked;$('map-import-side-map').hidden=coord;$('map-import-source-adjust-note').hidden=!coord||!unlocked;$('map-import-manual-adjust-note').hidden=coord;$('map-import-coordinate-options').hidden=!coord||!raster||n!==4||coordinatePublished;
- $('map-import-side-image').setAttribute?.('aria-pressed',String(adjustSide==='image'));$('map-import-side-map').setAttribute?.('aria-pressed',String(adjustSide==='map'));$('map-import-image-view').hidden=!raster||(ready&&!showImage);$('map-import-show-image').hidden=!ready;$('map-import-show-image').textContent=showImage?'Hide uploaded image':'Show uploaded image';publishAvailability();
+ $('map-import-side-image').setAttribute?.('aria-pressed',String(adjustSide==='image'));$('map-import-side-map').setAttribute?.('aria-pressed',String(adjustSide==='map'));$('map-import-image-view').hidden=!raster||(ready&&!showImage&&!workbench);$('map-import-show-image').hidden=!ready||workbench;$('map-import-show-image').textContent=showImage?'Hide uploaded image':'Show uploaded image';publishAvailability();
  $('map-import-detect').disabled=busy||unlocked||!ready||waiting>=0||coordinatePublished;$('map-import-undo').disabled=busy||unlocked||(coord?(!coordinatePicking||!points.length):(!n&&waiting<0));$('map-import-reset').disabled=busy||(!raster&&!n);$('map-import-canvas').style.cursor=coord&&unlocked?'grab':ready?'default':'crosshair';$('map-import-canvas').style.touchAction=coord&&unlocked?'none':'';$('map-import-overlay-controls').hidden=!ready;}
 function invalidate(){PujaRoadMapper.stopAreaMode?.();erasePreview=null;showGenerated=true;candidates=[];imagePaths=[];selected=0;history=[];overlay=null;$('map-import-results').hidden=true;controls();render();draw();}
 function instruction(){const n=geo.length;if(method==='coordinates'){status(n===4?(raster?'Match or adjust the four image corners, then lock.':'Four coordinates marked. Upload the cropped map image.'):'Paste four coordinates and choose Mark four coordinates.');return;}status(n===4?'Four pairs matched. Adjust the shadow image, then lock before detecting roads.':'Click landmark '+(n+1)+' on the uploaded image. Use outer corners in order around the area.');}
