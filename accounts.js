@@ -308,6 +308,8 @@ function applyAdminAvatarBadge(el, isAdmin) {
 function updateAuthUI() {
   window.PujaPresence?.syncAuth();
   window.PujaRoadMapper?.syncAuth();
+  window.PujaMapImport?.syncAuth();
+  if(typeof syncAdminSpotVisibility==='function')syncAdminSpotVisibility();
   const admin=currentAuth.role==='admin';
   const helper=!admin && Boolean(currentAuth.uid) && isPujaHelperEmail(currentAuth.email);
   const roleLabel=admin?'Administrator':helper?'Helper':currentAuth.uid?'Regular User':'Guest';

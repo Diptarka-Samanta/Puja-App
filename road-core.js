@@ -102,6 +102,19 @@
     });
     return validTrace(result)?result:points;
   }
+  // Redraw only the selected span; retain both anchors and every outside vertex.
+  function replaceSection(points,start,end,stroke,locked=[]){
+    const m=measures(points),total=m.at(-1);
+    if(!validTrace(points)||!Number.isFinite(start)||!Number.isFinite(end)||Math.abs(end-start)<2||!stroke.every(valid))return points;
+    let lo=Math.min(start,end),hi=Math.max(start,end);
+    if(lo<0||hi>total+0.01||locked.some(d=>d>lo+0.5&&d<hi-0.5))return points;
+    const a=atMeter(points,m,lo),b=atMeter(points,m,hi);
+    const raw=[a,...(start<end?stroke:stroke.slice().reverse()),b],mid=[a];
+    for(const p of raw.slice(1)){const last=mid.at(-1),d=distance(last,p);if(d<0.15)continue;const n=Math.ceil(d/8);for(let j=1;j<=n;j++)mid.push(last.map((v,k)=>v+(p[k]-v)*j/n));}
+    if(distance(mid.at(-1),b)<0.15)mid[mid.length-1]=b;else mid.push(b);
+    const result=[...points.filter((p,i)=>m[i]<lo-0.001),...mid,...points.filter((p,i)=>m[i]>hi+0.001)];
+    return validTrace(result)?result:points;
+  }
   const MAX_CIRCLES=80;
   function decodeCircles(s){
     if(typeof s!=='string'||s.length>2400)return null;if(s==='')return [];
@@ -169,6 +182,6 @@
     const coords=path.filter((p,i)=>!i||distance(p,path[i-1])>0.05);
     if(coords.length<2)return null;return {coordinates:coords,distanceMeters:D[goal]};
   }
-  root.PujaRoadCore=Object.freeze({CATEGORIES,COLORS,COLOR_NAMES,MAX_POINTS,JOIN_METERS,valid,validTrace,distance,length,cellId,neighborhood,encode,decode,turns,GPSDecision,project,joinEndpoints,smooth,nearestAlong,reshape,decodeCircles,projectCircles,toggleCircle,MAX_CIRCLES,shortest});
+  root.PujaRoadCore=Object.freeze({CATEGORIES,COLORS,COLOR_NAMES,MAX_POINTS,JOIN_METERS,valid,validTrace,distance,length,cellId,neighborhood,encode,decode,turns,GPSDecision,project,joinEndpoints,smooth,nearestAlong,reshape,replaceSection,decodeCircles,projectCircles,toggleCircle,MAX_CIRCLES,shortest});
 })(typeof globalThis!=='undefined'?globalThis:this);
 

@@ -2466,6 +2466,7 @@ function initMap() {
 
   map.on('load', () => {
     window.PujaRoadMapper?.render();
+    window.PujaMapImport?.render();
     setupTrafficLayer();
     if (is3DMode) {
       apply3DEnvironment();
@@ -2482,6 +2483,7 @@ function initMap() {
 
   map.on('style.load', () => {
     window.PujaRoadMapper?.render();
+    window.PujaMapImport?.render();
     setupTrafficLayer();
     if (is3DMode) {
       apply3DEnvironment();
@@ -2507,6 +2509,7 @@ function initMap() {
 
   // Map click handler (Drops manual pin or sets route location via map picker)
   map.on('click', (e) => {
+    if (window.PujaMapImport?.handleMapClick(e)) return;
     if (window.PujaRoadMapper?.handleMapClick(e)) return;
     const latlng = { lat: e.lngLat.lat, lng: e.lngLat.lng };
     if (typeof handleMapPickerClick === 'function' && handleMapPickerClick(latlng)) {
@@ -2925,6 +2928,10 @@ const TILE_KEYS = ['osm', 'hot', 'esri_streets', 'satellite'];
 let currentTileIndex = 0;
 
 let activeMapCategories = new Set(['all']);
+let adminSpotsHidden=false;
+function canHideMapSpots(){return typeof currentAuth!=='undefined'&&currentAuth.role==='admin'&&typeof backend!=='undefined'&&backend?.auth?.currentUser?.emailVerified===true&&(typeof isPujaAdminEmail!=='function'||isPujaAdminEmail(backend.auth.currentUser));}
+function mapSpotsHidden(){return adminSpotsHidden&&canHideMapSpots();}
+function syncAdminSpotVisibility(){if(adminSpotsHidden&&!canHideMapSpots()){adminSpotsHidden=false;activeMapCategories.add('all');currentMapCategoryFilter='all';syncToolboxFilterUI();renderPandalMarkers();}}
 let currentMapCategoryFilter = 'all';
 
 function renderPandalMarkers() {
@@ -2937,6 +2944,8 @@ function renderPandalMarkers() {
   // Update header counter
   const countEl = document.getElementById('header-pandal-count');
   if (countEl) countEl.textContent = pandals.length;
+  document.body.classList.toggle('admin-hide-place-markers',mapSpotsHidden());
+  if(mapSpotsHidden())return;
 
   let displayList = [...pandals];
   if (isFamousFilterActive) {
@@ -3005,9 +3014,11 @@ function renderPandalMarkers() {
 
 function toggleCategoryFilter(cat) {
   if (cat === 'all') {
-    activeMapCategories.clear();
-    activeMapCategories.add('all');
+    const hide=canHideMapSpots()&&activeMapCategories.has('all')&&!adminSpotsHidden;
+    adminSpotsHidden=hide;activeMapCategories.clear();
+    if(!hide)activeMapCategories.add('all');
   } else {
+    adminSpotsHidden=false;
     // If 'all' was active, isolate this category
     if (activeMapCategories.has('all')) {
       activeMapCategories.clear();
@@ -3026,12 +3037,13 @@ function toggleCategoryFilter(cat) {
     }
   }
 
-  currentMapCategoryFilter = activeMapCategories.has('all') ? 'all' : Array.from(activeMapCategories)[0];
+  currentMapCategoryFilter = mapSpotsHidden()?'none':activeMapCategories.has('all') ? 'all' : Array.from(activeMapCategories)[0];
   updateCategoryFilterUI();
   syncToolboxFilterUI();
   renderPandalMarkers();
 
-  if (activeMapCategories.has('all')) {
+  if(mapSpotsHidden()){showToast('Place markers temporarily hidden. Roads remain visible.');}
+  else if (activeMapCategories.has('all')) {
     showToast('🌟 Showing all spots on map');
   } else {
     const labels = Array.from(activeMapCategories).map(c => {
@@ -3058,6 +3070,7 @@ function togglePujaSubcategories(e) {
 }
 
 function selectPujaSubGroup(group, e) {
+  adminSpotsHidden=false;
   if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
   activeMapCategories.clear();
 
@@ -3122,6 +3135,7 @@ function renderActiveFilterChips() {
   const box = document.getElementById('active-filter-chips');
   if (!box) return;
   box.replaceChildren();
+  if(mapSpotsHidden()){const pill=document.createElement('span');pill.className='active-marker-pill';pill.textContent='All place markers hidden (admin)';box.appendChild(pill);return;}
   if (activeMapCategories.has('all') || activeMapCategories.size === 0) {
     const pill = document.createElement('span');
     pill.className = 'active-marker-pill is-all';
@@ -3260,6 +3274,7 @@ function closeToolboxFilterView() {
 function updateToolboxFilterSummary() {
   const summaryEl = document.getElementById('tool-filter-summary');
   if (!summaryEl) return;
+  if(mapSpotsHidden()){summaryEl.textContent='Place markers hidden';return;}
   if (activeMapCategories.has('all') || activeMapCategories.size === 0) {
     summaryEl.textContent = 'All spots showing';
   } else if (activeMapCategories.has('pandal')) {
@@ -3278,7 +3293,8 @@ function updateToolboxFilterSummary() {
 }
 
 function syncToolboxFilterUI() {
-  const isAll = activeMapCategories.has('all');
+  const isAll = activeMapCategories.has('all')&&!mapSpotsHidden();
+  const allHint=document.querySelector('#toolbox-view-filter [data-cat="all"] .filter-card-hint');if(allHint)allHint.textContent=canHideMapSpots()?'Toggle all place markers (admin)':'Show all pandals, food, stalls & carnivals';
   const isParentPandal = activeMapCategories.has('pandal');
   const isAnyPujaSubActive = Array.from(activeMapCategories).some(c => 
     c!=='pandal'&&sacredCategory(c)
@@ -5863,7 +5879,7 @@ function setManualPin(latlng) {
 
   if (tempPinMarker) tempPinMarker.remove();
 
-  const activeCat = selectedPinningPujaType || ((currentMapCategoryFilter && currentMapCategoryFilter !== 'all' && currentMapCategoryFilter !== 'pandal') ? currentMapCategoryFilter : 'pandal_durga');
+  const activeCat = selectedPinningPujaType || ((currentMapCategoryFilter && currentMapCategoryFilter !== 'all' && currentMapCategoryFilter !== 'none' && currentMapCategoryFilter !== 'pandal') ? currentMapCategoryFilter : 'pandal_durga');
   const cfg = MARKER_CATEGORY_CONFIG[activeCat] || MARKER_CATEGORY_CONFIG.pandal_durga;
 
   const pinDisplayHtml = pinArt(activeCat);
@@ -6407,7 +6423,7 @@ async function submitNewPandal(e) {
     closeAddModal(true);
     switchTab('map');
     // A newly saved marker must not be hidden by an active category/famous/crowd filter.
-    activeMapCategories.clear();activeMapCategories.add('all');currentMapCategoryFilter='all';
+    adminSpotsHidden=false;activeMapCategories.clear();activeMapCategories.add('all');currentMapCategoryFilter='all';
     isFamousFilterActive=false;isTrafficFilterActive=false;
     document.getElementById('btn-famous-filter')?.classList.remove('active-famous');
     document.getElementById('btn-traffic-filter')?.classList.remove('active');

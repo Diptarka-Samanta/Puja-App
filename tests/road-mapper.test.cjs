@@ -77,6 +77,13 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   M.setEditMode('ends');fire('pointerdown',180,0);fire('pointermove',210,0);fire('pointerup',210,0);assert.ok(line().at(-1)[0]>88.0002);
   M.setEditMode('circle');const midpoint=line()[Math.floor(line().length/2)],screen=ctx.map.project(midpoint);fire('pointerdown',screen.x,screen.y,'touch');fire('pointerup',screen.x,screen.y,'touch');
   assert.ok(source.get('puja-road-edit-preview').data.features.some(x=>x.properties.kind==='circle'));
+  const controlPoint=source.get('puja-road-edit-preview').data.features.find(x=>x.properties.kind==='circle').geometry.coordinates;
+  const cxy=ctx.map.project(controlPoint),beforeErase=JSON.stringify(line());
+  M.setEditMode('eraser');fire('pointerdown',cxy.x,cxy.y);fire('pointerup',cxy.x,cxy.y);
+  assert.equal(JSON.stringify(line()),beforeErase);
+  assert.equal(source.get('puja-road-edit-preview').data.features.filter(x=>x.properties.kind==='circle').length,0);
+  M.undoAdminStep();
+  assert.ok(source.get('puja-road-edit-preview').data.features.some(x=>x.properties.kind==='circle'));
   assert.equal(JSON.stringify(db.get(key)),original);
   await M.saveAdmin({preventDefault(){}});assert.notEqual(db.get(key).geometry,value.geometry);assert.equal(db.get(key).verified,false);assert.equal(typeof db.get(key).turnMarkers,'string');assert.ok(C.decodeCircles(db.get(key).turnMarkers).length);
   M.setEditMode('ends');const ep=ctx.map.project(line()[0]);fire('pointerdown',ep.x,ep.y);assert.equal(pan,false);fire('pointercancel',ep.x,ep.y);assert.equal(pan,true);
