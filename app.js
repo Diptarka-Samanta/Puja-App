@@ -2507,6 +2507,7 @@ function initMap() {
 
   // Map click handler (Drops manual pin or sets route location via map picker)
   map.on('click', (e) => {
+    if (window.PujaRoadMapper?.handleMapClick(e)) return;
     const latlng = { lat: e.lngLat.lat, lng: e.lngLat.lng };
     if (typeof handleMapPickerClick === 'function' && handleMapPickerClick(latlng)) {
       return;
@@ -10773,4 +10774,5 @@ document.addEventListener('DOMContentLoaded', () => {
   // Ensure default active tab is map and overlays are properly synced
   switchTab('map');
 });
+
 

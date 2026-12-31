@@ -1,8 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 test('GPS drafts, overlapping lease rejection, confirmed publication and admin-only control (mock)', async()=>{
   const nodes=new Map(),db=new Map(),listeners=new Map();let gps;
-  class Element{constructor(){this.children=[];this.options=[];this.value='';this.hidden=false;this.disabled=false;this.checked=true;this.style={};this.textContent='';}append(...x){this.children.push(...x);this.options.push(...x);}replaceChildren(){this.children=[];this.options=[];}}
+  class Element{constructor(){this.children=[];this.options=[];this.dataset={};this.value='';this.hidden=false;this.disabled=false;this.checked=true;this.style={};this.textContent='';}append(...x){this.children.push(...x);this.options.push(...x);}replaceChildren(){this.children=[];this.options=[];}}
   const element=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
+  element('road-admin-panel').hidden=true;element('road-report-panel').hidden=true;
   element('road-category').options.push({value:''});element('road-filter').options.push({value:'all'});element('road-filter').value='all';
   const now=()=>Date.now(),timestamp=n=>({toMillis:()=>n});
   const snap=key=>({exists:()=>db.has(key),data:()=>db.get(key)});
@@ -11,7 +12,8 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
     doc:(_,col,id)=>col+'/'+id,collection:(_,col)=>col,Timestamp:{fromMillis:timestamp},serverTimestamp:()=>timestamp(now()),
     onSnapshot:(col,opts,cb)=>{listeners.set(col,cb);return()=>listeners.delete(col);},
     runTransaction:(_,fn)=>{const result=chain.then(async()=>{const writes=[];const res=await fn({get:async k=>snap(k),set:(k,v)=>writes.push([k,v]),delete:k=>writes.push([k,undefined])});for(const [k,v] of writes)v===undefined?db.delete(k):db.set(k,v);return res;});chain=result.catch(()=>{});return result;},
-    updateDoc:async(k,patch)=>db.set(k,{...db.get(k),...patch}),deleteDoc:async k=>db.delete(k)
+    setDoc:async(k,v)=>db.set(k,v),updateDoc:async(k,patch)=>db.set(k,{...db.get(k),...patch}),deleteDoc:async k=>db.delete(k),
+    query:(col)=>col,where:()=>{},limit:()=>{},getDocs:async col=>({docs:[...db].filter(([k,v])=>k.startsWith(col+'/')&&v.status==='pending').map(([k,v])=>({id:k.split('/')[1],data:()=>v}))})
   }};
   const ctx=vm.createContext({console,window:null,document:{getElementById:element,createElement:()=>new Element()},backend,currentAuth:{role:'user'},map:null,isSimulating:false,isSecureContext:true,navigator:{geolocation:{watchPosition:cb=>{gps=cb;return 1;},clearWatch:()=>{gps=null;}}},crypto:require('node:crypto').webcrypto,confirm:()=>true,requirePujaVerifiedAccount:()=>true,requirePujaAdmin:()=>false,showToast:()=>{},switchTab:()=>{},closeToolboxWindow:()=>{},setInterval:()=>1,clearInterval:()=>{},addEventListener:()=>{},getModeMeta:()=>({speedKmH:4.5,trafficMul:1}),readablePujaError:e=>e.message});
   ctx.window=ctx;
@@ -35,11 +37,42 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   await M.publish({preventDefault(){}});assert.match(element('road-status').textContent,/select a road category/);
   element('road-category').value='cycle';await M.publish({preventDefault(){}});
   const roads=[...db].filter(([k])=>k.startsWith('community_roads/'));
-  assert.equal(roads.length,1);assert.equal(roads[0][1].verified,false);assert.equal(roads[0][1].category,'cycle');
+  assert.equal(roads.length,1);assert.equal(roads[0][1].verified,false);assert.equal(roads[0][1].category,'cycle');assert.equal(roads[0][1].joinNearby,false);
   assert.equal([...db.keys()].filter(k=>k.startsWith('road_recording_locks/')).length,0);
   assert.equal(M.candidate({lat:24,lng:88},{lat:24,lng:88.00018},[],'walk'),null);
   const [key,value]=roads[0];listeners.get('community_roads')({metadata:{fromCache:false,hasPendingWrites:false},docs:[{id:key.split('/')[1],data:()=>({...value,verified:true})}]});
   assert.ok(M.candidate({lat:24,lng:88},{lat:24,lng:88.00018},[],'walk'));
   assert.equal(M.candidate({lat:24,lng:88},{lat:24,lng:88.00018},[],'car'),null);
-  assert.equal(element('road-library').children[0].children.length,1);
+  assert.equal(element('road-library').children[0].children.length,2);
+  assert.equal(element('road-library').children[0].children[1].textContent,'Report');
+  // Normal users can complain but cannot get the admin UI or edit a published road.
+  const roadId=key.split('/')[1];db.set(key,{...value,verified:true});
+  M.openAdmin(roadId);assert.equal(element('road-admin-panel').hidden,true);
+  M.openReport(roadId);element('road-report-kind').value='name';element('road-report-detail').value='Please correct the street name.';
+  await M.submitReport({preventDefault(){}});assert.equal([...db.keys()].filter(k=>k.startsWith('road_reports/')).length,1);
+  assert.equal(db.get(key).name,value.name);
+  ctx.currentAuth.role='admin';ctx.requirePujaAdmin=()=>true;M.syncAuth();assert.equal(element('btn-admin-roads').hidden,false);
+  M.openAdmin(roadId);assert.equal(element('road-admin-form').hidden,false);
+  element('road-admin-name').value='Corrected passage';element('road-admin-color').value=C.COLORS[1];element('road-admin-width').value='3';
+  await M.saveAdmin({preventDefault(){}});assert.equal(db.get(key).name,'Corrected passage');assert.equal(db.get(key).width,3);
+  assert.equal(db.get(key).verified,false);assert.equal(db.get(key).geometry,value.geometry);
+  const revisions=[...db].filter(([k])=>k.startsWith('community_road_revisions/'));
+  assert.equal(revisions.length,1);assert.equal(revisions[0][1].before.name,value.name);
+  await M.verifySelected();assert.equal(db.get(key).verified,true);
+  assert.equal([...db.keys()].filter(k=>k.startsWith('community_roads/')).length,1);
+  ctx.currentAuth.role='user';M.syncAuth();assert.equal(element('road-admin-panel').hidden,true);assert.equal(element('btn-admin-roads').hidden,true);
+
+});
+
+
+test('full draft form, named color swatches, admin tile and opt-in join remain present',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),css=fs.readFileSync(path.join(__dirname,'../road-mapper.css'),'utf8'),js=fs.readFileSync(path.join(__dirname,'../road-mapper.js'),'utf8'),rules=fs.readFileSync(path.join(__dirname,'../firestore.pandals.rules'),'utf8');
+ assert.match(html,/id="road-join" onchange="PujaRoadMapper.previewJoin\(\)"/);
+ assert.doesNotMatch(html,/id="road-join"[^>]*checked/);
+ assert.match(html,/id="road-color-swatch"/);assert.match(js,/opt.textContent=C.COLOR_NAMES\[i\]/);
+ assert.match(css,/\.road-panel\[data-phase="draft"\][^}]*#road-catalog\{display:none\}/);
+ assert.match(html,/id="btn-admin-roads" hidden/);assert.match(html,/PujaRoadMapper.smoothAdmin\(\)/);assert.match(html,/PujaRoadMapper.joinAdmin\(\)/);
+ assert.match(rules,/match \/community_road_revisions\/\{id\}/);
+ assert.match(rules,/match \/road_reports\/\{id\}/);
+ assert.doesNotMatch(js,/deleteDoc\(/);
 });

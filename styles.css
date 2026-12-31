@@ -1687,7 +1687,7 @@ body[data-active-tab="itinerary"] .map-zoom-controls,
    the custom HUD above both and reserve the right edge for zoom/compass. */
 .map-bottom-left-hud {
   position: absolute;
-  bottom: 62px;
+  bottom: 86px;
   left: 12px;
   max-width: calc(100% - 78px);
   z-index: 500;

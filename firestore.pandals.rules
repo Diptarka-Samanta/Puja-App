@@ -84,7 +84,7 @@ service cloud.firestore {
         || (resource.data.status in ['approved','rejected'] && request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rewarded']) && request.resource.data.rewarded == true));
       allow delete: if false;
     }
-    // Separate immutable community road catalog. No changes to pandal or account permissions.
+    // Separate community road catalog. Published roads may be edited only by verified admin; nobody may delete them.
     function roadLeaseOwned(cell, recording) {
       let lease = get(/databases/$(database)/documents/road_recording_locks/$(cell));
       return lease.data.uid == request.auth.uid
@@ -109,11 +109,8 @@ service cloud.firestore {
           (resource.data.uid == request.auth.uid && resource.data.sessionId == request.resource.data.sessionId));
       allow delete: if verified() && resource.data.uid == request.auth.uid;
     }
-    function validNewRoad(id) {
-      let d = request.resource.data;
-      return verified() && id.matches('^[a-f0-9-]{36}$')
-        && d.keys().hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','recordingId','verified','createdAt'])
-        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+    function validRoadFields(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 80
         && d.category in ['foot','cycle','motorcycle','auto','car','heavy']
         && d.color in ['#0d9488','#2563eb','#9333ea','#d97706','#e11d48','#475569','#059669','#db2777','#0891b2','#7c3aed']
         && d.direction in ['both','forward']
@@ -122,16 +119,67 @@ service cloud.firestore {
         && d.geometry.matches('^[-0-9.,;]+$')
         && d.startCell is string && d.startCell.matches('^-?[0-9]{1,6}_-?[0-9]{1,6}$')
         && d.endCell is string && d.endCell.matches('^-?[0-9]{1,6}_-?[0-9]{1,6}$')
+        && (!('joinNearby' in d) || d.joinNearby is bool)
+        && d.verified is bool;
+    }
+    function validNewRoad(id) {
+      let d = request.resource.data;
+      return verified() && id.matches('^[a-f0-9-]{36}$')
+        && d.keys().hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','recordingId','verified','createdAt','joinNearby'])
+        && validRoadFields(d)
         && d.recordingId == id
         && d.verified == false && d.createdAt == request.time
         && roadLeaseOwned(d.startCell, id) && roadLeaseOwned(d.endCell, id);
     }
+    function validAdminRoadEdit() {
+      let d = request.resource.data;
+      let changed = d.diff(resource.data).affectedKeys();
+      return admin() && validRoadFields(d)
+        && changed.hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','verified','joinNearby'])
+        // Geometry/access changes must be unverified until separately reviewed.
+        && (!changed.hasAny(['geometry','startCell','endCell','category','direction','width','joinNearby']) || d.verified == false);
+    }
     match /community_roads/{id} {
       allow read: if true;
       allow create: if validNewRoad(id);
-      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verified'])
-        && request.resource.data.verified is bool;
-      allow delete: if admin();
+      allow update: if admin() && validAdminRoadEdit();
+      allow delete: if false;
+    }
+    // Old versions remain private to the administrator, with no delete operation.
+    match /community_road_revisions/{id} {
+      allow read: if admin();
+      allow create: if admin()
+        && id.matches('^[a-f0-9-]{36}$')
+        && request.resource.data.keys().hasOnly(['roadId','before','editedAt','adminUid'])
+        && request.resource.data.roadId is string
+        && request.resource.data.roadId.matches('^[a-f0-9-]{36}$')
+        && request.resource.data.before == get(/databases/$(database)/documents/community_roads/$(request.resource.data.roadId)).data
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.editedAt == request.time;
+      allow update, delete: if false;
+    }
+    // Complaints are not public; the verified reporter can submit without write
+    // access to the road, and only the administrator can review the complaint.
+    match /road_reports/{id} {
+      allow get: if admin() || (verified() && resource.data.uid == request.auth.uid);
+      allow list: if admin();
+      allow create: if verified() && id.matches('^[a-f0-9-]{36}$')
+        && request.resource.data.keys().hasOnly(['roadId','uid','kind','detail','status','createdAt'])
+        && request.resource.data.roadId is string
+        && request.resource.data.roadId.matches('^[a-f0-9-]{36}$')
+        && exists(/databases/$(database)/documents/community_roads/$(request.resource.data.roadId))
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind in ['geometry','name','color','access','direction','width','other']
+        && request.resource.data.detail is string
+        && request.resource.data.detail.size() >= 5 && request.resource.data.detail.size() <= 600
+        && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time;
+      allow update: if admin()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
+        && request.resource.data.status in ['resolved','dismissed']
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.reviewedBy == request.auth.uid;
+      allow delete: if false;
     }
     // Private voluntary presence: approximate grid cells only; no coordinates, name or email.
     // The authenticated account owns its single current record; only the verified admin may read it.
@@ -155,3 +203,4 @@ service cloud.firestore {
     match /{document=**} { allow read, write: if false; }
   }
 }
+

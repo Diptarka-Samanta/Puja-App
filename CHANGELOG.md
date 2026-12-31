@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — road contributions and administrator editor
+
+- Compact road publication form with named color swatches and opt-in 12 m endpoint joining.
+- Administrator road selection, geometry smoothing/join previews, metadata edits, previous-version snapshots and verification.
+- Private community road complaints and administrator review; published road deletion is disabled.
+- Preserves existing roads and legacy routing, with no Supabase migration. Publish updated Firestore rules separately.
+
 ## Unreleased — artwork organization and landmark markers
 
 - Renamed all 231 existing catalog images in the consolidated artwork folders without changing their stored IDs or contents.

@@ -3,6 +3,8 @@
   'use strict';
   const C=PujaRoadCore, $=id=>document.getElementById(id), LEASE=180000, MAX_CELLS=120;
   let roads=new Map(), unsubscribe=null, session=null, shown=true, cloudReady=false, filter='all', busy=false, catalogVersion=0;
+  let edit=null, picking=false, adminBusy=false, reportRoad=null, reportBusy=false;
+  const admin=()=>typeof currentAuth!=='undefined'&&currentAuth.role==='admin'&&backend?.auth.currentUser?.emailVerified&&(typeof isPujaAdminEmail!=='function'||isPujaAdminEmail(backend.auth.currentUser));
   const text=(id,v)=>{const el=$(id);if(el)el.textContent=v;};
   function status(message){text('road-status',message);}
   const fdoc=(col,id)=>backend.f.doc(backend.pandal,col,id);
@@ -10,21 +12,22 @@
   function active(s){return session===s&&owns(s)&&s.phase==='recording';}
   function parse(id,d){
     if(!d||typeof d.name!=='string'||!Object.hasOwn(C.CATEGORIES,d.category)||!C.COLORS.includes(d.color)||!['both','forward'].includes(d.direction))return null;
-    const points=C.decode(d.geometry);if(!points||C.length(points)<15||C.length(points)>15000||points.some((p,i)=>i&&C.distance(points[i-1],p)>46))return null;
-    return {id,name:d.name.slice(0,80),category:d.category,color:d.color,direction:d.direction,width:Number(d.width)||0,verified:d.verified===true,points};
+    const points=C.decode(d.geometry);if(!C.validTrace(points))return null;
+    return {id,name:d.name.slice(0,80),category:d.category,color:d.color,direction:d.direction,width:Number(d.width)||0,verified:d.verified===true,points,geometry:d.geometry,joinNearby:typeof d.joinNearby==='boolean'?d.joinNearby:undefined};
   }
   const fc=features=>({type:'FeatureCollection',features});
   const feature=(geometry,properties)=>({type:'Feature',geometry,properties});
   function render(){
     if(typeof map==='undefined'||!map||!map.isStyleLoaded())return;
     const lines=[],dots=[];
-    const add=(r,draft=false)=>{
+    const add=(r,draft=false,preview=false)=>{
       const p=r.points.map(p=>[p[1],p[0]]);
-      if(p.length>1)lines.push(feature({type:'LineString',coordinates:p},{color:r.color,label:draft?'Recording':r.name+' · '+C.CATEGORIES[r.category].short,verified:r.verified||draft}));
+      if(p.length>1)lines.push(feature({type:'LineString',coordinates:p},{roadId:r.id||'',color:r.color,label:preview?'Admin preview':draft?'Recording':r.name+' · '+C.CATEGORIES[r.category].short,verified:r.verified||draft}));
       for(const i of C.turns(r.points))dots.push(feature({type:'Point',coordinates:p[i]},{color:r.color}));
     };
     if(shown)for(const road of roads.values())if(filter==='all'||road.category===filter)add(road);
-    if(session?.points.length)add({points:session.points,color:$('road-color')?.value||C.COLORS[0],category:$('road-category')?.value||'foot'},true);
+    if(session?.points.length)add({points:session.joinPreview?.points||session.points,color:$('road-color')?.value||C.COLORS[0],category:$('road-category')?.value||'foot'},true);
+    if(admin()&&edit)add({...edit.base,id:'',points:edit.points,color:'#eab308'},true,true);
     try{
       for(const [id,data] of [['puja-community-roads',fc(lines)],['puja-road-turns',fc(dots)]]){
         const source=map.getSource(id);if(source)source.setData(data);else map.addSource(id,{type:'geojson',data});
@@ -38,7 +41,7 @@
   function refreshList(){
     const list=$('road-library');if(!list)return;list.replaceChildren();
     text('road-count',roads.size+' published roads · '+[...roads.values()].filter(r=>r.verified).length+' verified');
-    const admin=typeof currentAuth!=='undefined'&&currentAuth.role==='admin';
+    const isAdmin=admin();
     const q=($('road-search')?.value||'').toLowerCase();
     for(const road of [...roads.values()].filter(r=>(filter==='all'||r.category===filter)&&r.name.toLowerCase().includes(q)).slice(0,100)){
       const row=document.createElement('div');row.className='road-list-row';
@@ -46,13 +49,12 @@
       const name=document.createElement('strong');name.textContent=road.name;name.style.color=road.color;
       const detail=document.createElement('small');detail.textContent=C.CATEGORIES[road.category].label+' · '+Math.round(C.length(road.points))+' m · '+(road.verified?'Verified':'Awaiting verification')+(road.direction==='forward'?' · One-way':'');
       info.append(name,detail);info.onclick=()=>{switchTab('map');map?.flyTo({center:[road.points[0][1],road.points[0][0]],zoom:17});};row.append(info);
-      if(admin){
-        if(!road.verified){const approve=document.createElement('button');approve.type='button';approve.textContent='Verify';approve.onclick=()=>adminAction(road,'verify');row.append(approve);}
-        const del=document.createElement('button');del.type='button';del.textContent='Delete';del.onclick=()=>adminAction(road,'delete');row.append(del);
-      }
+      if(isAdmin){const manage=button('Edit',()=>openAdmin(road.id));row.append(manage);}
+      else {row.append(button('Report',()=>openReport(road.id)));}
       list.append(row);
     }
     if(!list.children.length){const p=document.createElement('p');p.textContent='No matching roads.';list.append(p);}
+    if(admin()&&!$('road-admin-panel').hidden)refreshAdminList();
   }
   function sync(){
     if(!backend)return;unsubscribe?.();cloudReady=false;
@@ -64,25 +66,56 @@
   }
   function ui(){
     const phase=session?.phase||'idle',recording=phase==='recording',draft=phase==='draft',starting=phase==='starting';
+    const panel=$('road-mapper-panel');if(panel.dataset.phase!==phase&&phase==='draft')panel.scrollTop=0;panel.dataset.phase=phase;
     $('road-start').disabled=!!session||busy||!cloudReady;
     $('road-stop').disabled=!(recording||starting)||busy;
     $('road-discard').hidden=!session; $('road-discard').disabled=busy;
-    $('road-compose').hidden=!draft;$('road-publish').disabled=busy;
+    $('road-compose').hidden=!draft;$('road-publish').disabled=busy;$('road-join').disabled=busy;
     $('road-close').disabled=busy;
     text('road-distance',Math.round(C.length(session?.points||[]))+' m · '+(session?.points.length||0)+' GPS points');
     $('road-progress').hidden=!session;
     $('road-start').textContent=starting?'Acquiring GPS…':'Start marking';
+    colorChanged();
+  }
+  function button(label,handler){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=handler;return b;}
+  function colorFill(id){const el=$(id),swatch=$(id+'-swatch');if(swatch)swatch.style.backgroundColor=C.COLORS.includes(el.value)?el.value:C.COLORS[0];}
+  function colorChanged(){colorFill('road-color');render();}
+  function options(){
+    const cat=$('road-category'),flt=$('road-filter'),col=$('road-color'),adminCat=$('road-admin-category'),adminCol=$('road-admin-color');
+    if(!col.options.length){
+      for(const [id,c] of Object.entries(C.CATEGORIES)){for(const el of [cat,flt,adminCat]){const opt=document.createElement('option');opt.value=id;opt.textContent=c.label;el.append(opt);}}
+      for(const [i,color] of C.COLORS.entries())for(const el of [col,adminCol]){const opt=document.createElement('option');opt.value=color;opt.textContent=C.COLOR_NAMES[i];opt.style.color=color;el.append(opt);}
+      col.value=C.COLORS[0];
+    }
+    colorFill('road-color');colorFill('road-admin-color');
+  }
+  function open(){if(adminBusy||reportBusy||!closeAdmin())return;closeReport();closeToolboxWindow();switchTab('map');options();$('road-mapper-panel').hidden=false;refreshList();ui();if(!session)status(cloudReady?'Ready to record a public road.':'Connecting to road database…');}
+  function close(){if(session){status('Finish or discard your recording before closing Road Mapper.');return;}$('road-mapper-panel').hidden=true;}
+  // The map only supplies nearby actual street geometry rendered at street zoom.
+  // Do not infer a road from a traffic overlay, a building, or an overpass.
+  function mapTargets(points){
+    const targets=[];
+    if(typeof map==='undefined'||!map||!map.isStyleLoaded()||map.getZoom()<14)return targets;
+    try{for(const endpoint of [points[0],points.at(-1)]){
+      const [lat,lng]=endpoint,center=map.project([lng,lat]),near=map.project([lng,lat+0.0002]);
+      const radius=Math.min(1000,Math.max(20,Math.abs(center.y-near.y)+Math.abs(center.x-near.x)));
+      const features=map.queryRenderedFeatures([[center.x-radius,center.y-radius],[center.x+radius,center.y+radius]]);
+      for(const f of features){
+        const d=f.properties||{},g=f.geometry;if((f.sourceLayer||f.layer?.['source-layer'])!=='road'||!g||!['LineString','MultiLineString'].includes(g.type))continue;
+        if(['bridge','tunnel'].includes(d.structure)||['motorway','trunk','construction','rail','ferry','aerialway'].includes(d.class)||['no','private'].includes(d.access))continue;
+        for(const line of g.type==='LineString'?[g.coordinates]:g.coordinates){const pts=line.map(p=>[p[1],p[0]]);if(pts.length>=2&&pts.every(C.valid))targets.push({name:d.name||'Mapped road',points:pts});}
+      }
+    }}catch(err){console.warn('Base road query unavailable:',err);}
+    return targets;
+  }
+  function nearbyTargets(points,ownId,cached=[]){return [...roads.values()].filter(r=>r.id!==ownId).concat(cached,mapTargets(points));}
+  const joinText=joins=>joins.length?joins.map(j=>(j.side==='start'?'Start':'End')+' → '+j.name+' ('+Math.round(j.meters)+' m)').join(' · '):'No nearby road found within 12 m. Endpoints remain unchanged.';
+  function previewJoin(){
+    if(!session||session.phase!=='draft')return;
+    session.joinPreview=$('road-join').checked&&session.points.length>=2?C.joinEndpoints(session.points,nearbyTargets(session.points,undefined,session.startTargets||[])):null;
+    text('road-join-preview',session.joinPreview?joinText(session.joinPreview.joins):'Unchecked: keep the recorded endpoints unchanged.');
     render();
   }
-  function options(){
-    const cat=$('road-category'),flt=$('road-filter'),col=$('road-color');
-    if(cat.options.length>1)return;
-    for(const [id,c] of Object.entries(C.CATEGORIES)){for(const el of [cat,flt]){const opt=document.createElement('option');opt.value=id;opt.textContent=c.label;el.append(opt);}}
-    for(const color of C.COLORS){const opt=document.createElement('option');opt.value=color;opt.textContent=color;opt.style.backgroundColor=color;col.append(opt);}
-    col.value=C.COLORS[0];
-  }
-  function open(){closeToolboxWindow();switchTab('map');options();$('road-mapper-panel').hidden=false;refreshList();ui();if(!session)status(cloudReady?'Ready to record a public road.':'Connecting to road database…');}
-  function close(){if(session){status('Finish or discard your recording before closing Road Mapper.');return;}$('road-mapper-panel').hidden=true;}
   function stopWatch(s){if(s?.watch!==null&&s?.watch!==undefined){navigator.geolocation.clearWatch(s.watch);s.watch=null;}}
   // Transactional area reservation. The 3x3 cell ring prevents neighboring recordings
   // within roughly 100–300m; all visited cells remain reserved until publish/discard.
@@ -119,7 +152,7 @@
         if(!active(s))return;
         const cells=C.neighborhood(p);if(cells.some(id=>!s.cells.has(id)))await reserve(s,cells);
         if(!active(s))return;
-        s.points.push(p);s.lastTime=pos.timestamp;status('Recording · GPS accuracy '+Math.round(accuracy)+' m');ui();
+        s.points.push(p);if(s.points.length===1){s.startTargets=mapTargets([p,p]);if(map?.once)map.once('moveend',()=>{if(session===s&&s.points.length&&s.startTargets.length===0)s.startTargets=mapTargets([p,p]);});}s.lastTime=pos.timestamp;status('Recording · GPS accuracy '+Math.round(accuracy)+' m');ui();
         if(map)map.panTo([p[1],p[0]]);
       }finally{s.processing=false;}
     });
@@ -131,7 +164,7 @@
     if(typeof isSimulating!=='undefined'&&isSimulating){status('Stop simulated location before recording a real road.');return;}
     if(!confirm('Record a real public road using GPS? Only the finished path will be shared publicly. Do not record private property or your home.'))return;
     const s={id:crypto.randomUUID(),uid:backend.auth.currentUser.uid,phase:'starting',points:[],cells:new Set(),queue:Promise.resolve(),watch:null,timer:null,processing:false,lastTime:0,startedAt:Date.now(),draftAt:0};
-    session=s;options();$('road-name').value='';$('road-category').value='';$('road-width').value='';$('road-direction').value='both';$('road-color').value=C.COLORS[0];ui();status('Waiting for an accurate GPS fix…');
+    session=s;options();$('road-name').value='';$('road-category').value='';$('road-width').value='';$('road-direction').value='both';$('road-color').value=C.COLORS[0];$('road-join').checked=false;text('road-join-preview','Unchecked: keep the recorded endpoints unchanged.');ui();status('Waiting for an accurate GPS fix…');
     // A watcher retries inaccurate initial fixes without using simulated app coordinates.
     s.watch=navigator.geolocation.watchPosition(pos=>{
       if(session!==s||!owns(s))return;
@@ -152,13 +185,14 @@
   }
   async function publish(e){
     e.preventDefault();const s=session;if(!s||s.phase!=='draft'||busy||!owns(s))return;
-    const name=$('road-name').value.trim(),category=$('road-category').value,color=$('road-color').value,direction=$('road-direction').value,width=Number($('road-width').value||0),meters=C.length(s.points);
-    if(!name||name.length>80||!Object.hasOwn(C.CATEGORIES,category)||!C.COLORS.includes(color)||!['both','forward'].includes(direction)||!Number.isFinite(width)||width<0||width>100||s.points.length<2||meters<15||meters>15000){status('Enter a name, select a road category, and record at least 15 m.');return;}
+    if($('road-join').checked&&!s.joinPreview)previewJoin();
+    const joinNearby=$('road-join').checked===true,name=$('road-name').value.trim(),category=$('road-category').value,color=$('road-color').value,direction=$('road-direction').value,width=Number($('road-width').value||0),points=joinNearby?(s.joinPreview?.points||s.points):s.points,meters=C.length(points);
+    if(!name||name.length>80||!Object.hasOwn(C.CATEGORIES,category)||!C.COLORS.includes(color)||!['both','forward'].includes(direction)||!Number.isFinite(width)||width<0||width>100||!C.validTrace(points)||meters<15||meters>15000){status('Enter a name, select a road category, and record at least 15 m.');return;}
     busy=true;ui();status('Saving completed road…');
     try{
-      await s.queue;await reserve(s,[]);
+      await s.queue;await reserve(s,[...C.neighborhood(points[0]),...C.neighborhood(points.at(-1))]);
       if(!owns(s)||session!==s)throw Error('Recording session ended.');
-      const f=backend.f,road={name,category,color,direction,width,geometry:C.encode(s.points),startCell:C.cellId(s.points[0]),endCell:C.cellId(s.points.at(-1)),recordingId:s.id,verified:false,createdAt:f.serverTimestamp()};
+      const f=backend.f,road={name,category,color,direction,width,geometry:C.encode(points),startCell:C.cellId(points[0]),endCell:C.cellId(points.at(-1)),recordingId:s.id,joinNearby,verified:false,createdAt:f.serverTimestamp()};
       await f.runTransaction(backend.pandal,async tx=>{
         const refs=[...s.cells].map(id=>fdoc('road_recording_locks',id));const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
         if(snapshots.some(x=>!x.exists()||x.data().uid!==s.uid||x.data().sessionId!==s.id||x.data().expiresAt.toMillis()<=Date.now()))throw Error('The area reservation expired. Reconnect and try again.');
@@ -170,11 +204,110 @@
       await release(s);
     }catch(err){status('Road not confirmed: '+(err.message||'Try again.'));}finally{busy=false;ui();}
   }
-  async function adminAction(r,action){
-    if(!requirePujaAdmin())return;
-    if(!confirm(action==='verify'?'Confirm this is a real, publicly accessible road and its allowed vehicles, direction and connections are correct?':'Permanently delete this community road?'))return;
-    try{const ref=fdoc('community_roads',r.id);if(action==='verify'){await backend.f.updateDoc(ref,{verified:true});roads.set(r.id,{...r,verified:true});}else{await backend.f.deleteDoc(ref);roads.delete(r.id);}render();refreshList();showToast(action==='verify'?'Road verified for navigation.':'Road deleted.');}catch(err){showToast(readablePujaError(err));}
+  function adminStatus(message){text('road-admin-status',message);}
+  function syncAuth(){
+    if($('btn-admin-roads'))$('btn-admin-roads').hidden=!admin();
+    if(!admin()){closeAdmin(true);edit=null;picking=false;text('road-report-count','');}
+    if(!backend?.auth.currentUser)closeReport(true);
+    refreshList();
   }
+  function openAdmin(id){
+    if(!admin()||!requirePujaAdmin()||session||adminBusy){if(session)status('Finish or discard the recording before editing roads.');return;}
+    closeReport();closeToolboxWindow();switchTab('map');options();$('road-mapper-panel').hidden=true;$('road-admin-panel').hidden=false;
+    refreshAdminList();refreshReports();if(typeof id==='string')selectAdmin(id);
+  }
+  function closeAdmin(force=false){if(!force&&(adminBusy||(hasUnsavedAdmin()&&!confirm('Discard unsaved road changes?'))))return false;edit=null;picking=false;$('road-admin-panel').hidden=true;$('road-admin-form').hidden=true;$('road-admin-reports').replaceChildren();render();return true;}
+  function refreshAdminList(){
+    if(!admin())return;const list=$('road-admin-library');list.replaceChildren();
+    const q=$('road-admin-search').value.toLowerCase();
+    for(const r of [...roads.values()].filter(r=>r.name.toLowerCase().includes(q)).slice(0,100)){
+      const row=document.createElement('div');row.className='road-list-row'+(edit?.base.id===r.id?' is-selected':'');
+      const b=button(r.name+' · '+(r.verified?'Verified':'Unverified'),()=>selectAdmin(r.id));b.className='road-locate';b.style.color=r.color;row.append(b);list.append(row);
+    }
+    if(!list.children.length){const p=document.createElement('p');p.textContent='No matching roads.';list.append(p);}
+  }
+  function hasUnsavedAdmin(){const r=edit?.base;return !!r&&(edit.dirty||$('road-admin-name').value.trim()!==r.name||$('road-admin-category').value!==r.category||$('road-admin-color').value!==r.color||Number($('road-admin-width').value||0)!==r.width||$('road-admin-direction').value!==r.direction);}
+  function selectAdmin(id){
+    if(!admin()||adminBusy||!roads.has(id))return;
+    if(hasUnsavedAdmin()&&!confirm('Discard the unsaved road preview and details?'))return;
+    const r=roads.get(id);shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';edit={base:r,points:r.points.map(p=>p.slice()),joinNearby:r.joinNearby,dirty:false};
+    $('road-admin-form').hidden=false;text('road-admin-selected',r.name);$('road-admin-name').value=r.name;$('road-admin-category').value=r.category;$('road-admin-color').value=r.color;$('road-admin-width').value=r.width;$('road-admin-direction').value=r.direction;colorFill('road-admin-color');
+    adminStatus('Selected: '+r.name);text('road-admin-preview','Gold preview; no change is saved yet.');refreshAdminList();render();
+    if(map)map.fitBounds([[Math.min(...r.points.map(p=>p[1])),Math.min(...r.points.map(p=>p[0]))],[Math.max(...r.points.map(p=>p[1])),Math.max(...r.points.map(p=>p[0]))]],{padding:70,maxZoom:18});
+  }
+  function selectOnMap(){if(!admin()||adminBusy)return;shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';render();picking=true;adminStatus('Tap a published road line on the map.');}
+  function handleMapClick(e){
+    if(!picking||!admin())return false;
+    if(!map?.getLayer('puja-community-road-lines'))return true;
+    const p=e.point,selected=map.queryRenderedFeatures([[p.x-8,p.y-8],[p.x+8,p.y+8]],{layers:['puja-community-road-lines']}).find(f=>roads.has(f.properties?.roadId));
+    if(selected){picking=false;selectAdmin(selected.properties.roadId);}else adminStatus('No published road at that point. Tap a colored road line.');
+    return true;
+  }
+  function resetAdmin(){if(admin()&&edit&&!adminBusy){const id=edit.base.id;edit=null;selectAdmin(id);}}
+  function smoothAdmin(){
+    if(!admin()||!edit||adminBusy)return;
+    if(edit.smoothed){text('road-admin-preview','Smoothing already previewed. Undo preview to start again.');return;}edit.smoothed=true;
+    const points=edit.points,protectedIndices=new Set();
+    // Retain both vertices around every other road's nearby endpoint junction.
+    for(const road of roads.values())if(road.id!==edit.base.id)for(const ep of [road.points[0],road.points.at(-1)])for(let i=1;i<points.length;i++)if(C.project(ep,points[i-1],points[i]).d<=1){protectedIndices.add(i-1);protectedIndices.add(i);}
+    const result=C.smooth(points,4,[...protectedIndices]);edit.points=result;edit.dirty ||= result.length!==points.length;
+    text('road-admin-preview',points.length===result.length?'No small detours found. Larger bends retained.':'Preview: '+(points.length-result.length)+' redundant points removed; endpoints and junctions retained.');render();
+  }
+  function joinAdmin(){
+    if(!admin()||!edit||adminBusy)return;const result=C.joinEndpoints(edit.points,nearbyTargets(edit.points,edit.base.id),edit.base.id);
+    if(result.joins.length){edit.points=result.points;edit.joinNearby=true;edit.dirty=true;}text('road-admin-preview',joinText(result.joins));render();
+  }
+  async function saveAdmin(e){
+    e.preventDefault();if(!admin()||!requirePujaAdmin()||!edit||adminBusy)return;
+    const x=edit,r=x.base,name=$('road-admin-name').value.trim(),category=$('road-admin-category').value,color=$('road-admin-color').value,width=Number($('road-admin-width').value||0),direction=$('road-admin-direction').value;
+    if(!name||name.length>80||!Object.hasOwn(C.CATEGORIES,category)||!C.COLORS.includes(color)||!['both','forward'].includes(direction)||!Number.isFinite(width)||width<0||width>100||!C.validTrace(x.points)){adminStatus('Check road details and preview before saving.');return;}
+    const geometry=C.encode(x.points),geometryChanged=geometry!==r.geometry,needsReview=geometryChanged||category!==r.category||direction!==r.direction||width!==r.width||x.joinNearby!==r.joinNearby;
+    const changed=needsReview||name!==r.name||color!==r.color;
+    if(!changed){adminStatus('No changes to save.');return;}
+    if(!confirm('Save these changes to the published road? The previous version is retained. Changed geometry/access requires verification again.'))return;
+    adminBusy=true;adminStatus('Saving road changes…');
+    try{
+      const f=backend.f,ref=fdoc('community_roads',r.id),revision=fdoc('community_road_revisions',crypto.randomUUID());let saved;
+      await f.runTransaction(backend.pandal,async tx=>{
+        const snap=await tx.get(ref),old=snap.data();
+        if(!snap.exists()||!old||['name','category','color','width','direction','geometry','verified','joinNearby'].some(k=>old[k]!==r[k]))throw Error('Road changed since selection. Reopen it before editing.');
+        if(!admin())throw Error('Administrator access ended.');
+        const patch={name,category,color,width,direction,geometry,startCell:C.cellId(x.points[0]),endCell:C.cellId(x.points.at(-1)),verified:needsReview?false:r.verified};
+        if(typeof x.joinNearby==='boolean')patch.joinNearby=x.joinNearby;
+        saved={...old,...patch};
+        tx.set(revision,{roadId:r.id,before:old,editedAt:f.serverTimestamp(),adminUid:backend.auth.currentUser.uid});
+        tx.set(ref,saved);
+      });
+      const updated=parse(r.id,saved);if(updated)roads.set(r.id,updated);edit=null;adminBusy=false;selectAdmin(r.id);refreshList();adminStatus(needsReview?'Saved. Verify the corrected road before routing.':'Road details saved.');
+    }catch(err){adminStatus('Save failed: '+readablePujaError(err));}finally{adminBusy=false;}
+  }
+  async function verifySelected(){
+    if(!admin()||!requirePujaAdmin()||!edit||adminBusy)return;
+    const r=edit.base;if(hasUnsavedAdmin()){adminStatus('Save changes before verifying.');return;}
+    if(!confirm('Confirm this public road, allowed vehicles, direction and connections are correct?'))return;
+    adminBusy=true;
+    try{const f=backend.f,ref=fdoc('community_roads',r.id);await f.runTransaction(backend.pandal,async tx=>{const snap=await tx.get(ref),old=snap.data();if(!snap.exists()||!old||['name','category','color','width','direction','geometry','verified','joinNearby'].some(k=>old[k]!==r[k]))throw Error('Road changed. Select it again.');tx.set(ref,{...old,verified:true});});roads.set(r.id,{...r,verified:true});edit=null;adminBusy=false;selectAdmin(r.id);refreshList();adminStatus('Road verified for navigation.');}catch(err){adminStatus(readablePujaError(err));}finally{adminBusy=false;}
+  }
+  function openReport(id){if(!roads.has(id)||!requirePujaVerifiedAccount())return;reportRoad=roads.get(id);$('road-report-panel').hidden=false;text('road-report-target',reportRoad.name);$('road-report-detail').value='';$('road-report-kind').value='geometry';text('road-report-status','');}
+  function closeReport(force=false){if(reportBusy&&!force)return;reportRoad=null;$('road-report-panel').hidden=true;}
+  async function submitReport(e){
+    e.preventDefault();if(reportBusy||!reportRoad||!requirePujaVerifiedAccount())return;
+    const r=reportRoad,kind=$('road-report-kind').value,detail=$('road-report-detail').value.trim();
+    if(!['geometry','name','color','access','direction','width','other'].includes(kind)||detail.length<5||detail.length>600){text('road-report-status','Enter a correction of 5–600 characters.');return;}
+    reportBusy=true;$('road-report-send').disabled=true;
+    try{const f=backend.f;await f.setDoc(fdoc('road_reports',crypto.randomUUID()),{roadId:r.id,uid:backend.auth.currentUser.uid,kind,detail,status:'pending',createdAt:f.serverTimestamp()});reportBusy=false;closeReport();showToast('Road complaint submitted for admin review.');}catch(err){text('road-report-status',readablePujaError(err));}finally{reportBusy=false;$('road-report-send').disabled=false;}
+  }
+  async function refreshReports(){
+    if(!admin()||$('road-admin-panel').hidden)return;
+    const list=$('road-admin-reports');list.replaceChildren();text('road-report-count','Loading…');
+    try{
+      const f=backend.f,snap=await f.getDocs(f.query(f.collection(backend.pandal,'road_reports'),f.where('status','==','pending'),f.limit(100)));
+      if(!admin()||$('road-admin-panel').hidden)return;
+      text('road-report-count',snap.docs.length+' pending'+(snap.docs.length===100?' (first 100)':''));
+      for(const d of snap.docs){const r=d.data(),row=document.createElement('div');row.className='road-report-row';const title=document.createElement('strong'),detail=document.createElement('p');title.textContent=(roads.get(r.roadId)?.name||'Road unavailable')+' · '+r.kind;detail.textContent=r.detail;row.append(title,detail,button('Open road',()=>selectAdmin(r.roadId)),button('Resolve',()=>resolveReport(d.id,'resolved')),button('Dismiss',()=>resolveReport(d.id,'dismissed')));list.append(row);}
+    }catch(err){text('road-report-count','Unavailable — update Firestore rules');}
+  }
+  async function resolveReport(id,statusValue){if(!admin()||!requirePujaAdmin()||!confirm('Mark this complaint '+statusValue+'?'))return;try{const f=backend.f;await f.updateDoc(fdoc('road_reports',id),{status:statusValue,reviewedAt:f.serverTimestamp(),reviewedBy:backend.auth.currentUser.uid});refreshReports();}catch(err){adminStatus(readablePujaError(err));}}
   function candidate(origin,dest,base,mode){
     const result=C.shortest([origin.lat,origin.lng],[dest.lat,dest.lng],base,[...roads.values()],mode);
     if(!result)return null;const meta=getModeMeta(mode),km=result.distanceMeters/1000,durationMins=Math.max(1,Math.ceil(km/meta.speedKmH*60*meta.trafficMul));
@@ -187,8 +320,9 @@
     const colors=[['#eab308','#b45309','tag-yellow'],['#f97316','#c2410c','tag-orange'],['#ef4444','#991b1b','tag-red']];
     return [c,...routes.slice(0,3).map((x,i)=>({...x,id:i+1,color:colors[i][0],casingColor:colors[i][1],tagClass:colors[i][2],title:'Provider alternative '+(i+1),tag:'PROVIDER ROUTE'}))];
   }
-  window.PujaRoadMapper={sync,render,open,close,startRecording,stopRecording,discard,publish,refreshList,candidate,addCandidate,categoryChanged(){let c=C.CATEGORIES[$('road-category').value];if(c)$('road-color').value=c.color;render();},filterChanged(){filter=$('road-filter').value;render();refreshList();},toggle(){shown=$('road-show').checked;render();}};
+  window.PujaRoadMapper={sync,syncAuth,render,open,close,startRecording,stopRecording,discard,publish,refreshList,candidate,addCandidate,previewJoin,colorChanged,openAdmin,closeAdmin,refreshAdminList,selectOnMap,handleMapClick,resetAdmin,smoothAdmin,joinAdmin,saveAdmin,verifySelected,refreshReports,openReport,closeReport,submitReport,adminColorChanged(){colorFill('road-admin-color');},categoryChanged(){let c=C.CATEGORIES[$('road-category').value];if(c)$('road-color').value=c.color;colorChanged();},filterChanged(){filter=$('road-filter').value;render();refreshList();},toggle(){shown=$('road-show').checked;render();}};
   // No upload on page close; the remaining leases expire automatically.
   window.addEventListener('pagehide',()=>{if(session){stopWatch(session);clearInterval(session.timer);session.phase='discarded';session=null;}});
   window.addEventListener('pageshow',()=>{if($('road-start'))ui();});
 })();
+

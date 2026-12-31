@@ -47,6 +47,39 @@ test('multiple connected recorded roads compose a route',()=>{
 });
 test('road security rules explicitly forbid normal-user edits and deletion',()=>{
  const rules=require('fs').readFileSync(require('path').join(__dirname,'../firestore.pandals.rules'),'utf8');
- assert.match(rules,/match \/community_roads\/\{id\} \{[\s\S]*?allow update: if admin\(\)[\s\S]*?allow delete: if admin\(\)/);
+ assert.match(rules,/match \/community_roads\/\{id\} \{[\s\S]*?allow update: if admin\(\)[\s\S]*?allow delete: if false/);
  assert.match(rules,/d\.verified == false/);assert.match(rules,/roadLeaseOwned\(d\.startCell, id\) && roadLeaseOwned\(d\.endCell, id\)/);
+});
+
+
+test('endpoint joining is bounded to 12 metres, does not mutate targets or raw trace, and joins a segment interior',()=>{
+ const trace=[p(24,88),p(24,88.00015)];
+ const target={id:'nearby',name:'Main Road',points:[p(24.00006,87.9999),p(24.00006,88.001)]};
+ const raw=JSON.stringify(trace),original=JSON.stringify(target);
+ const joined=R.joinEndpoints(trace,[target]);
+ assert.equal(joined.joins.length,2);assert.ok(joined.joins.every(x=>x.meters<12));
+ assert.equal(joined.points.length,4);assert.ok(Math.abs(joined.points[0][0]-24.00006)<1e-8);
+ assert.equal(JSON.stringify(trace),raw);assert.equal(JSON.stringify(target),original);
+ assert.equal(R.joinEndpoints(trace,[target],'nearby').joins.length,0);
+ assert.equal(R.joinEndpoints(trace,[{points:[p(24.001,88),p(24.001,88.001)]}]).joins.length,0);
+ assert.equal(R.joinEndpoints(trace,[{name:'Base street',points:target.points}]).joins.length,2);
+});
+test('local smoothing removes minor zigzags but preserves endpoints, protected junctions and big turns',()=>{
+ const trace=[p(24,88),p(24.000025,88.00008),p(24,88.00016),p(24,88.00024),p(24.0002,88.00024),p(24.0004,88.00024)];
+ const smoothed=R.smooth(trace,4);
+ assert.ok(smoothed.length<trace.length);
+ assert.deepEqual(smoothed[0],trace[0]);assert.deepEqual(smoothed.at(-1),trace.at(-1));
+ assert.ok(smoothed.some(p=>p[0]===trace[3][0]&&p[1]===trace[3][1]));
+ assert.ok(R.smooth(trace,4,[1]).some(p=>p[0]===trace[1][0]&&p[1]===trace[1][1]));
+ assert.ok(R.validTrace(smoothed));
+});
+test('new unjoined roads do not route across a nearby gap; explicitly snapped endpoint joins community interior',()=>{
+ const a=p(24,88),b=p(24,88.001),c=p(24.001,88.0005),gap=p(24.00007,88.0005),junction=p(24,88.0005);
+ const main={id:'main',points:[a,p(24,88.00025),p(24,88.00075),b],verified:true,category:'car',direction:'both',joinNearby:false};
+ const spur={id:'spur',points:[gap,p(24.00035,88.0005),p(24.00065,88.0005),c],verified:true,category:'car',direction:'both',joinNearby:false};
+ assert.equal(R.shortest(a,c,[],[main,spur],'car'),null);
+ const joined=R.joinEndpoints(spur.points,[main],spur.id);
+ assert.equal(joined.joins.length,1);
+ assert.ok(R.shortest(a,c,[],[main,{...spur,points:joined.points,joinNearby:true}],'car'));
+ assert.equal(R.shortest(c,a,[],[main,{...spur,points:[junction,p(24.00035,88.0005),p(24.00065,88.0005),c],direction:'forward',joinNearby:true}],'car'),null);
 });

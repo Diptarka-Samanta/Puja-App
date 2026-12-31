@@ -307,6 +307,7 @@ function applyAdminAvatarBadge(el, isAdmin) {
 }
 function updateAuthUI() {
   window.PujaPresence?.syncAuth();
+  window.PujaRoadMapper?.syncAuth();
   const admin=currentAuth.role==='admin';
   const helper=!admin && Boolean(currentAuth.uid) && isPujaHelperEmail(currentAuth.email);
   const roleLabel=admin?'Administrator':helper?'Helper':currentAuth.uid?'Regular User':'Guest';
@@ -1462,3 +1463,4 @@ async function seedMissingBuiltInSpots(){
   }catch(err){showToast('Sync stopped after '+created+' additions: '+readablePujaError(err));}
   finally{builtInSyncBusy=false;if(button){button.disabled=false;button.textContent='Sync missing built-in locations';}}
 }
+

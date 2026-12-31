@@ -32,7 +32,7 @@ test('crowd legend and radar badge share a responsive HUD above the native map c
  const css=read("styles.css");
  const hud=html.slice(html.indexOf('<div class="map-bottom-left-hud">'),html.indexOf('<!-- Bottom-Right Clean Zoom Controls -->'));
  assert.match(hud,/map-radar-ratio-badge[\s\S]*map-crowd-legend/);
- assert.match(css,/\.map-bottom-left-hud\s*\{[^}]*bottom: 62px;[^}]*max-width: calc\(100% - 78px\);[^}]*flex-direction: column;/);
+ assert.match(css,/\.map-bottom-left-hud\s*\{[^}]*bottom: 86px;[^}]*max-width: calc\(100% - 78px\);[^}]*flex-direction: column;/);
  assert.match(css,/\.map-crowd-legend\s*\{[^}]*max-width: 100%;[^}]*flex-wrap: wrap;/);
  assert.doesNotMatch(css,/max-width: calc\(50vw - 38px\)/);
  assert.match(css,/\.map-radar-ratio-badge\s*\{[^}]*position: relative;/);

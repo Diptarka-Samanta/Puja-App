@@ -32,9 +32,9 @@
   <link href="https://api.mapbox.com/mapbox-gl-js/v3.4.0/mapbox-gl.css" rel="stylesheet" />
 
   <!-- Custom Festive Stylesheet -->
-  <link rel="stylesheet" href="./styles.css?v=23.1" />
+  <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=1" />
+  <link rel="stylesheet" href="./road-mapper.css?v=2" />
   <link rel="stylesheet" href="./ui-polish.css?v=4" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
@@ -809,6 +809,11 @@ body.puja-front-visible #app-container {
                   <div class="tile-icon-box icon-red">✅</div>
                   <div class="tile-text"><span class="tile-title">Moderation</span><span class="tile-desc">Review
                       contributions</span></div>
+                </button>
+
+                <button type="button" class="tool-tile tile-square tile-admin" id="btn-admin-roads" hidden onclick="PujaRoadMapper.openAdmin()">
+                  <div class="tile-icon-box icon-emerald">🛠️</div>
+                  <div class="tile-content"><span class="tile-title">Road Editor</span><span class="tile-desc">Smooth, join &amp; review roads</span></div>
                 </button>
 
                 <!-- 5. Change Map Style & 3D -->
@@ -3652,18 +3657,18 @@ body.puja-front-visible #app-container {
         <label>Road category (required)<select id="road-category" required onchange="PujaRoadMapper.categoryChanged()">
             <option value="">Select who may use the road</option>
           </select></label>
-        <div class="road-fields"><label>Road color<select id="road-color"
-              onchange="PujaRoadMapper.render()"></select></label><label>Width in metres (optional)<input type="number"
+        <div class="road-fields"><label>Road color<span class="road-color-field"><span id="road-color-swatch" class="road-color-swatch" aria-hidden="true"></span><select id="road-color" onchange="PujaRoadMapper.colorChanged()"></select></span></label><label>Width in metres (optional)<input type="number"
               id="road-width" min="0" max="100" step="0.1" placeholder="Unknown"></label></div>
         <label>Direction<select id="road-direction">
             <option value="both">Both directions</option>
             <option value="forward">One-way in recorded direction</option>
           </select></label>
-        <p class="road-note">Publishing shares the road geometry publicly. An administrator verifies access before
-          navigation uses it.</p>
+        <label class="road-join-check"><input type="checkbox" id="road-join" onchange="PujaRoadMapper.previewJoin()"> <span>Join endpoints to the nearest road within 12 m (same-level junctions only)</span></label>
+        <p class="road-note" id="road-join-preview" aria-live="polite">Unchecked: keep the recorded endpoints unchanged.</p>
+        <p class="road-note">Public geometry · Admin verification required before routing.</p>
         <button type="submit" id="road-publish">Publish completed road</button>
       </form>
-      <details class="road-catalog">
+      <details class="road-catalog" id="road-catalog">
         <summary>Community roads <span id="road-count"></span></summary>
         <label class="road-checkbox"><input type="checkbox" id="road-show" checked onchange="PujaRoadMapper.toggle()">
           Show roads on map</label><label>Filter by category<select id="road-filter"
@@ -3675,6 +3680,28 @@ body.puja-front-visible #app-container {
         <div id="road-library"></div>
       </details>
     </section>
+    <section id="road-admin-panel" class="road-panel road-admin-panel" aria-label="Admin Road Editor" hidden>
+      <header><div><h3>Road Editor</h3><p>Select a published road to inspect or edit.</p></div><button type="button" onclick="PujaRoadMapper.closeAdmin()" aria-label="Close Road Editor">✕</button></header>
+      <p id="road-admin-status" role="status" aria-live="polite">Pick a road to begin.</p>
+      <div class="road-actions"><button type="button" onclick="PujaRoadMapper.selectOnMap()">Select on map</button><button type="button" onclick="PujaRoadMapper.refreshReports()">Refresh reports</button></div>
+      <label>Find road<input type="search" id="road-admin-search" placeholder="Search by name" oninput="PujaRoadMapper.refreshAdminList()"></label>
+      <div id="road-admin-library" class="road-admin-library"></div>
+      <form id="road-admin-form" onsubmit="PujaRoadMapper.saveAdmin(event)" hidden>
+        <strong id="road-admin-selected"></strong>
+        <label>Road name<input id="road-admin-name" maxlength="80" required></label>
+        <label>Road category<select id="road-admin-category" required></select></label>
+        <div class="road-fields"><label>Road color<span class="road-color-field"><span id="road-admin-color-swatch" class="road-color-swatch" aria-hidden="true"></span><select id="road-admin-color" onchange="PujaRoadMapper.adminColorChanged()"></select></span></label><label>Width (m)<input id="road-admin-width" type="number" min="0" max="100" step="0.1"></label></div>
+        <label>Direction<select id="road-admin-direction"><option value="both">Both directions</option><option value="forward">One-way in recorded direction</option></select></label>
+        <div class="road-actions"><button type="button" onclick="PujaRoadMapper.smoothAdmin()">Smooth tiny turns</button><button type="button" onclick="PujaRoadMapper.joinAdmin()">Join nearby roads</button><button type="button" onclick="PujaRoadMapper.resetAdmin()">Undo preview</button></div>
+        <p id="road-admin-preview" class="road-note" aria-live="polite">Preview in gold. The saved road is not changed until you save.</p>
+        <button type="submit" class="road-primary">Save road changes</button><button type="button" onclick="PujaRoadMapper.verifySelected()">Verify selected road</button>
+      </form>
+      <details class="road-catalog"><summary>Community road complaints <span id="road-report-count"></span></summary><div id="road-admin-reports"></div></details>
+    </section>
+    <section id="road-report-panel" class="road-panel road-report-panel" aria-label="Report a road" hidden>
+      <header><div><h3>Report road information</h3><p id="road-report-target"></p></div><button type="button" onclick="PujaRoadMapper.closeReport()" aria-label="Close report">✕</button></header>
+      <form onsubmit="PujaRoadMapper.submitReport(event)"><label>What is incorrect?<select id="road-report-kind" required><option value="geometry">Road shape or connection</option><option value="name">Name</option><option value="color">Color</option><option value="access">Access or road category</option><option value="direction">Direction</option><option value="width">Width</option><option value="other">Other information</option></select></label><label>Describe the correction<textarea id="road-report-detail" maxlength="600" required rows="3" placeholder="Explain what needs to change"></textarea></label><p class="road-note">Only the administrator can review and edit a published road.</p><button type="submit" id="road-report-send" class="road-primary">Submit complaint</button><p id="road-report-status" role="status" aria-live="polite"></p></form>
+    </section>
   </div>
 
   <!-- Mapbox GL JS (CDN) -->
@@ -3685,10 +3712,10 @@ body.puja-front-visible #app-container {
   <!-- Pure Vanilla Application Logic -->
   <script src="./account-config.js"></script>
   <script src="./puja-art.js?v=6"></script>
-  <script src="./road-core.js?v=1"></script>
-  <script src="./app.js?v=32.0"></script>
-  <script src="./accounts.js?v=14"></script>
-  <script src="./road-mapper.js?v=1"></script>
+  <script src="./road-core.js?v=2"></script>
+  <script src="./app.js?v=33.0"></script>
+  <script src="./accounts.js?v=15"></script>
+  <script src="./road-mapper.js?v=2"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 
