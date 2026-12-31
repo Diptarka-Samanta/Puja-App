@@ -85,11 +85,6 @@ button:focus-visible,[role=button]:focus-visible,select:focus-visible,input:focu
 .puja-frame-tile-preview {width:100%;display:grid;place-items:center;}
 .puja-frame-tile-preview .puja-avatar-composite {--portrait-size:64px;max-width:100%;}
 .puja-header-profile.icon-only .puja-avatar-composite {overflow:visible!important;}
-@media(max-width:820px) and (orientation:portrait) {
-  /* Exact supplied portrait artwork, with no crop or stretch. */
-  #puja-landing.puja-landing-bloom {background:#060f28 url('./assets/landing-mobile.webp') center center / contain no-repeat!important;}
-  #trinetra-dock {--trinetra-scale:.75;bottom:max(90px,calc(env(safe-area-inset-bottom,0px) + 80px));}
-}
 @media(max-width:600px) {
   #main-navbar {gap:5px!important;}
   #main-navbar .nav-brand {min-width:0;flex:1;}
@@ -231,4 +226,74 @@ button:focus-visible,[role=button]:focus-visible,select:focus-visible,input:focu
 }
 @media(prefers-reduced-motion:reduce) {
   #view-finder .btn-find-routes[aria-busy=true] svg {animation:none;}
+}
+
+/* Restore the original plus-shaped action, keep the new location label. */
+#bottom-navigation .fab-circle {
+  background:linear-gradient(180deg,#ea580c 0%,#ef4444 55%,#dc2626 100%)!important;
+  border:3.5px solid #fff!important;
+  box-shadow:0 8px 22px #dc26264d,0 2px 8px #0002!important;
+}
+#bottom-navigation .fab-plus-svg {width:28px;height:28px;}
+#bottom-navigation .nav-icon-illustrated {display:grid;place-items:center;line-height:1;}
+#bottom-navigation .nav-icon-illustrated svg {width:29px;height:29px;}
+#bottom-navigation .bottom-nav-item.active .nav-icon-illustrated {transform:scale(1.07);}
+/* One persistent map instruction instead of stacked banner and duplicate toast. */
+#pinning-active-banner {
+  max-width:460px!important;padding:9px 12px!important;
+  background:linear-gradient(135deg,#321b2e,#171f35)!important;
+  border:1px solid #e7bb65!important;border-radius:15px!important;
+  box-shadow:0 6px 22px #19121f50!important;
+}
+#pinning-active-banner .pinning-header-row {gap:10px;}
+#pinning-active-banner .pinning-header-left {gap:8px;}
+#pinning-active-banner .pinning-banner-icon {flex:none;font-size:18px;}
+#pinning-active-banner .pinning-title {
+  font-size:14px!important;white-space:normal;line-height:1.25;text-overflow:clip;
+  overflow:visible;
+}
+#pinning-active-banner .btn-exit-pinning {
+  flex:none;min-height:40px;padding:8px 14px!important;background:#fff7e8!important;
+  border:1px solid #edc78a!important;color:#922b43!important;font:inherit;font-size:13px!important;font-weight:750;
+}
+@media(max-width:600px) {
+  #pinning-active-banner {max-width:none!important;}
+}
+/* Text is web content, not baked into the wallpaper, so it scales independently. */
+.puja-mobile-hero-copy {display:none;}
+@media(max-width:820px) and (orientation:portrait) {
+  #puja-landing.puja-landing-bloom {
+    background:#09142f url('./assets/landing-mobile-immersive.webp') center center / cover no-repeat!important;
+    min-height:100svh!important;height:100dvh!important;
+  }
+  #puja-landing.puja-landing-bloom::before {
+    content:""!important;display:block!important;position:absolute;inset:0;
+    background:linear-gradient(180deg,#07122b44 0%,transparent 45%,transparent 75%,#080d2255 100%)!important;
+    pointer-events:none;z-index:0;
+  }
+  .puja-mobile-hero-copy {
+    display:block;position:absolute;z-index:2;top:max(17dvh,calc(env(safe-area-inset-top,0px) + 24px));
+    left:8%;right:8%;text-align:center;color:#fff6df;pointer-events:none;
+    text-shadow:0 2px 8px #020b1b,0 1px 2px #020b1b;
+  }
+  .puja-mobile-hero-copy h1 {
+    margin:0;font-family:'Cinzel',Georgia,serif;font-size:clamp(32px,10vw,68px);
+    font-weight:800;line-height:1.05;letter-spacing:-.035em;color:#ffdc8b;
+    text-shadow:0 2px 0 #794013,0 4px 18px #0008;
+  }
+  .puja-mobile-tagline {
+    margin:12px 0 7px;font-family:'Outfit',sans-serif;font-weight:700;font-size:clamp(11px,3.2vw,17px);
+    line-height:1.4;
+  }
+  .puja-mobile-tagline span {color:#ffca55;}
+  .puja-mobile-description {
+    font:500 clamp(11px,3vw,16px)/1.4 'Outfit',sans-serif;max-width:350px;margin:0 auto;
+  }
+  #puja-landing:has(#puja-front-auth:not([hidden])) .puja-mobile-hero-copy {display:none;}
+  #trinetra-dock {--trinetra-scale:.75;bottom:max(91px,calc(env(safe-area-inset-bottom,0px) + 85px));}
+}
+@media(max-width:820px) and (orientation:portrait) and (max-height:650px) {
+  .puja-mobile-hero-copy {top:max(12dvh,calc(env(safe-area-inset-top,0px) + 12px));}
+  .puja-mobile-hero-copy h1 {font-size:clamp(28px,8vw,48px);}
+  #trinetra-dock {--trinetra-scale:.63;bottom:max(75px,calc(env(safe-area-inset-bottom,0px) + 68px));}
 }

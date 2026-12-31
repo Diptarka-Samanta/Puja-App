@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="./styles.css?v=23.0" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
   <link rel="stylesheet" href="./road-mapper.css?v=1" />
-  <link rel="stylesheet" href="./ui-polish.css?v=2" />
+  <link rel="stylesheet" href="./ui-polish.css?v=3" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
 /* Screen state must override decorative landing display: block !important. */
@@ -463,6 +463,11 @@ body.puja-front-visible #app-container {
 
 <body data-active-tab="map" class="puja-front-visible">
   <main id="puja-landing" class="puja-landing puja-landing-bloom">
+    <div class="puja-mobile-hero-copy">
+      <h1>Pandal Hopper</h1>
+      <p class="puja-mobile-tagline">Explore <span>•</span> Navigate <span>•</span> Mark <span>•</span> Share</p>
+      <p class="puja-mobile-description">Discover pandals, plan your route and celebrate the spirit of Bengal.</p>
+    </div>
     <div id="trinetra-dock" class="trinetra-dock" aria-label="Pandal Hopper entry menu">
       <div class="trinetra-rays" aria-hidden="true"></div>
 
@@ -1171,14 +1176,11 @@ body.puja-front-visible #app-container {
       </div>
 
       <!-- Pinning Mode Floating Action Bar (clean single-row: title + Cancel only) -->
-      <div id="pinning-active-banner">
+      <div id="pinning-active-banner" aria-label="Location pinning">
         <div class="pinning-header-row">
           <div class="pinning-header-left">
-            <span style="font-size:16px; animation:bounce 1s infinite; flex-shrink:0;">📍</span>
-            <div style="min-width:0; overflow:hidden;">
-              <strong class="pinning-title">Drop Pin on Map</strong>
-              <span class="pinning-subtitle">Tap anywhere on map to place pin</span>
-            </div>
+            <span class="pinning-banner-icon" aria-hidden="true">📍</span>
+            <strong class="pinning-title" role="status">Drop Pin on Map</strong>
           </div>
           <button type="button" onclick="cancelPinningMode()" class="btn-exit-pinning" title="Cancel pin mode">
             ✕ Cancel
@@ -2024,7 +2026,7 @@ body.puja-front-visible #app-container {
       </button>
 
       <button class="bottom-nav-item" data-tab="explore" onclick="switchTab('explore')">
-        <span class="nav-icon">☰</span>
+        <span class="nav-icon nav-icon-illustrated"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="2" y="3" width="28" height="26" rx="8" fill="#fce9cc"/><path d="M5 14 14 7l9 7v9H5z" fill="#d88731" stroke="#964729" stroke-width="1.2" stroke-linejoin="round"/><path d="M4 14 14 6l10 8" fill="none" stroke="#b5283d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 23v-6h6v6" fill="#fff6d7"/><circle cx="22" cy="20" r="6" fill="#9de3d4" stroke="#18746b" stroke-width="2"/><path d="m26 24 4 4" stroke="#18746b" stroke-width="3" stroke-linecap="round"/></svg></span>
         <span class="nav-label">Explore</span>
       </button>
 
@@ -2033,7 +2035,7 @@ body.puja-front-visible #app-container {
         <div class="fab-circle">
           <svg class="fab-plus-svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
             xmlns="http://www.w3.org/2000/svg">
-            <path d="M12 22s8-7.5 8-13a8 8 0 0 0-16 0c0 5.5 8 13 8 13Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 6v6M9 9h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="9" stroke="#ffffff" stroke-width="2.3" /><path d="M12 7.5V16.5M7.5 12H16.5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </div>
         <span class="fab-label">Pin the Location</span>
@@ -2045,7 +2047,7 @@ body.puja-front-visible #app-container {
       </button>
 
       <button class="bottom-nav-item" data-tab="itinerary" onclick="switchTab('itinerary')">
-        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 6 3 3 5-6"/></svg></span>
+        <span class="nav-icon nav-icon-illustrated"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="4" y="6" width="24" height="23" rx="5" fill="#fff3d8" stroke="#b87435" stroke-width="1.5"/><path d="M4 11a5 5 0 0 1 5-5h14a5 5 0 0 1 5 5v2H4z" fill="#b82549"/><path d="M10 4v5m12-5v5" stroke="#f1ad49" stroke-width="3" stroke-linecap="round"/><path d="m16 15 2.1 4.1 4.5.6-3.3 3.2.8 4.5-4.1-2.1-4.1 2.1.8-4.5-3.3-3.2 4.5-.6z" fill="#e9ad3e" stroke="#ad6b28" stroke-width=".7" stroke-linejoin="round"/></svg></span>
         <span class="nav-label">Next Visit</span>
       </button>
     </nav>
@@ -3658,7 +3660,7 @@ body.puja-front-visible #app-container {
   <script src="./account-config.js"></script>
   <script src="./puja-art.js?v=4"></script>
   <script src="./road-core.js?v=1"></script>
-  <script src="./app.js?v=29.0"></script>
+  <script src="./app.js?v=30.0"></script>
   <script src="./accounts.js?v=13"></script>
   <script src="./road-mapper.js?v=1"></script>
 </body>

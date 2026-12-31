@@ -5840,7 +5840,7 @@ function startPinningMode(preferredCat = null) {
   setPinningSelectedPuja(preferredCat || selectedPinningPujaType || 'pandal_durga');
   const banner = document.getElementById('pinning-active-banner');
   if (banner) banner.style.display = 'flex';
-  showToast('📍 Tap anywhere on the map to place a pin');
+  // The persistent Drop Pin on Map banner already gives this instruction.
 }
 
 function setManualPin(latlng) {

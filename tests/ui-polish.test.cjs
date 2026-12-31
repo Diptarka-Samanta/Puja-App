@@ -10,7 +10,7 @@ test('toolbar has independent native buttons, one event handler each, and no dup
 });
 test('location button and date-independent itinerary icon are present',()=>{
  assert.match(html,/title="Pin the Location"/);
- assert.match(html,/data-tab="itinerary"[^>]*>\s*<span class="nav-icon"><svg/);
+ assert.match(html,/data-tab="itinerary"[^>]*>\s*<span class="nav-icon nav-icon-illustrated"><svg/);
  assert.match(html,/class="pin-form-actions"/);
  assert.match(html,/type="submit" id="btn-save-pin-spot"/);
  assert.match(css,/\.btn-festive\s*\{[^}]*background:/);
@@ -18,10 +18,10 @@ test('location button and date-independent itinerary icon are present',()=>{
 });
 test('portrait artwork exists and hidden screens remain unaffected',()=>{
  assert.match(css,/orientation:portrait/);
- assert.match(css,/landing-mobile\.webp[^}]*contain/);
- const img=fs.readFileSync(path.join(__dirname,'../assets/landing-mobile.webp'));
+ assert.match(css,/landing-mobile-immersive\.webp[^}]*cover/);
+ const img=fs.readFileSync(path.join(__dirname,'../assets/landing-mobile-immersive.webp'));
  assert.equal(img.subarray(0,4).toString(),'RIFF');assert.equal(img.subarray(8,12).toString(),'WEBP');
- assert.doesNotMatch(css,/puja-landing[^{}]*\{[^}]*display:/);
+ assert.doesNotMatch(css,/#puja-landing\.puja-landing-bloom\s*\{[^}]*display:/);
 });
 test('mobile frames use a responsive grid and nested portrait sizes',()=>{
  assert.match(css,/#profile-frame-options,#profile-avatar-options\s*\{[^}]*repeat\(3,minmax\(0,1fr\)\)/);

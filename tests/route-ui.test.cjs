@@ -4,8 +4,8 @@ const html=read('index.html'),css=read('ui-polish.css'),js=read('app.js');
 test('route buttons, styling, cache versions and responsive grid are present',()=>{
  for(const id of ['loc-a-display','loc-b-display','matrix-loc-a-display'])assert.match(html,new RegExp('<button[^>]*id="'+id+'"[^>]*onclick='));
  assert.match(html,/id="route-find-label">Find Low-Traffic Routes &amp; Stops/);
- assert.match(html,/ui-polish\.css\?v=2/);
- assert.match(html,/app\.js\?v=29\.0/);
+ assert.match(html,/ui-polish\.css\?v=3/);
+ assert.match(html,/app\.js\?v=30\.0/);
  assert.match(css,/#view-finder \.btn-find-routes\s*\{width:100%/);
  assert.match(css,/#view-finder \.route-mode-chips\s*\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
  assert.match(js,/inputEl\.min = '0\.05';\s*inputEl\.max = '50';/);
