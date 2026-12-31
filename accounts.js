@@ -30,7 +30,7 @@ let signupStep = 'email', signupEmail = '', signupName = '', signupToken = '', r
 let mySubmissions = [], myReceipts = [], myPlanReady = false, pendingPlanWrites = 0, profileEditing = false, selectedAvatar = DEFAULT_AVATAR, selectedFrame = "";
 const inFlight = new Set();
 // Account API: verified Firebase ID token for account ops; public key only, no database credentials.
-const PUBLIC_ACCOUNT_ACTIONS = new Set(['leaderboard', 'send-otp', 'verify-otp', 'complete-signup']);
+const PUBLIC_ACCOUNT_ACTIONS = new Set(['leaderboard', 'send-otp', 'verify-otp', 'complete-signup', 'send-reset']);
 async function accountApi(action, data={}, expectedUid=null) {
   const isPublic = PUBLIC_ACCOUNT_ACTIONS.has(action);
   const user=backend?.auth.currentUser;
@@ -684,17 +684,20 @@ async function signInWithPujaGoogle() {
   }
 }
 async function resetPujaPassword(){
-  const email=$p('account-email').value.trim();
-  if(!email||!$p('account-email').checkValidity())return setAuthMessage('Enter your email address first.','error');
-  const btn=$p('btn-forgot-password');
+  const input=$p('account-email'),btn=$p('btn-forgot-password');
+  const email=input.value.trim().toLowerCase();
+  if(!email||!input.checkValidity())return setAuthMessage('Enter your email address first.','error');
+  if(authBusy||btn?.disabled)return;
+  authBusy=true;
   if(btn)btn.disabled=true;
-  setAuthMessage('Sending Puja-themed reset link…','');
+  setAuthMessage('Sending Puja-themed reset link…');
   try{
-    await pujaApi('send-reset',{email},null,true);
+    await accountApi('send-reset',{email});
     setAuthMessage('If the account exists, a Puja-themed reset link has been sent to your email. Check Inbox (and Spam/Promotions).','success');
   }catch(err){
-    setAuthMessage(err?.message||'Could not send password reset email right now.','error');
+    setAuthMessage(readablePujaError(err),'error');
   }finally{
+    authBusy=false;
     if(btn)btn.disabled=false;
   }
 }
