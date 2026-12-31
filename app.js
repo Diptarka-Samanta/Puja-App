@@ -2463,6 +2463,7 @@ function initMap() {
 
   map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-left');
   map.addControl(new mapboxgl.NavigationControl({ showCompass: true, showZoom: false }), 'bottom-right');
+  window.PujaMapMeasure?.attach(map);
 
   map.on('load', () => {
     window.PujaRoadMapper?.render();
@@ -2509,6 +2510,7 @@ function initMap() {
 
   // Map click handler (Drops manual pin or sets route location via map picker)
   map.on('click', (e) => {
+    if (window.PujaMapMeasure?.handleMapClick(e)) return;
     if (window.PujaMapImport?.handleMapClick(e)) return;
     if (window.PujaRoadMapper?.handleMapClick(e)) return;
     const latlng = { lat: e.lngLat.lat, lng: e.lngLat.lng };

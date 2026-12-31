@@ -15,3 +15,10 @@ Admin-only Filter → All Spots toggles place-marker visibility locally, without
 7. If not already deployed from the previous update, deploy firestore.pandals.rules to permit optional turnMarkers for admin-imported roads. Existing contributor/admin rules are otherwise unchanged. No Supabase migration is needed.
 
 The detector is local classical computer vision, not a trained satellite-image recognition model. It may miss roads, mistake elongated objects for roads, or leave gaps at intersections. Transparent overlay and manual editing assist visual correction. Use only imagery you have permission to digitize and redistribute; do not use unverified detections for navigation.
+
+
+## Coordinate-first alignment and distance ruler
+
+On the live map, right-click a point to inspect its decimal latitude and longitude, copy the pair, see an approximate metres-per-screen-pixel scale, or start measuring from that point. Tap the ruler button on touch devices, then tap the map. Click additional points to measure the total geodesic segment distance; undo or clear to finish. Measurements stay local and never publish road data.
+
+In Map Image → Roads choose **Paste four coordinates**. Enter four latitude, longitude pairs in clockwise image order: top-left, top-right, bottom-right, bottom-left. Click Mark four coordinates to display the numbered corners and dashed boundary before uploading the image. The app zooms to the area. Crop an image you have permission to digitize to the corresponding rectangular region, confirm the source/license and upload it. The image edges automatically match the coordinates, and the transparent overlay opens unlocked. Use Pick image corners if the image includes extra margins; alternatively use the existing shadow-image and live-map drag handles. Lock points before detecting roads. The old manual four-landmark pairing method remains available.

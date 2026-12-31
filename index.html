@@ -34,7 +34,7 @@
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=10" />
+  <link rel="stylesheet" href="./road-mapper.css?v=11" />
   <link rel="stylesheet" href="./ui-polish.css?v=5" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
@@ -1173,6 +1173,7 @@ body.puja-front-visible #app-container {
 
       <!-- Bottom-Right Clean Zoom Controls -->
       <div class="map-zoom-controls">
+        <button class="zoom-btn map-measure-button" onclick="PujaMapMeasure.locate()" title="Check coordinates or measure distance" aria-label="Check coordinates or measure distance">📏</button>
         <button class="zoom-btn" onclick="mapZoomIn()" title="Zoom In">+</button>
         <button class="zoom-btn" onclick="mapZoomOut()" title="Zoom Out">−</button>
       </div>
@@ -3696,12 +3697,36 @@ body.puja-front-visible #app-container {
       </form>
       <details class="road-catalog"><summary>Community road complaints <span id="road-report-count"></span></summary><div id="road-admin-reports"></div></details>
     </section>
+    <section id="map-context-menu" class="map-context-menu" aria-label="Map point tools" hidden>
+      <header><strong>Map coordinates</strong><button type="button" onclick="PujaMapMeasure.closeMenu()" aria-label="Close coordinate menu">✕</button></header>
+      <input id="map-context-coords" readonly aria-label="Latitude, longitude">
+      <small id="map-context-scale"></small>
+      <div><button type="button" onclick="PujaMapMeasure.copy()">Copy coordinates</button><button type="button" onclick="PujaMapMeasure.start()">Measure distance from here</button></div>
+      <small id="map-context-feedback" role="status"></small>
+    </section>
+    <section id="map-measure-panel" class="map-measure-panel" aria-label="Distance ruler" hidden>
+      <header><strong>Distance ruler</strong><button type="button" onclick="PujaMapMeasure.clear()" aria-label="Close ruler">✕</button></header>
+      <strong id="map-measure-total">0 m</strong><p id="map-measure-count"></p>
+      <button id="map-measure-undo" type="button" onclick="PujaMapMeasure.undo()">Undo point</button><button type="button" onclick="PujaMapMeasure.clear()">Clear</button>
+    </section>
     <section id="map-import-panel" class="road-panel map-import-panel" aria-label="Upload map image" hidden>
       <header><div><h3>Map Image → Roads</h3><p>Match four corners to preview road paths.</p></div><button type="button" onclick="PujaMapImport.close()" aria-label="Close map import">✕</button></header>
       <p id="map-import-status" role="status" aria-live="polite"></p>
       <button id="map-import-cancel-pick" type="button" onclick="PujaMapImport.cancelPick()">Cancel map point selection</button>
       <div class="map-import-fields">
         <div class="map-import-setup">
+        <label>Alignment method<select id="map-import-method" onchange="PujaMapImport.setMethod(this.value)"><option value="manual">Match landmarks manually</option><option value="coordinates">Paste four coordinates</option></select></label>
+        <div id="map-import-coordinate-settings" hidden>
+          <p class="road-note">Paste latitude, longitude in image order, clockwise from the top-left corner.</p>
+          <div class="map-coordinate-grid">
+            <label>1 · Top left<input id="map-import-coord-0" placeholder="23.180000, 88.560000" autocomplete="off"></label>
+            <label>2 · Top right<input id="map-import-coord-1" placeholder="Latitude, longitude" autocomplete="off"></label>
+            <label>3 · Bottom right<input id="map-import-coord-2" placeholder="Latitude, longitude" autocomplete="off"></label>
+            <label>4 · Bottom left<input id="map-import-coord-3" placeholder="Latitude, longitude" autocomplete="off"></label>
+          </div>
+          <button class="road-primary" type="button" onclick="PujaMapImport.applyCoordinates()">Mark four coordinates</button>
+          <p class="road-note">Upload the cropped rectangular map image next. The four image edges will be aligned automatically.</p>
+        </div>
         <label class="road-join-check"><input id="map-import-rights" type="checkbox"> I have permission to digitize and publish roads from this map.</label>
         <label>Upload a clean top-down map</label>
         <label id="map-import-drop" class="map-import-drop" for="map-import-file" ondragover="event.preventDefault();this.classList.add('is-dragover')" ondragleave="this.classList.remove('is-dragover')" ondrop="PujaMapImport.drop(event)">
@@ -3715,6 +3740,7 @@ body.puja-front-visible #app-container {
         <label>Source and license<input id="map-import-source" maxlength="240" placeholder="Own survey / licensed map, attribution"></label>
         <p id="map-import-progress" class="road-note" aria-live="polite">0 / 4 pairs matched</p>
         <div class="road-actions"><button type="button" id="map-import-undo" onclick="PujaMapImport.undo()" disabled>Undo last point</button><button type="button" id="map-import-reset" onclick="PujaMapImport.reset()" disabled>Reset points</button></div>
+        <div id="map-import-coordinate-options" class="road-actions" hidden><button type="button" onclick="PujaMapImport.chooseImageCorners()">Pick image corners</button><button type="button" onclick="PujaMapImport.useImageEdges()">Use image edges</button></div>
         <button type="button" id="map-import-show-image" onclick="PujaMapImport.toggleImage()" hidden>Show uploaded image</button>
         <div id="map-import-adjust-tools" hidden><div class="road-actions"><button type="button" id="map-import-side-image" aria-pressed="true" onclick="PujaMapImport.setAdjustSide('image')">Shadow image</button><button type="button" id="map-import-side-map" aria-pressed="false" onclick="PujaMapImport.setAdjustSide('map')">Live map</button></div><p class="road-note">Zoom the live map for precision. Drag a numbered point, then lock.</p></div>
         <button type="button" id="map-import-lock" onclick="PujaMapImport.togglePoints()" disabled>Unlock points</button>
@@ -3759,11 +3785,12 @@ body.puja-front-visible #app-container {
   <script src="./account-config.js"></script>
   <script src="./puja-art.js?v=6"></script>
   <script src="./road-core.js?v=4"></script>
-  <script src="./app.js?v=34.0"></script>
+  <script src="./map-measure.js?v=1"></script>
+  <script src="./app.js?v=34.1"></script>
   <script src="./accounts.js?v=16"></script>
   <script src="./road-mapper.js?v=7"></script>
-  <script src="./road-image-core.js?v=6"></script>
-  <script src="./road-image-import.js?v=7"></script>
+  <script src="./road-image-core.js?v=7"></script>
+  <script src="./road-image-import.js?v=8"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 

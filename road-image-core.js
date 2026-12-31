@@ -9,6 +9,9 @@ function inside(p,q){const s=Math.sign(cross(q[0],q[1],q[2]));return q.every((a,
 function merc(p){return [p[1]*rad*R,-Math.log(Math.tan(Math.PI/4+p[0]*rad/2))*R];}
 function unmerc(p){return [(2*Math.atan(Math.exp(-p[1]/R))-Math.PI/2)/rad,p[0]/R/rad];}
 function solve(a){const n=a.length;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(a[j][i])>Math.abs(a[p][i]))p=j;if(Math.abs(a[p][i])<1e-10)throw Error('Landmarks are too close together.');[a[i],a[p]]=[a[p],a[i]];const v=a[i][i];for(let k=i;k<=n;k++)a[i][k]/=v;for(let j=0;j<n;j++)if(j!==i){const f=a[j][i];for(let k=i;k<=n;k++)a[j][k]-=f*a[i][k];}}return a.map(r=>r[n]);}
+function parseCoordinate(value){const match=String(value).trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))[\s,;]+([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/);if(!match)throw Error('Enter decimal latitude, longitude.');const p=[Number(match[1]),Number(match[2])];if(Math.abs(p[0])>=85||Math.abs(p[1])>180)throw Error('Coordinate is outside the supported map range.');return p;}
+function validateCoordinates(values){if(values.length!==4)throw Error('Enter four coordinates.');const geo=values.map(parseCoordinate),m=geo.map(merc);if(quad(m)!==1)throw Error('Enter corners clockwise: top left, top right, bottom right, bottom left.');const scale=Math.max(...m.map(p=>hypot(p[0]-m[0][0],p[1]-m[0][1])));if(area(m)<100||area(m)/(scale*scale)<.035)throw Error('Choose four well-spaced corners enclosing a usable area.');return geo;}
+function imageEdges(w,h){return [[0,0],[w-1,0],[w-1,h-1],[0,h-1]];}
 function calibrate(p,g){
  const sign=quad(p);if(!Array.isArray(g)||g.length!==4||!Array.from(g).every(q=>q?.length===2&&q.every(Number.isFinite)&&Math.abs(q[0])<85&&Math.abs(q[1])<=180))throw Error('Match all four map landmarks.');
  const m=g.map(merc);if(quad(m)!==sign)throw Error('Map corners must follow the same order as image corners.');
@@ -109,5 +112,5 @@ function detectFull(data,w,h,polygon,silverOnly=false){
  return detect(small,W,H,polygon.map(p=>[p[0]*sx,p[1]*sy]),silverOnly).map(path=>path.map(p=>[p[0]/sx,p[1]/sy]));
 }
 function transform(path,convert,C,preview=false){const pts=path.map(convert),out=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.ceil(C.distance(a,b)/25);if(out.length+n>C.MAX_POINTS)return null;for(let j=1;j<=n;j++)out.push(a.map((v,k)=>v+(b[k]-v)*j/n));}return (preview?out.length>=2&&out.length<=C.MAX_POINTS&&out.every(q=>C.valid(q))&&C.length(out)>=0.15&&C.length(out)<=15000:C.validTrace(out))?out:null;}
-root.PujaRoadImageCore=Object.freeze({detect,detectFull,calibrate,transform,inside,quad,rectify,realign,unprojectImage,clipGeoLine,eraseLine,withinGeo:(p,g)=>{const q=merc(p),poly=g.map(merc),sign=Math.sign(cross(poly[0],poly[1],poly[2]));return poly.every((a,i)=>{const b=poly[(i+1)%4];return sign*cross(a,b,q)>=-0.0001*hypot(b[0]-a[0],b[1]-a[1]);});}});
+root.PujaRoadImageCore=Object.freeze({parseCoordinate,validateCoordinates,imageEdges,detect,detectFull,calibrate,transform,inside,quad,rectify,realign,unprojectImage,clipGeoLine,eraseLine,withinGeo:(p,g)=>{const q=merc(p),poly=g.map(merc),sign=Math.sign(cross(poly[0],poly[1],poly[2]));return poly.every((a,i)=>{const b=poly[(i+1)%4];return sign*cross(a,b,q)>=-0.0001*hypot(b[0]-a[0],b[1]-a[1]);});}});
 })(globalThis);

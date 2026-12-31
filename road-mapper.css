@@ -108,3 +108,12 @@
 
 /* Map place markers must not intercept pencil/eraser gestures. */
 .map-import-drawing .mapboxgl-marker{pointer-events:none!important}
+.map-context-menu[hidden],.map-measure-panel[hidden]{display:none!important}
+.map-context-menu,.map-measure-panel{position:fixed;z-index:1800;background:#fffaf4;border:1px solid #d8b9a6;border-radius:13px;padding:12px;color:#392629;box-shadow:0 6px 24px #171d2a44;font-size:13px;box-sizing:border-box;width:min(280px,calc(100vw - 16px))}
+.map-context-menu header,.map-measure-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.map-context-menu input{width:100%;box-sizing:border-box;border:1px solid #d0b4a2;border-radius:7px;padding:7px;color:#392629;background:white;font-size:13px;font-weight:600;font-family:inherit}
+.map-context-menu button,.map-measure-panel button{padding:8px 10px;border:1px solid #d0b4a2;border-radius:8px;background:white;color:#392629;font:inherit;font-weight:700;cursor:pointer}
+.map-context-menu>div{display:grid;gap:6px;margin-top:8px}.map-context-menu small{display:block;margin-top:5px;color:#705334}
+.map-measure-panel{bottom:100px;left:50%;transform:translateX(-50%);width:min(310px,calc(100vw - 16px))}.map-measure-panel #map-measure-total{font-size:22px;color:#713bb7}.map-measure-panel p{font-size:12px;margin:5px 0 8px}
+.map-measure-button{font-size:17px!important}.map-coordinate-grid{display:grid;grid-template-columns:1fr;gap:7px;margin:8px 0}.map-coordinate-grid input{font-variant-numeric:tabular-nums}
+body:not([data-active-tab="map"]) .map-context-menu,body:not([data-active-tab="map"]) .map-measure-panel{display:none!important}

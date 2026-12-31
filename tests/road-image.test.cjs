@@ -107,6 +107,18 @@ test('admin can pair four points sequentially and preview without a database wri
  failWrite=false;await M.saveOne();assert.equal(db.size,2);assert.equal(M.draftLines().length,n-1);await M.save();assert.equal(db.size,n+1);assert.equal(M.draftLines().length,0);assert.equal(db.get('existing').name,'Previously published');
  assert.ok([...db.entries()].filter(([k])=>k!=='existing').every(([,v])=>v.verified===false&&v.importSource==='Synthetic fixture'&&typeof v.turnMarkers==='string'));
 
+ // Alternate workflow: coordinates first, image second, with manual image-corner option.
+ M.close(true);M.open();assert.equal(M.setMethod('coordinates'),true);
+ geo.forEach((p,i)=>el('map-import-coord-'+i).value=p.join(', '));assert.equal(M.applyCoordinates(),true,el('map-import-status').textContent);
+ assert.equal(M.active(),false);assert.equal(el('map-import-panel').dataset.area,'false');assert.equal(el('map-import-detect').disabled,true);
+ assert.equal(sources.get('puja-map-import').data.features.filter(f=>f.properties.kind==='anchor').length,4);
+ assert.equal(sources.has('puja-map-image-overlay'),false);
+ el('map-import-rights').checked=true;el('map-import-file').files=[{size:100,type:'image/png'}];await M.load();
+ assert.equal(M.active(),true);assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.ok(sources.has('puja-map-image-overlay'));assert.equal(M.draftLines().length,0);
+ assert.equal(M.chooseImageCorners(),true);for(const p of image)M.clickImage({clientX:p[0],clientY:p[1]});
+ assert.equal(M.active(),true);assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.equal(M.draftLines().length,0);
+ assert.equal(M.useImageEdges(),true);M.togglePoints();assert.equal(el('map-import-detect').disabled,false);await M.detect();assert.ok(M.draftLines().length>=4);
+ M.close(true);M.open();assert.equal(M.setMethod('manual'),true);
  env.currentAuth.role='user';M.syncAuth();assert.equal(el('map-import-panel').hidden,true);assert.equal(sources.get('puja-map-import').data.features.length,0);assert.equal(sources.has('puja-map-image-overlay'),false);
 });
 test('transparent overlay clips outside the aligned four-point region',()=>{
@@ -127,4 +139,12 @@ test('road brush removes a middle span, keeps both ends and leaves neighboring l
 test('high resolution images are downsampled for detection but paths retain original pixel coordinates',()=>{
  const w=1500,h=600,d=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const gray=Math.abs(y-300)<12||Math.abs(x-750)<12?160:245;d.set([gray,gray,gray,255],(y*w+x)*4);}
  const poly=[[100,100],[1400,100],[1400,500],[100,500]],paths=I.detectFull(d,w,h,poly,true);assert.ok(paths.length>=4);assert.ok(paths.every(p=>p.every(q=>I.inside(q,poly))));assert.ok(paths.some(p=>p.some(q=>q[0]>1200&&Math.abs(q[1]-300)<10)));
+});
+
+test('pasted coordinate pairs accept decimal lat-long and validate clockwise non-crossing order',()=>{
+ assert.deepEqual(I.parseCoordinate('23.180000, 88.560000'),[23.18,88.56]);
+ assert.deepEqual(I.parseCoordinate(' -23.5  88.25 '),[-23.5,88.25]);
+ assert.throws(()=>I.parseCoordinate('23, invalid'));assert.throws(()=>I.parseCoordinate('88.56, 23.18'));
+ const p=['23.181,88.56','23.181,88.562','23.179,88.562','23.179,88.56'];assert.equal(I.validateCoordinates(p).length,4);assert.throws(()=>I.validateCoordinates([p[0],p[2],p[1],p[3]]));assert.throws(()=>I.validateCoordinates(p.slice().reverse()));
+ assert.deepEqual(I.imageEdges(240,200),[[0,0],[239,0],[239,199],[0,199]]);
 });
