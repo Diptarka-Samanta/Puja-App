@@ -38,13 +38,21 @@ function rectify(data,w,h,p,g,context=false){
 }
 // Erase a brush stroke from exactly one polyline. Retain continuous pieces
 // using intersection intervals, so sparse vertices do not cause whole-edge loss.
+function clipGeoLine(points,geo){
+ const poly=geo.map(merc),sign=Math.sign(cross(poly[0],poly[1],poly[2])),out=[];let current=null;
+ for(let i=1;i<points.length;i++){const a=merc(points[i-1]),b=merc(points[i]);let lo=0,hi=1;
+ for(let j=0;j<4;j++){const u=poly[j],v=poly[(j+1)%4],f=sign*cross(u,v,a),g=sign*cross(u,v,b);if(f<0&&g<0){lo=1;hi=0;break;}if(f<0)lo=Math.max(lo,f/(f-g));if(g<0)hi=Math.min(hi,f/(f-g));}
+ if(lo>=hi){current=null;continue;}const at=t=>unmerc(a.map((v,k)=>v+(b[k]-v)*t)),start=at(lo),end=at(hi);
+ if(!current||lo>1e-8){current=[start];out.push(current);}current.push(end);if(hi<1-1e-8)current=null;
+ }return out;
+}
 function eraseLine(points,project,brush,radius){
  if(points.length<2||!brush.length||radius<=0)return [points];
  const out=[];let active=null;
  const add=(a,b)=>{if(!active||hypot(active.at(-1)[0]-a[0],active.at(-1)[1]-a[1])>1e-10){active=[a];out.push(active);}active.push(b);};
  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],u=project(a),v=project(b),dx=v[0]-u[0],dy=v[1]-u[1],aa=dx*dx+dy*dy;
  if(aa<1e-12)continue;const cuts=[];
- for(const q of brush){const x=u[0]-q[0],y=u[1]-q[1],bb=2*(x*dx+y*dy),cc=x*x+y*y-radius*radius,disc=bb*bb-4*aa*cc;if(disc<0)continue;const t0=Math.max(0,(-bb-Math.sqrt(disc))/(2*aa)),t1=Math.min(1,(-bb+Math.sqrt(disc))/(2*aa));if(t1>t0)cuts.push([t0,t1]);}
+ for(const q of brush){if(q[0]<Math.min(u[0],v[0])-radius||q[0]>Math.max(u[0],v[0])+radius||q[1]<Math.min(u[1],v[1])-radius||q[1]>Math.max(u[1],v[1])+radius)continue;const x=u[0]-q[0],y=u[1]-q[1],bb=2*(x*dx+y*dy),cc=x*x+y*y-radius*radius,disc=bb*bb-4*aa*cc;if(disc<0)continue;const t0=Math.max(0,(-bb-Math.sqrt(disc))/(2*aa)),t1=Math.min(1,(-bb+Math.sqrt(disc))/(2*aa));if(t1>t0)cuts.push([t0,t1]);}
  const at=t=>a.map((n,k)=>n+(b[k]-n)*t);let end=0;for(const [lo,hi] of cuts.sort((x,y)=>x[0]-y[0])){if(lo>end+1e-9)add(at(end),at(lo));if(hi>end){end=hi;active=null;}}
  if(end<1-1e-9)add(at(end),b);else active=null;
  }return out.filter(p=>p.length>=2);
@@ -100,6 +108,6 @@ function detectFull(data,w,h,polygon,silverOnly=false){
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(Math.round(y/sy)*w+Math.round(x/sx))*4;small.set(data.subarray(i,i+4),(y*W+x)*4);}
  return detect(small,W,H,polygon.map(p=>[p[0]*sx,p[1]*sy]),silverOnly).map(path=>path.map(p=>[p[0]/sx,p[1]/sy]));
 }
-function transform(path,convert,C,preview=false){const pts=path.map(convert),out=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.ceil(C.distance(a,b)/25);if(out.length+n>C.MAX_POINTS)return null;for(let j=1;j<=n;j++)out.push(a.map((v,k)=>v+(b[k]-v)*j/n));}return (preview?out.length>=2&&out.length<=C.MAX_POINTS&&out.every(q=>C.valid(q))&&C.length(out)>=0.8&&C.length(out)<=15000:C.validTrace(out))?out:null;}
-root.PujaRoadImageCore=Object.freeze({detect,detectFull,calibrate,transform,inside,quad,rectify,realign,unprojectImage,eraseLine,withinGeo:(p,g)=>inside(merc(p),g.map(merc))});
+function transform(path,convert,C,preview=false){const pts=path.map(convert),out=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.ceil(C.distance(a,b)/25);if(out.length+n>C.MAX_POINTS)return null;for(let j=1;j<=n;j++)out.push(a.map((v,k)=>v+(b[k]-v)*j/n));}return (preview?out.length>=2&&out.length<=C.MAX_POINTS&&out.every(q=>C.valid(q))&&C.length(out)>=0.15&&C.length(out)<=15000:C.validTrace(out))?out:null;}
+root.PujaRoadImageCore=Object.freeze({detect,detectFull,calibrate,transform,inside,quad,rectify,realign,unprojectImage,clipGeoLine,eraseLine,withinGeo:(p,g)=>{const q=merc(p),poly=g.map(merc),sign=Math.sign(cross(poly[0],poly[1],poly[2]));return poly.every((a,i)=>{const b=poly[(i+1)%4];return sign*cross(a,b,q)>=-0.0001*hypot(b[0]-a[0],b[1]-a[1]);});}});
 })(globalThis);

@@ -100,6 +100,10 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   M.setEditMode('remove');fire('pointerdown',200,0);fire('pointerup',200,0);assert.equal(erased.id,'a');assert.equal(erased.p.length,2);assert.equal(M.activeDraftId(),'b');assert.equal(element('road-admin-panel').hidden,false);assert.equal(element('road-admin-panel').dataset.editMode,'remove');
   assert.equal(M.openDraft(drafts[1]),true);element('road-admin-category').value='foot';await M.saveAdmin({preventDefault(){}});assert.equal(staged.id,'b');assert.equal(staged.p.category,'foot');assert.equal(M.hasDraftEdit(),false);
   assert.equal(JSON.stringify([...db]),beforeArea);
+  let drawn=null,removed=null;ctx.PujaMapImport={active:()=>true,workable:()=>true,render(){},modeChanged(){},previewErase(){},clearErase(){},pencilStroke:(stroke,project,r,tap)=>{drawn={stroke,tap};return true},eraseAcross:(brush)=>{removed=brush;return true}};
+  assert.equal(M.setAreaMode('pencil'),true);fire('pointerdown',30,30);fire('pointermove',80,50);fire('pointerup',100,90);assert.ok(drawn.stroke.length>=3);assert.equal(drawn.tap,false);assert.equal(pan,true);
+  fire('pointerdown',50,50);fire('pointerup',50,50);assert.equal(drawn.tap,true);
+  assert.equal(M.setAreaMode('remove'),true);fire('pointerdown',100,0);fire('pointermove',100,80);fire('pointerup',100,100);assert.ok(removed.length>2);assert.equal(pan,true);assert.equal(JSON.stringify([...db]),beforeArea);M.stopAreaMode();
   delete ctx.PujaMapImport;
   ctx.currentAuth.role='user';M.syncAuth();assert.equal(element('road-admin-panel').hidden,true);assert.equal(element('btn-admin-roads').hidden,true);
 

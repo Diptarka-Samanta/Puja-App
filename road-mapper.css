@@ -101,3 +101,10 @@
 #map-import-adjust-tools .road-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #map-import-adjust-tools button[aria-pressed="true"]{background:#087f72;border-color:#087f72;color:white}
 .map-import-anchor-handle.image-side{background:#1976a9;color:white;border-color:white;box-shadow:0 0 0 2px #f3ac07,0 1px 6px #0008}
+.map-import-color-key{display:flex;gap:10px;flex-wrap:wrap;margin:5px 0}
+.map-import-color-key span:first-child{color:#805800}
+.map-import-color-key span:last-child{color:#007cac}
+#map-import-drawing-tools .road-edit-tools{margin:0}
+
+/* Map place markers must not intercept pencil/eraser gestures. */
+.map-import-drawing .mapboxgl-marker{pointer-events:none!important}

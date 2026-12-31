@@ -67,7 +67,28 @@ test('admin can pair four points sequentially and preview without a database wri
  assert.ok(C.distance([marker.getLngLat().lat,marker.getLngLat().lng],geo[0])<.01);assert.match(el('map-import-status').textContent,/corrected/);
  assert.equal(M.moveImagePoint(0,geo[2]),false);M.togglePoints();assert.equal(el('map-import-detect').disabled,false);assert.equal(M.draftLines().length,0);
  await M.detect();const features=sources.get('puja-map-import').data.features;assert.equal(features.filter(x=>x.properties.kind==='anchor').length,4);assert.ok(features.filter(x=>x.properties.kind==='road').length>=4);assert.equal(el('map-import-results').hidden,false);
- assert.deepEqual(Array.from(layers.get('puja-map-import').paint['line-color']).slice(-2),['#ffdd35','#ffc400']);
+ assert.ok(features.filter(f=>f.properties.kind==='road').every(f=>f.properties.color==='#ffc400'));
+ const project=p=>[(p[1]-88.56)*1e6,(p[0]-23.179)*1e6],point=(lat,lng)=>[lat,lng];
+ const baseCount=M.draftLines().length,manual=[point(23.18065,88.56035),point(23.18065,88.56065),point(23.18065,88.56085)];
+ assert.equal(M.pencilStroke(manual,project,10),true);assert.equal(M.draftLines().length,baseCount+1);
+ const manualId=M.currentDraft().id;assert.equal(M.currentDraft().origin,'manual');
+ const blue=sources.get('puja-map-import').data.features.find(f=>f.properties.id===manualId);assert.equal(blue.properties.color,'#008fc9');
+ M.toggleGenerated();assert.ok(sources.get('puja-map-import').data.features.filter(f=>f.properties.kind==='road').every(f=>f.properties.origin==='manual'));
+ assert.equal(M.eraseAcross([project(manual[1])],project,16),true);assert.equal(M.draftLines().length,baseCount+2);M.undoArea();assert.equal(M.draftLines().length,baseCount+1);assert.equal(M.currentDraft().origin,'manual');
+ M.toggleGenerated();assert.ok(sources.get('puja-map-import').data.features.some(f=>f.properties.origin==='generated'));
+ const generated=M.draftLines().find(d=>d.id!==manualId&&C.length(d.points)>20),mid=generated.points[Math.floor(generated.points.length/2)];const dot=generated.points.length>2?mid:generated.points[0].map((v,i)=>(v+generated.points[1][i])/2);
+ assert.equal(M.pencilStroke([dot],project,10,true),true);assert.ok(sources.get('puja-map-import').data.features.some(f=>f.properties.kind==='dot'));M.undoArea();
+ // Starting on a generated road and ending off it must retain the pencil stroke.
+ assert.equal(M.pencilStroke([dot,[23.18035,88.56035]],project,10),true);assert.equal(M.currentDraft().origin,'manual');M.undoArea();
+ // One brush touching both generated and manual draft roads erases both; undo restores both.
+ const beforeBrush=M.draftLines().length;assert.equal(M.eraseAcross([project(dot),project(manual[1])],project,18),true);M.undoArea();assert.equal(M.draftLines().length,beforeBrush);
+ M.undoArea();assert.equal(M.draftLines().length,baseCount);
+ // Two touching blue sections can be merged, including short connecting paths.
+ M.toggleGenerated();assert.equal(M.pencilStroke(manual,project,10),true);
+ assert.equal(M.pencilStroke([manual.at(-1),[23.18065,88.561]],project,10),true);
+ assert.equal(M.mergeTouching(),true);assert.equal(M.draftLines().length,baseCount+1);assert.equal(M.currentDraft().category,'');
+ M.undoArea();assert.equal(M.draftLines().length,baseCount+2);M.undoArea();M.undoArea();assert.equal(M.draftLines().length,baseCount);M.toggleGenerated();
+
  const beforeMove=M.draftLines();M.togglePoints();M.setAdjustSide('map');assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.equal(el('map-import-detect').disabled,true);
  assert.equal(M.movePoint(0,[23.18105,88.55998]),true);assert.equal(M.draftLines().length,beforeMove.length);assert.notEqual(JSON.stringify(M.draftLines()[0].points),JSON.stringify(beforeMove[0].points));
  assert.equal(M.movePoint(0,geo[2]),false);await M.save();assert.equal(txCount,0);M.togglePoints();assert.equal(el('map-import-panel').dataset.unlocked,'false');
