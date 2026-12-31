@@ -6288,7 +6288,8 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-function closeAddModal() {
+function closeAddModal(force = false) {
+  if (!force && document.getElementById('btn-save-pin-spot')?.disabled) return;
   const modal = document.getElementById('modal-add-pandal');
   if (modal) modal.classList.remove('active');
   if (tempPinMarker) {
@@ -6388,7 +6389,7 @@ async function submitNewPandal(e) {
   };
 
     await submitContribution('new', newPandal, newPandal);
-    closeAddModal();
+    closeAddModal(true);
     switchTab('map');
     // A newly saved marker must not be hidden by an active category/famous/crowd filter.
     activeMapCategories.clear();activeMapCategories.add('all');currentMapCategoryFilter='all';
@@ -7472,8 +7473,8 @@ function toggleToolboxWindow(e) {
   }
   lastToolboxToggleTime = now;
 
-  // Dismiss any open modals so the toolbox opens cleanly
-  document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+  // Do not discard an open form or its unsaved map pin.
+  if (document.querySelector('.modal-overlay.active')) return;
 
   const win = document.getElementById('toolbox-window');
   const btn = document.getElementById('btn-toolbox-capsule');
@@ -7484,6 +7485,8 @@ function toggleToolboxWindow(e) {
   } else {
     win.classList.add('active');
     if (btn) btn.classList.add('open');
+    const arrow = document.getElementById('capsule-arrow-btn');
+    if (arrow) { arrow.setAttribute('aria-expanded','true'); arrow.setAttribute('aria-label','Close tools'); arrow.title='Close tools'; }
   }
 }
 
@@ -7492,6 +7495,8 @@ function closeToolboxWindow() {
   const btn = document.getElementById('btn-toolbox-capsule');
   if (win) win.classList.remove('active');
   if (btn) btn.classList.remove('open');
+  const arrow = document.getElementById('capsule-arrow-btn');
+  if (arrow) { arrow.setAttribute('aria-expanded','false'); arrow.setAttribute('aria-label','Open tools'); arrow.title='Open tools'; }
   const mainView = document.getElementById('toolbox-view-main');
   const filterView = document.getElementById('toolbox-view-filter');
   if (mainView && filterView) {
@@ -7708,12 +7713,12 @@ function selectDhakTrack(index) {
 function setDhakVolume(volume) {
   const audio = getDhakAudio();
   if (audio) {
-    audio.volume = Math.max(0, Math.min(1, parseFloat(volume) || 0.8));
+    const value = Number.parseFloat(volume);
+    audio.volume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0.8));
   }
 }
 
 function updateDhakUI(playing) {
-  const soundIcon = document.getElementById('capsule-sound-icon');
   const audioBtn = document.getElementById('capsule-audio-btn');
   const dhakStatus = document.getElementById('toolbox-dhak-status');
   const bannerBtn = document.getElementById('btn-toolbox-audio-toggle');
@@ -7725,9 +7730,10 @@ function updateDhakUI(playing) {
   const track1Btn = document.getElementById('btn-dhak-track-1');
   const volSlider = document.getElementById('dhak-vol-slider');
 
-  if (soundIcon) soundIcon.textContent = playing ? '🔊' : '🔇';
   if (audioBtn) {
     audioBtn.classList.toggle('playing', playing);
+    audioBtn.setAttribute('aria-pressed',String(playing));
+    audioBtn.setAttribute('aria-label',playing ? 'Pause Dhak music' : 'Play Dhak music');
     audioBtn.title = playing ? 'Pause Authentic Dhak Sound' : 'Play Authentic Dhak Sound';
   }
   if (dhakStatus) dhakStatus.textContent = playing ? '🥁 Pause Dhak Beats' : '🥁 Play Dhak Beats';
@@ -10646,25 +10652,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Explicit capsule & arrow button click binding
-  const capsuleEl = document.getElementById('btn-toolbox-capsule');
-  if (capsuleEl) {
-    capsuleEl.addEventListener('click', (e) => {
-      // If clicking audio button inside, let audio handler work
-      if (e.target && e.target.closest('#capsule-audio-btn')) {
-        return;
-      }
-      toggleToolboxWindow(e);
-    });
-  }
-
-  const arrowBtn = document.getElementById('capsule-arrow-btn');
-  if (arrowBtn) {
-    arrowBtn.addEventListener('click', (e) => {
-      toggleToolboxWindow(e);
-    });
-  }
-
   // Click outside to close toolbox window
   document.addEventListener('click', (e) => {
     const container = document.querySelector('.top-right-capsule-container');
@@ -10681,7 +10668,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     overlay.addEventListener('mouseup', (e) => {
       if (isMouseDownOnBackdrop && e.target === overlay) {
-        overlay.classList.remove('active');
+        if (overlay.id === 'modal-add-pandal') {
+          if (!document.getElementById('btn-save-pin-spot')?.disabled) closeAddModal();
+        } else if (overlay.id === 'modal-edit-pandal') closeEditPandalModal();
+        else overlay.classList.remove('active');
       }
       isMouseDownOnBackdrop = false;
     });

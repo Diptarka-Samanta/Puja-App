@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="./styles.css?v=23.0" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
   <link rel="stylesheet" href="./road-mapper.css?v=1" />
+  <link rel="stylesheet" href="./ui-polish.css?v=1" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
 /* Screen state must override decorative landing display: block !important. */
@@ -602,8 +603,7 @@ body.puja-front-visible #app-container {
       <button type="button" id="header-account-button" class="puja-header-profile" onclick="openAuthModal()">Sign
         in</button>
       <div class="top-right-capsule-container">
-        <div id="btn-toolbox-capsule" class="toolbox-capsule-btn" onclick="toggleToolboxWindow(event)" role="button"
-          tabindex="0" title="Open Interactive Tools Window">
+        <div id="btn-toolbox-capsule" class="toolbox-capsule-btn" title="Festival controls">
           <span class="capsule-grip">⋮⋮</span>
           <span class="capsule-clock">
             <span class="clock-icon">🕒</span>
@@ -621,14 +621,12 @@ body.puja-front-visible #app-container {
             <span id="live-date-bn">১৫ পৌষ ১৪৩৩</span>
           </span>
           <span class="capsule-divider">|</span>
-          <div class="capsule-audio-btn" id="capsule-audio-btn" onclick="event.stopPropagation(); toggleFestiveSong();"
-            title="Toggle Festive Dhak Sound">
-            <span id="capsule-sound-icon">🔇</span>
-          </div>
-          <div class="capsule-arrow-btn" id="capsule-arrow-btn"
-            onclick="event.stopPropagation(); toggleToolboxWindow(event);" title="Click > to Open Tools Window">
-            <span class="capsule-arrow" id="capsule-arrow-icon">›</span>
-          </div>
+          <button type="button" class="capsule-audio-btn" id="capsule-audio-btn" onclick="toggleFestiveSong()" aria-label="Play Dhak music" aria-pressed="false" title="Play Dhak music">
+            <svg id="capsule-sound-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sound-off" d="m17 9 5 6m0-6-5 6"/><path class="sound-on" d="M17 8a6 6 0 0 1 0 8m3-10a9 9 0 0 1 0 12"/></svg>
+          </button>
+          <button type="button" class="capsule-arrow-btn" id="capsule-arrow-btn" onclick="toggleToolboxWindow(event)" aria-label="Open tools" aria-expanded="false" aria-controls="toolbox-window" title="Open tools">
+            <svg class="capsule-arrow" id="capsule-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6v6H4zm10 0h6v6h-6zM4 15h6v5H4zm10 0h6v5h-6z"/></svg>
+          </button>
         </div>
 
         <!-- Interactive Tool Box Window (Matching Image 2 Hand-Drawn Sketch) -->
@@ -636,15 +634,15 @@ body.puja-front-visible #app-container {
           <!-- Header Section -->
           <div class="toolbox-header">
             <!-- Left: Avatar & Login/Signup (Role Switcher) -->
-            <div class="toolbox-profile-card" onclick="openAuthModal()" title="Open your profile">
-              <div class="toolbox-avatar-box" id="toolbox-avatar-box">
+            <button type="button" class="toolbox-profile-card" onclick="openAuthModal()" title="Open your profile">
+              <span class="toolbox-avatar-box" id="toolbox-avatar-box">
                 <span id="toolbox-avatar-icon">👤</span>
-              </div>
-              <div class="toolbox-profile-info">
+              </span>
+              <span class="toolbox-profile-info">
                 <span class="toolbox-profile-name" id="toolbox-profile-name">User Mode</span>
                 <span class="toolbox-role-tag" id="toolbox-role-tag">login / signup</span>
-              </div>
-            </div>
+              </span>
+            </button>
 
             <!-- Right: Cloud Status & Close Button -->
             <div class="toolbox-cloud-meta">
@@ -745,11 +743,11 @@ body.puja-front-visible #app-container {
 
                 <!-- 6. Pin Point Pandal Location -->
                 <button class="tool-tile tile-round" onclick="handleToolPinPandal()"
-                  title="Pin point pandal location on map">
+                  title="Pin a location on the map">
                   <div class="tile-icon-circle icon-gold">🪔</div>
                   <div class="tile-content">
-                    <span class="tile-title">Pin Pandal Location</span>
-                    <span class="tile-desc">Drop pin & add puja</span>
+                    <span class="tile-title">Pin a Location</span>
+                    <span class="tile-desc">Add a pandal, shop or place</span>
                   </div>
                 </button>
                 <button type="button" class="tool-tile tile-round" onclick="PujaRoadMapper.open()"
@@ -2030,17 +2028,15 @@ body.puja-front-visible #app-container {
         <span class="nav-label">Explore</span>
       </button>
 
-      <!-- Center Raised Circular Button (Pin the Pandal) -->
-      <button class="bottom-nav-fab" onclick="startPinningMode()" title="Pin the Pandal" type="button">
+      <!-- Center Raised Circular Button (Pin the Location) -->
+      <button class="bottom-nav-fab" onclick="startPinningMode()" title="Pin the Location" type="button">
         <div class="fab-circle">
           <svg class="fab-plus-svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
             xmlns="http://www.w3.org/2000/svg">
-            <circle cx="12" cy="12" r="9" stroke="#ffffff" stroke-width="2.3" />
-            <path d="M12 7.5V16.5M7.5 12H16.5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"
-              stroke-linejoin="round" />
+            <path d="M12 22s8-7.5 8-13a8 8 0 0 0-16 0c0 5.5 8 13 8 13Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 6v6M9 9h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
           </svg>
         </div>
-        <span class="fab-label">Pin the Pandal</span>
+        <span class="fab-label">Pin the Location</span>
       </button>
 
       <button class="bottom-nav-item" data-tab="finder" onclick="switchTab('finder')">
@@ -2049,7 +2045,7 @@ body.puja-front-visible #app-container {
       </button>
 
       <button class="bottom-nav-item" data-tab="itinerary" onclick="switchTab('itinerary')">
-        <span class="nav-icon">📅</span>
+        <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 6 3 3 5-6"/></svg></span>
         <span class="nav-label">Next Visit</span>
       </button>
     </nav>
@@ -2769,7 +2765,7 @@ body.puja-front-visible #app-container {
       <div class="modal-card">
         <div class="modal-drag-handle"></div>
         <div class="modal-header">
-          <h3 id="add-modal-heading">📍 Pin a Spot on Bengal Map</h3>
+          <h3 id="add-modal-heading">Pin a Location on Bengal Map</h3>
           <button class="close-btn" onclick="closeAddModal()">✕</button>
         </div>
         <form onsubmit="submitNewPandal(event)" class="modal-body">
@@ -2953,10 +2949,10 @@ body.puja-front-visible #app-container {
             </div>
           </div>
 
-          <div style="display:flex; gap:8px; margin-top:8px;">
+          <div class="pin-form-actions">
             <button type="submit" id="btn-save-pin-spot" class="btn-festive"
               style="flex:1; justify-content:center; padding:12px; font-weight:800;">
-              📍 Save & Pin on Map
+              Save &amp; Pin on Map
             </button>
             <button type="button" onclick="closeAddModal()" class="btn-secondary" style="padding:12px;">
               Cancel
@@ -3662,7 +3658,7 @@ body.puja-front-visible #app-container {
   <script src="./account-config.js"></script>
   <script src="./puja-art.js?v=4"></script>
   <script src="./road-core.js?v=1"></script>
-  <script src="./app.js?v=27.0"></script>
+  <script src="./app.js?v=28.0"></script>
   <script src="./accounts.js?v=13"></script>
   <script src="./road-mapper.js?v=1"></script>
 </body>
