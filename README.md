@@ -1,128 +1,139 @@
-# Pandal Hopper — Supabase-connected edition
+<div align="center">
+  <img src="assets/app-logo.png" width="112" alt="Pandal Hopper logo">
+  <h1>Pandal Hopper</h1>
+  <p><strong>Explore · Navigate · Mark · Share</strong></p>
+  <p>A community-powered festival map for West Bengal.</p>
 
-**Supabase project:** ajbecrvuqlyhgxgpmvhk (puja-user-db)
+  <a href="https://diptarka-samanta.github.io/Puja-App/"><img alt="Live website" src="https://img.shields.io/badge/Live%20Demo-Open%20Map-A51E42?style=for-the-badge"></a>
+  <a href="https://github.com/Diptarka-Samanta/Puja-App/releases/tag/v1.0.0-demo"><img alt="Android demo release" src="https://img.shields.io/badge/Android-v1.0.0--demo-DA942B?style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="MIT license for original code" src="https://img.shields.io/badge/License-MIT%20(code)-2E734B?style=for-the-badge"></a>
+  <a href="https://github.com/Diptarka-Samanta/Puja-App/actions/workflows/android-release.yml"><img alt="Android build workflow" src="https://github.com/Diptarka-Samanta/Puja-App/actions/workflows/android-release.yml/badge.svg"></a>
 
-This package updates the account edition of the original application. Firebase Authentication and the existing default Firestore pandal database remain in use. User profiles, avatars, itineraries, approved contribution receipts and XP are now stored in the separate Supabase PostgreSQL database. No second Firestore database is needed.
+  <img src="Pandal%20Hopper_%20Durga%20Puja%20Nights.png" width="100%" alt="Pandal Hopper festive desktop landing artwork">
+</div>
 
-## Step 1 — Complete the SQL setup
+## About
 
-1. Open https://supabase.com/dashboard/project/ajbecrvuqlyhgxgpmvhk
-2. Choose SQL Editor → New query.
-3. Open the file **supabase-setup.sql** in Notepad or VS Code.
-4. Copy all of its contents, paste into the SQL Editor, and click Run.
-5. Look for Success, and verify the profiles, plans, receipts and badges tables in Table Editor.
-6. The script is compatible with the four earlier tables: it preserves data and adds any missing schema. It also creates a calculated puja_leaderboard view and restricts table access. Do not turn off RLS or create broad public policies.
+Pandal Hopper helps visitors discover puja pandals, temples, food stalls and essential services, navigate between destinations, plan festival visits and contribute useful local map information. It combines a responsive web application with cloud authentication, real-time map synchronization and a gamified contribution system.
 
-## Step 2 — Deploy the account function to Supabase
+Developed by **Diptarka Samanta** as a B.Tech CSE (AI & ML) final-year project at the **Institute of Engineering & Management (IEM)**, batch 2023–2027.
 
-This server-side Edge Function verifies each Firebase token and derives the account UID itself. It uses Supabase's built-in server-only credentials; the browser has only the publishable key. You do not need a Firebase service account for this function and you do not need to grant every user a Firebase custom role. If you enabled Supabase Third-Party Auth earlier, you may leave it enabled, but this edition does not rely on that direct-integration path.
+## Try the project
 
-### Dashboard method
-1. In your Supabase dashboard open **Edge Functions**.
-2. Select **Deploy a new function** → choose the editor option.
-3. Name the function exactly **puja-accounts**.
-4. Open `supabase/functions/puja-accounts/index.ts` from this ZIP.
-5. Replace the editor's entire sample code with the contents of that file.
-6. Deploy.
-7. Open the deployed function's **Details / Settings**; set its **Verify JWT** (sometimes "Verify JWT with legacy secret") gateway option OFF and save. This is intentional ONLY for this function: the function itself verifies Firebase's signed ID tokens, issuer, audience, expiry, verified email and UID. The gateway's Supabase-specific JWT check is not used. Never disable authentication checks in the function code.
-8. Check function logs if there is an error. Use the CLI method if your dashboard does not show the gateway option.
+| Platform | Link |
+| --- | --- |
+| Web application | [Open Pandal Hopper](https://diptarka-samanta.github.io/Puja-App/) |
+| Android APK | [Download the demo APK](https://github.com/Diptarka-Samanta/Puja-App/releases/download/v1.0.0-demo/Pandal-Hopper-v1.0.0-demo.apk) |
+| Releases and checksum | [View release assets](https://github.com/Diptarka-Samanta/Puja-App/releases/tag/v1.0.0-demo) |
+| Android instructions | [Installation and build guide](docs/ANDROID.md) |
 
-### CLI alternative (PowerShell on your laptop)
-Open the extracted application folder, not the admin-tools folder, then:
-```powershell
-npx supabase login
-npx supabase functions deploy puja-accounts --project-ref ajbecrvuqlyhgxgpmvhk --no-verify-jwt
+The Android demo is an installable, debug-signed launcher for the live website using a Chrome Custom Tab or browser fallback. It requires internet access; it is not a standalone native or offline app.
+
+## Core features
+
+| Module | Capabilities |
+| --- | --- |
+| Live map | Mapbox map, location search, GPS, category filters, custom illustrated markers and crowd indicators |
+| Route finder | Origin/destination selection, alternative routes, travel modes and verified community-road routing |
+| Community road mapper | GPS-based recording, private draft preview, mandatory access category, shared publication and administrator verification |
+| Location management | Pin new places, edit details, upload photos, live catalog updates and protected moderation |
+| User accounts | Email/Google sign-in, guest access, unique Firebase account ID and persistent profile |
+| Collectibles | 50 illustrated avatars, six avatar frames, cumulative XP unlocks and badges; personal/Google profile photos |
+| Community engagement | Contribution review, leaderboard, saved visit plans and festival tools |
+| Festive design | Responsive layouts, mobile landing artwork, theme controls and optional dhak audio |
+
+The artwork catalog includes **181 supplied PNG assets**: 50 avatars, six frames and 125 map-marker designs. Some markers are alternate designs for the same place category.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Web interface | HTML5, CSS3, vanilla JavaScript |
+| Maps and directions | Mapbox GL JS, Mapbox directions and a community-road graph |
+| Identity | Firebase Authentication |
+| Public map database | Firebase Cloud Firestore |
+| Private account database | Supabase PostgreSQL |
+| Account backend | Supabase Edge Functions (TypeScript / Deno) |
+| Android companion | Java, Gradle, Android SDK, Chrome Custom Tabs |
+| Deployment | GitHub Pages and GitHub Actions |
+| Testing | Node.js built-in test runner and regression scripts |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    W[Web browser / Android launcher] --> UI[GitHub Pages frontend]
+    UI --> AUTH[Firebase Authentication]
+    UI --> MAP[Mapbox maps and directions]
+    UI --> FS[Firestore: places, roads, submissions]
+    AUTH --> EDGE[Supabase Edge Function: verify Firebase token]
+    UI --> EDGE
+    EDGE --> PG[Supabase PostgreSQL: profiles, plans, XP]
+    EDGE --> FS
 ```
-If local Docker is unavailable and the CLI offers API-based deployment, add `--use-api`. The included supabase/config.toml sets verify_jwt=false. Do not run supabase db push or reset. Use the SQL Editor step above.
 
-## Step 3 — Verify Firebase settings
+Map records and user-account records are intentionally stored separately. Firebase Authentication provides the account identity; the Edge Function validates Firebase ID tokens before accessing private account records. It also reads moderated contributions to calculate XP.
 
-1. Go to Firebase Console → original project **pujo-parikrama-d047a**.
-2. Authentication → Sign-in method → enable Email/Password.
-3. Authentication → Settings → Authorized domains → add localhost if needed, plus your hosting domain.
-4. Firestore → select the existing **(default)** database → Rules. Back up your existing pandal records and rules first.
-5. Publish the contents of **firestore.pandals.rules**. This enables public pandal reads and protected contribution submissions, with verified-admin-only public writes. If other applications share this Firebase project, review their rules needs first; the supplied rules deny other collections including the old insecure password-hash collections.
-6. Do not create or deploy another accounts database. If you already created one, this ZIP does not modify or delete it.
+See the [architecture and data-flow guide](docs/ARCHITECTURE.md) for more details.
 
-## Step 4 — Run the website
+## Run locally
 
-1. Extract the entire ZIP.
-2. Double-click run.bat or open PowerShell in the extracted folder and run `python -m http.server 3000`.
-3. Open http://localhost:3000.
-4. Select Create your account, fill display name/email/password, verify the email and select I verified my email.
-5. Open My profile, select an avatar, then save.
-6. In Supabase Table Editor → profiles check for the Firebase UID and selected avatar.
-7. Save an itinerary and check the plans table.
-8. Sign out and back in to verify the data persists.
+**Requirements:** Python 3 for a local web server, Node.js 24+ for regression tests, internet access for cloud services.
 
-The project URL and publishable key you supplied are already in account-config.js. Do not place a database password, service role key, secret API key or service-account JSON in the website.
-
-## Step 5 — Administrator and contribution rewards
-
-For your first moderator, register and verify the email normally, then use the included trusted administrator script (only on your own computer):
-```powershell
-cd admin-tools
-npm install
-$env:GOOGLE_APPLICATION_CREDENTIALS = "C:\private\firebase-admin.json"
-node set-admin.cjs pujo-parikrama-d047a YOUR_VERIFIED_ADMIN_EMAIL grant
+```bash
+git clone https://github.com/Diptarka-Samanta/Puja-App.git
+cd Puja-App
+python -m http.server 3000
 ```
-The credentials file must be obtained through your own Firebase/Google Cloud console with appropriate permissions and stored outside the website. Never share it or commit it to GitHub. If using application default credentials, the environment variable can be omitted. Sign out/in to refresh the Firebase token. Existing moderators already having the admin claim can skip this step.
 
-Ordinary verified users submit a new pandal, photo, edit, crowd/queue report, rating or duplicate report. Requests remain pending in Firestore until the administrator reviews them. The public update and decision are committed together in Firestore. The Edge Function reads the moderated record directly from Firestore and calculates the reward itself. A unique submission ID in PostgreSQL prevents repeated credit. When the receipt write or acknowledgment fails, the moderation UI offers retry with no extra XP. The leaderboard is calculated from receipts, not a user-editable score. This is an eventually consistent two-database design, not one cross-database transaction.
+Open <http://localhost:3000>. On Windows, you can also launch `run.bat`.
 
-Profiles refresh every 30 seconds while signed in; the public Firestore catalog still syncs in real time. Public leaderboard shows nickname, avatar and XP, not account email. Account UID identifies a Firebase account and is stored as TEXT in PostgreSQL.
+The repository's configured frontend points to the existing project services. For development with your own cloud resources, configure Firebase, Supabase, Mapbox and authorized domains before signing in or writing data. Do not run database migrations against production without authorization and backups.
 
-## Validation and limitations
+- [Complete Firebase and Supabase setup](docs/SETUP.md)
+- [Android installation and build](docs/ANDROID.md)
+- [Final-year demo checklist and validation](docs/DEMO.md)
 
-- Local JavaScript syntax checks and existing tests passed. Run `node tests/smoke.cjs` to repeat.
-- No live Supabase SQL execution, Edge Function deployment, email delivery or Mapbox integration test was performed; those require your project setup. Test in staging before publication.
-- Edge Function verifies Firebase ID tokens using Google's public keys, but does not check Firebase token revocation in real time; a revoked token may be valid until expiry. The Firebase rules independently authorize Firestore moderation. Add live revocation checking and abuse/rate limiting for production.
-- Free hosting has usage/inactivity limits. Keep an eye on quotas; profile refresh uses Edge Function invocations.
-- Data in a previously created Firestore accounts database is not migrated automatically. Old username/password hashes are never imported.
-- Pandal dataset estimates, historic images/counts and map providers remain as in the original app; they were not independently verified. Firebase and map providers require internet.
-- Avatar choices remain preset icons; saved checklist is last-write-wins across devices.
-- For deployment publish the web frontend files/assets only; keep admin tools, SQL and server function source outside static public deployment where possible.
+## Repository guide
 
-Official docs:
-https://supabase.com/docs/guides/functions/function-configuration
-https://supabase.com/docs/guides/functions/secrets
-https://firebase.google.com/docs/auth/admin/verify-id-tokens
+| Path | Purpose |
+| --- | --- |
+| `index.html`, `app.js`, `styles.css` | Web application and core interface |
+| `accounts.js`, `accounts.css`, `account-config.js` | Account and profile UI/configuration |
+| `puja-art.js` | Illustrated avatar, frame and marker catalog |
+| `designer_9_10/`, `designer_8/`, `others/` | Supplied PNG asset collections |
+| `firebase-client.mjs`, `firestore.pandals.rules` | Firestore integration and access rules |
+| `road-core.js`, `road-mapper.js` | GPS recording and custom-road routing |
+| `supabase-setup.sql`, `supabase/` | Account database schema and Edge Function |
+| `admin-tools/` | Trusted administrative utilities |
+| `android/` | Android demo launcher |
+| `tests/`, `docs/` | Regression tests and technical documentation |
 
+## Testing and limitations
 
+Run the local regression suite using Node.js 24+:
 
-## Collectible profile emblems and map artwork
+```bash
+node --test tests/*.test.cjs
+node tests/smoke.cjs
+node tests/asset-ui.cjs
+node tests/live-catalog.cjs
+```
 
-The illustrated asset update registers all 181 PNGs already in the repository: 50 avatars (10 starter, 15 Copper, 15 Gold, 10 Royal), six frames and 125 markers (100 subjects and 25 alternate designs). The old 144 vector emblems are retired. Existing legacy selections are mapped to the nearest eligible uploaded PNG when opening the profile; personal and Google photos are retained. New accounts start with the illustrated Diya. XP is cumulative and never spent.
+The web app depends on network access, map-provider availability, cloud quotas and the deployed backend configuration. GPS accuracy, road accessibility and crowd estimates vary; community road geometry is not a replacement for authoritative navigation or safety information. Automated tests do not replace real-device, authentication and live-database testing.
 
-- All 50 uploaded avatars appear by default, with optional tier filters. Avatar unlocks: 0 / 250 / 500 / 1,000 approved contribution XP. Frame unlocks: Bronze 0, Silver 250, Gold 500, Emerald 1,000, Amethyst 2,500, Diamond 5,000. Both selections are validated on the server. Frames are optional and can be removed.
-- The profile screen supports Google profile photos (while signed in with Google) and device uploads (JPG/PNG/WebP, up to 10 MB input; centered 160×160 JPEG output). Personal photos are stored only in the existing Supabase profile avatar field, not in Firestore. The leaderboard returns a default emblem for private photos.
-- The add/edit and map-filter panels support 127 concrete place categories. The custom artwork picker offers exactly the 125 uploaded PNGs, with name search and group filters. The two temple/food sets share the same place categories; alternate artwork does not change a location's filter. Festival categories without dedicated marker PNGs use matching uploaded deity or symbol avatars. Old SVG/emoji markers are replaced by the category PNG; saved explicit PNG variants remain.
-- Asset paths, subject names and place categories are listed in `puja-art.js`. Existing Firestore field names remain unchanged: `category`, `customEmoji` and `icon` (illustrated marker IDs look like `art:png_pharmacy`). Selecting custom artwork changes only the image, not the place category.
-- **Existing database: first run `supabase/avatar-frames-migration.sql` in the Supabase SQL Editor of puja-user-db.** It adds the optional frame field and exposes it to the authenticated Edge Function's leaderboard view. It preserves accounts, photos, XP, itineraries, contribution receipts and all Firestore map data. The full `supabase-setup.sql` includes this migration for fresh installations. Keep RLS enabled.
-- **Deploy the updated `puja-accounts` Edge Function before deploying the frontend.** In your existing Supabase project, copy the full updated `supabase/functions/puja-accounts/index.ts` to the Dashboard editor and redeploy the existing function, keeping the Firebase token verification code and the existing secrets/configuration. Alternatively run `supabase functions deploy puja-accounts --project-ref ajbecrvuqlyhgxgpmvhk --no-verify-jwt` if the CLI is configured. Keep gateway Verify JWT disabled only for this function because it verifies Firebase ID tokens itself.
-- Verify login, profile save/reload, photo selection, XP locks, marker creation/edit/filter and moderation on a test account before promoting to production.
-- Run the catalog regression test with Node.js 24+: `node --test tests/art-catalog.test.cjs`, then `node tests/smoke.cjs`. Run `node tests/asset-ui.cjs` for a mocked DOM interaction smoke test (no production credentials or browser required).
+## Contributing, security and licensing
 
-## Live location save fix
+- [Contribution guide](CONTRIBUTING.md)
+- [Security reporting](SECURITY.md)
+- [Release history](CHANGELOG.md)
+- [MIT license (original source code)](LICENSE) and [third-party notices and media exclusions](NOTICE.md)
 
-Confirmed creates and edits update the map, list and details immediately after Firestore acknowledges the transaction. Live Firestore snapshots keep other clients synchronized. Regular-user updates use field patches rather than rewriting whole documents. Existing permissions are unchanged.
+Original software source code is available under MIT. Artwork, audio, branding, third-party components, map data and personal data are excluded from the MIT grant. See the license scope and notices before reusing assets.
 
-For bundled locations that do not yet exist in Firestore, sign in as a verified administrator, open the Admin Manager and click **Sync missing built-in locations** once. This creates only missing, non-deleted records, never overwriting existing records. Before that sync, non-admin edits of bundled locations go to the existing contribution approval queue. Non-admin coordinate changes also require approval; ordinary details and new pins save directly. Approved changes publish immediately.
+Never commit private credentials, service-account JSON, database passwords or signing keys.
 
-No rules change, Supabase migration or Edge Function redeployment is needed for this fix if the previous PNG/frame release was deployed correctly. Do not reset either database.
-
-Run `node tests/live-catalog.cjs` for transaction, patch and immediate-update regression checks.
-
-## Community Road Mapper (GPS)
-
-Use **Tools → Road Mapper → Start marking** on a GPS-enabled phone over HTTPS. Sign in with a verified account. Walk a publicly accessible road; the app samples high-accuracy GPS positions and draws a private dotted preview with open circles at turns/endpoints. Stop marking, enter a name, choose the **mandatory access category**, optional width, direction and color, and publish. Roads appear for all viewers after Firestore confirms the write. An administrator checks public access, allowed vehicles, direction and connections before verifying a road for navigation. Only the administrator can delete a published road.
-
-- Six access categories: pedestrians, bicycles, motorcycles, autos/e-rickshaws, cars, and wide/bus-accessible roads. The displayed color can be overridden without changing the access category.
-- Temporary 3×3 grid-cell reservations (~100–300 metres, varies by latitude) are claimed transactionally as the recording progresses. Normal clients cannot claim another active session's cells. Leases expire after roughly three minutes without renewals; discard and publication release them. The tool stops for large GPS gaps, weak fixes are skipped, and recording is capped at 1,200 points / 120 cells / 30 minutes. Stopped drafts must be published within five minutes. Unfinished geometry stays in memory and is discarded on page reload, sign-out or cancellation. GPS tracking requires a foreground browser (background tabs may throttle).
-- Roads are stored in `community_roads`, with a separate `road_recording_locks` collection. No Supabase schema, account or pandal data changes. Public geometry is stored only when published; no user UID is included in the public road record. Temporary locks contain an authenticated UID, random recording ID, grid-cell ID and expiry, and cannot be listed. Do not record private property or home routes.
-- The route finder adds verified roads to a directed shortest-distance graph together with provider route geometries. Road endpoints may connect within 12 m; it does not deliberately connect arbitrary mid-road crossings. It uses a community route when shorter than provider candidates or when a connected custom-only route is available. This is a local overlay, not an edit to Mapbox's global road network. ETA is estimated, not live traffic. Provider profiles approximate motorcycle/auto travel as driving; custom access rules are enforced independently.
-- GPS evidence and cell leases are checked by the app and rule-constrained, but a browser is not a trusted GPS attestation device. Malicious clients may fabricate geometry or claim cells; administrators must verify roads. For production-scale abuse resistance, move recording/lease validation to a trusted server and add rate limits. Restrict routing to verified roads as this version does.
-
-**Deployment:** Publish the updated `firestore.pandals.rules` in the existing Firebase project's Firestore Rules tab before enabling this UI. The additions introduce only the road and lease collections; existing pandal and submission rules are unchanged. Firestore automatically creates collections on the first successful write. Deploy the frontend normally; no Supabase migrations or API secrets are necessary. Test on two signed-in GPS devices in the same area before public launch. Do not reset any database.
-
-Run `node --test tests/road-core.test.cjs` and `node --test tests/road-mapper.test.cjs` for geometry, routing, GPS state and simulated transaction checks. These do not replace a Firestore emulator or real-device GPS tests.
+<div align="center">
+  <strong>Built for exploring Bengal's festivals.</strong><br>
+  <a href="https://github.com/Diptarka-Samanta">Diptarka Samanta</a>
+</div>

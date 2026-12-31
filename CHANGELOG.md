@@ -1,0 +1,24 @@
+# Changelog
+
+This file records the project's released demo and summarizes the existing web application. Future changes should be listed with their release/date.
+
+## v1.0.0-demo — Android academic demo
+
+- Installable Android launcher for the existing GitHub Pages website.
+- Chrome Custom Tab with default HTTPS browser fallback.
+- Existing authentication, map and account databases remain unchanged.
+- GitHub Actions builds and lints the launcher, checks the APK signature and publishes a SHA-256 checksum.
+- Initial demo is debug-signed; internet and browser permissions are required.
+
+[GitHub release](https://github.com/Diptarka-Samanta/Puja-App/releases/tag/v1.0.0-demo) · [Android guide](docs/ANDROID.md)
+
+## Existing web features
+
+- Firebase identity and Firestore map catalog, with separate Supabase account storage.
+- Illustrated avatar and frame collection, XP unlocks, badges, contribution moderation and leaderboard.
+- Custom PNG place-marker selection and category filters.
+- Live location creates/edits and real-time catalog synchronization.
+- GPS community-road mapping, road access classifications and verified-road routing.
+- Login-to-map flow, responsive festive interface and visit planning.
+
+The list describes project functionality rather than a claim of exhaustive device or production testing.
