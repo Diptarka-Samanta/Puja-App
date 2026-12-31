@@ -6729,7 +6729,9 @@ function setMatrixDistanceUnit(unit) {
     const inKm = +(curVal / 1000).toFixed(2);
     if (inputEl) {
       inputEl.value = inKm;
-      inputEl.step = '0.1';
+      inputEl.step = '0.05';
+      inputEl.min = '0.05';
+      inputEl.max = '50';
     }
     if (labelEl) labelEl.textContent = 'km';
   } else {
@@ -6737,6 +6739,8 @@ function setMatrixDistanceUnit(unit) {
     if (inputEl) {
       inputEl.value = inM;
       inputEl.step = '50';
+      inputEl.min = '50';
+      inputEl.max = '50000';
     }
     if (labelEl) labelEl.textContent = 'meters';
   }
@@ -9417,6 +9421,8 @@ function switchFinderSubtab(tab) {
   const matrixSection = document.getElementById('finder-matrix-section');
   const btnNav = document.getElementById('subtab-route-nav');
   const btnMatrix = document.getElementById('subtab-route-matrix');
+  btnNav?.setAttribute('aria-pressed', String(tab === 'nav'));
+  btnMatrix?.setAttribute('aria-pressed', String(tab !== 'nav'));
 
   if (tab === 'nav') {
     if (navSection) navSection.style.display = 'block';
@@ -9495,6 +9501,7 @@ function setRouteMode(mode) {
   // 1. Update mode chips in Route Finder
   document.querySelectorAll('.route-mode-chips .mode-chip').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.mode === mode);
+    btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
   });
 
   // 2. Update active mode buttons in Active Route Banner
@@ -9529,6 +9536,7 @@ function updateTravelModeUi() {
     currentFinderMode = selected.value;
     document.querySelectorAll('.route-mode-chips .mode-chip').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.mode === currentPlannerTravelMode);
+      btn.setAttribute('aria-pressed', String(btn.dataset.mode === currentPlannerTravelMode));
     });
     document.querySelectorAll('.banner-mode-quick .banner-mode-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.mode === currentPlannerTravelMode);
@@ -9839,7 +9847,19 @@ async function fetchMultiCorridorRoutes(origin, dest, mode = null) {
   return window.PujaRoadMapper?.addCandidate(origin,dest,providerRoutes,activeMode)||providerRoutes;
 }
 
+let finderRouteRequest = 0;
 async function calculateAndDisplayMultiRoutes() {
+  const request = ++finderRouteRequest;
+  const findBtn = document.querySelector('.btn-find-routes');
+  const findLabel = document.getElementById('route-find-label');
+  const setLoading = loading => {
+    if (findBtn) {
+      findBtn.disabled = loading;
+      findBtn.setAttribute('aria-busy', String(loading));
+    }
+    if (findLabel) findLabel.textContent = loading ? 'Finding routes…' : 'Find Low-Traffic Routes & Stops';
+  };
+  setLoading(false);
   const origin = getLocationFromState('A');
   const dest = getLocationFromState('B');
 
@@ -9858,21 +9878,15 @@ async function calculateAndDisplayMultiRoutes() {
     return;
   }
 
-  const findBtn = document.querySelector('.btn-find-routes');
-  if (findBtn) {
-    findBtn.innerHTML = '⏳ Computing Real Road Paths...';
-    findBtn.disabled = true;
-  }
-
+  setLoading(true);
+  try {
   const mode = currentFinderMode || 'car';
-  activeMultiRoutes = await fetchMultiCorridorRoutes(origin, dest, mode);
+  const routes = await fetchMultiCorridorRoutes(origin, dest, mode);
+  if (request !== finderRouteRequest) return;
+  if (!Array.isArray(routes) || !routes.length) throw new Error('No routes returned');
+  activeMultiRoutes = routes;
   selectedRouteIndex = 0;
   currentRouteNavDest = { ...dest, id: (routeLocations.B && routeLocations.B.id) ? routeLocations.B.id : 'destination' };
-
-  if (findBtn) {
-    findBtn.innerHTML = '⚡ Find Low-Traffic Routes & Stopages';
-    findBtn.disabled = false;
-  }
 
   // Render cards
   const cardsList = document.getElementById('routes-cards-list');
@@ -9902,6 +9916,14 @@ async function calculateAndDisplayMultiRoutes() {
   drawAllRoutesOnMap(activeMultiRoutes, 0);
 
   showToast(`🚦 ${activeMultiRoutes.length} real road routes computed: 🟢 Best road marked green!`);
+  } catch (error) {
+    if (request === finderRouteRequest) {
+      console.warn('Route search failed:', error);
+      showToast('Could not find routes. Check connectivity and try again.');
+    }
+  } finally {
+    if (request === finderRouteRequest) setLoading(false);
+  }
 }
 
 function selectAlternativeRoute(index) {

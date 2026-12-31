@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="./styles.css?v=23.0" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
   <link rel="stylesheet" href="./road-mapper.css?v=1" />
-  <link rel="stylesheet" href="./ui-polish.css?v=1" />
+  <link rel="stylesheet" href="./ui-polish.css?v=2" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
 /* Screen state must override decorative landing display: block !important. */
@@ -1373,17 +1373,16 @@ body.puja-front-visible #app-container {
       <section id="view-finder" class="tab-view">
         <div class="view-header">
           <h2>🧭 Shortest Path & Route Finder</h2>
-          <p>Put two locations to place routes based on low traffic with 2 to 3 alternative paths, road plans, stopages,
-            and live location updates</p>
+          <p>Choose two locations and a travel mode to compare routes, stops and travel times.</p>
         </div>
 
         <!-- Sub-Tab Switcher: Multi-Route vs Shortest Distance -->
         <div class="finder-subtabs">
-          <button type="button" class="subtab-btn active" id="subtab-route-nav" onclick="switchFinderSubtab('nav')">
-            🚗 A ➔ B Multi-Route Navigator
+          <button type="button" class="subtab-btn active" id="subtab-route-nav" aria-pressed="true" onclick="switchFinderSubtab('nav')">
+            A → B Route Navigator
           </button>
-          <button type="button" class="subtab-btn" id="subtab-route-matrix" onclick="switchFinderSubtab('matrix')">
-            🎯 Nearest Pandals Matrix
+          <button type="button" class="subtab-btn" id="subtab-route-matrix" aria-pressed="false" onclick="switchFinderSubtab('matrix')">
+            Nearest Pandals Matrix
           </button>
         </div>
 
@@ -1398,11 +1397,11 @@ body.puja-front-visible #app-container {
                 <strong>Origin (Location A)</strong>
               </label>
               <!-- Location A Display -->
-              <div class="loc-picker-display" id="loc-a-display" onclick="openLocationPicker('A')">
+              <button type="button" class="loc-picker-display" id="loc-a-display" onclick="openLocationPicker('A')">
                 <span class="loc-picker-icon">📍</span>
                 <span class="loc-picker-text" id="loc-a-text">My Current GPS Location</span>
                 <span class="loc-picker-chevron">›</span>
-              </div>
+              </button>
               <!-- Location A Action Buttons -->
               <div class="loc-action-row">
                 <button type="button" class="loc-action-btn loc-gps-btn" onclick="setLocationGPS('A')"
@@ -1439,11 +1438,11 @@ body.puja-front-visible #app-container {
                 <strong>Destination (Location B)</strong>
               </label>
               <!-- Location B Display -->
-              <div class="loc-picker-display" id="loc-b-display" onclick="openLocationPicker('B')">
+              <button type="button" class="loc-picker-display" id="loc-b-display" onclick="openLocationPicker('B')">
                 <span class="loc-picker-icon">🎯</span>
                 <span class="loc-picker-text" id="loc-b-text">Select Destination...</span>
                 <span class="loc-picker-chevron">›</span>
-              </div>
+              </button>
               <!-- Location B Action Buttons -->
               <div class="loc-action-row">
                 <button type="button" class="loc-action-btn loc-map-btn" id="loc-b-map-btn"
@@ -1465,19 +1464,20 @@ body.puja-front-visible #app-container {
             <div class="route-mode-row">
               <span style="font-size: 11px; font-weight: 700; color: #64748b;">Travel Mode:</span>
               <div class="route-mode-chips">
-                <button type="button" class="mode-chip active" data-mode="car" onclick="setRouteMode('car')">🚗 Car /
+                <button type="button" class="mode-chip active" data-mode="car" aria-pressed="true" onclick="setRouteMode('car')">🚗 Car /
                   Cab</button>
-                <button type="button" class="mode-chip" data-mode="bike" onclick="setRouteMode('bike')">🛵 Bike</button>
-                <button type="button" class="mode-chip" data-mode="cycle"
+                <button type="button" class="mode-chip" data-mode="bike" aria-pressed="false" onclick="setRouteMode('bike')">🛵 Bike</button>
+                <button type="button" class="mode-chip" data-mode="cycle" aria-pressed="false"
                   onclick="setRouteMode('cycle')">Bicycle</button><button type="button" class="mode-chip"
-                  data-mode="auto" onclick="setRouteMode('auto')">Auto-rickshaw</button>
-                <button type="button" class="mode-chip" data-mode="walk" onclick="setRouteMode('walk')">🚶 Walk</button>
-                <button type="button" class="mode-chip" data-mode="bus" onclick="setRouteMode('bus')">🚌 Bus</button>
+                  data-mode="auto" aria-pressed="false" onclick="setRouteMode('auto')">Auto-rickshaw</button>
+                <button type="button" class="mode-chip" data-mode="walk" aria-pressed="false" onclick="setRouteMode('walk')">🚶 Walk</button>
+                <button type="button" class="mode-chip" data-mode="bus" aria-pressed="false" onclick="setRouteMode('bus')">🚌 Bus</button>
               </div>
             </div>
 
-            <button type="button" class="btn-festive btn-find-routes" onclick="calculateAndDisplayMultiRoutes()">
-              ⚡ Find Low-Traffic Routes & Stopages
+            <button type="button" class="btn-festive btn-find-routes" onclick="calculateAndDisplayMultiRoutes()" aria-busy="false">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h9a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h9"/></svg>
+              <span id="route-find-label">Find Low-Traffic Routes &amp; Stops</span>
             </button>
           </div>
 
@@ -1506,7 +1506,7 @@ body.puja-front-visible #app-container {
               <div id="stopages-timeline-list" class="stopages-timeline"></div>
 
               <!-- Navigation CTAs -->
-              <div style="display: flex; gap: 10px; margin-top: 14px;">
+              <div class="route-result-actions">
                 <button type="button" class="btn-festive" onclick="startSelectedRouteNavigation()"
                   style="flex: 2; justify-content: center; padding: 11px; font-weight: 800;">
                   🚀 Start Live GPS Navigation
@@ -1530,12 +1530,12 @@ body.puja-front-visible #app-container {
                 <span class="route-dot dot-origin"></span>
                 <strong>Origin Radar Center (Location A)</strong>
               </div>
-              <div class="loc-picker-display" id="matrix-loc-a-display" onclick="openLocationPicker('A')"
+              <button type="button" class="loc-picker-display" id="matrix-loc-a-display" onclick="openLocationPicker('A')"
                 title="Change Origin Point A">
                 <span class="loc-picker-icon" id="matrix-loc-a-icon">📍</span>
                 <span class="loc-picker-text" id="matrix-loc-a-text">My Current GPS Location</span>
                 <span class="loc-picker-chevron">›</span>
-              </div>
+              </button>
               <div class="loc-action-row">
                 <button type="button" class="loc-action-btn loc-gps-btn"
                   onclick="setLocationGPS('A'); onMatrixOriginChanged();" title="Use Live GPS for Point A">
@@ -3658,7 +3658,7 @@ body.puja-front-visible #app-container {
   <script src="./account-config.js"></script>
   <script src="./puja-art.js?v=4"></script>
   <script src="./road-core.js?v=1"></script>
-  <script src="./app.js?v=28.0"></script>
+  <script src="./app.js?v=29.0"></script>
   <script src="./accounts.js?v=13"></script>
   <script src="./road-mapper.js?v=1"></script>
 </body>
