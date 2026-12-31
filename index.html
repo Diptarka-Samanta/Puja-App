@@ -33,8 +33,19 @@
 
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.0" />
-  <link rel="stylesheet" href="./accounts.css?v=26" />
+  <link rel="stylesheet" href="./accounts.css?v=27" />
   <link rel="stylesheet" href="./road-mapper.css?v=1" />
+  <!-- Critical screen-state rules also protect against cached landing CSS. -->
+  <style id="puja-screen-visibility">
+/* Screen state must override decorative landing display: block !important. */
+#puja-landing[hidden],
+#puja-front-auth[hidden],
+#app-container[hidden],
+body:not(.puja-front-visible) #puja-landing,
+body.puja-front-visible #app-container {
+  display: none !important;
+}
+  </style>
 
   <!-- Critical Inline Styles for Festive Puja Subcategories Drawer (immune to CSS cache) -->
   <style id="puja-subcategories-critical-styles">
