@@ -3147,7 +3147,9 @@ function renderGroupedMarkerDropdowns() {
   const groups = {
     food: { title: 'Food & Cafes', icon: pinArt('food'), hint: 'Restaurants, street food, sweets & tea', items: [] },
     shops: { title: 'Shops & Markets', icon: pinArt('market'), hint: 'Grocery, stalls, books, clothes & local shops', items: [] },
-    services: { title: 'Services & Essentials', icon: pinArt('medical'), hint: 'Medical, transport, ATM, parking & utilities', items: [] },
+    services: { title: 'Services & Essentials', icon: pinArt('medical'), hint: 'Medical, ATM, public services & utilities', items: [] },
+    travel: { title: 'Travel & Transport', icon: pinArt('rail_station'), hint: 'Airport, ferry, tram, railway, auto & parking', items: [] },
+    landmarks: { title: 'Heritage & Landmarks', icon: pinArt('statue_tagore'), hint: 'Statues, monuments, ghats & heritage buildings', items: [] },
     activities: { title: 'Events & Activities', icon: pinArt('mela'), hint: 'Mela, fairs, parks & community spaces', items: [] }
   };
   for (const [id, cfg] of Object.entries(MARKER_CATEGORY_CONFIG)) {
@@ -3155,9 +3157,16 @@ function renderGroupedMarkerDropdowns() {
     const g = (cfg.group || '').toLowerCase();
     const label = (cfg.label || '').toLowerCase();
     let bucket = 'shops';
-    if (g === 'food' || ['food','streetfood','icecream'].includes(id) || /food|cafe|tea|sweet|biryani|bakery|juice|snack|restaurant/.test(label)) bucket = 'food';
-    else if (g === 'medical' || g === 'utility' || g === 'transport' || g === 'service' || ['medical','grocery'].includes(id) || /hospital|clinic|medical|pharmacy|police|atm|bank|toilet|parking|station|bus|metro|fuel|water|fire/.test(label)) bucket = 'services';
-    else if (g === 'event' || g === 'leisure' || ['mela','activity'].includes(id) || /mela|fair|park|stage|ground|museum|cinema|activity|club|garden/.test(label)) bucket = 'activities';
+    if (g === 'landmark' || ['heritage_building','museum'].includes(id)) bucket = 'landmarks';
+    else if (g === 'travel' || g === 'transport') bucket = 'travel';
+    else if (g === 'food' || ['food','streetfood','icecream'].includes(id)) bucket = 'food';
+    else if (g === 'health' || g === 'facilities' || g === 'medical' || g === 'utility' || g === 'service' || id==='medical') bucket = 'services';
+    else if (g === 'culture' || g === 'event' || g === 'leisure' || ['mela','activity'].includes(id)) bucket = 'activities';
+    else if (g === 'shop' || ['grocery','bookstall','xerox'].includes(id)) bucket = 'shops';
+    else if (/food|cafe|tea|sweet|biryani|bakery|juice|snack|restaurant/.test(label)) bucket = 'food';
+    else if (/hospital|clinic|medical|pharmacy|police|atm|bank|toilet|water|fire/.test(label)) bucket = 'services';
+    else if (/parking|station|bus|metro|fuel/.test(label)) bucket = 'travel';
+    else if (/mela|fair|park|stage|ground|cinema|activity|club|garden/.test(label)) bucket = 'activities';
     groups[bucket].items.push([id, cfg]);
   }
   host.replaceChildren();
@@ -5685,7 +5694,7 @@ function renderQuickEmojiBars() {
     const controls=document.createElement('div');controls.className='puja-marker-picker-controls';
     const search=document.createElement('input');search.type='search';search.className='form-input';search.placeholder='Search marker artwork';search.setAttribute('aria-label','Search marker artwork');
     const group=document.createElement('select');group.className='form-input';group.setAttribute('aria-label','Marker artwork group');
-    for(const [value,label] of [['all','All artwork'],['temple','Temples'],['food','Food'],['shop','Shops'],['health','Medical'],['facilities','Facilities'],['travel','Transport'],['culture','Culture']]){
+    for(const [value,label] of [['all','All artwork'],['temple','Temples'],['food','Food'],['shop','Shops'],['health','Medical'],['facilities','Facilities'],['travel','Transport'],['landmark','Heritage & Landmarks'],['culture','Culture']]){
       const opt=document.createElement('option');opt.value=value;opt.textContent=label;group.append(opt);
     }
     function filter(){const q=search.value.toLowerCase().trim();for(const b of bar.children)b.hidden=!(b.title.toLowerCase().includes(q)&&(group.value==='all'||group.value===b.dataset.group));}

@@ -40,11 +40,11 @@ The Android demo is an installable, debug-signed launcher for the live website u
 | Community road mapper | GPS-based recording, private draft preview, mandatory access category, shared publication and administrator verification |
 | Location management | Pin new places, edit details, upload photos, live catalog updates and protected moderation |
 | User accounts | Email/Google sign-in, guest access, unique Firebase account ID and persistent profile |
-| Collectibles | 50 illustrated avatars, six avatar frames, cumulative XP unlocks and badges; personal/Google profile photos |
+| Collectibles | 75 illustrated avatars, six avatar frames, cumulative XP unlocks and badges; personal/Google profile photos |
 | Community engagement | Contribution review, leaderboard, saved visit plans and festival tools |
 | Festive design | Responsive layouts, mobile landing artwork, theme controls and optional dhak audio |
 
-The artwork catalog includes **181 supplied PNG assets**: 50 avatars, six frames and 125 map-marker designs. Some markers are alternate designs for the same place category.
+The artwork catalog includes **256 supplied PNG assets**: 75 avatars, six frames and 175 map-marker designs. Some markers are alternate designs for the same place category. Heritage landmarks and transport have dedicated filters. [Artwork catalog and compatibility](docs/ASSETS.md).
 
 ## Technology stack
 
@@ -103,7 +103,7 @@ The repository's configured frontend points to the existing project services. Fo
 | `index.html`, `app.js`, `styles.css` | Web application and core interface |
 | `accounts.js`, `accounts.css`, `account-config.js` | Account and profile UI/configuration |
 | `puja-art.js` | Illustrated avatar, frame and marker catalog |
-| `designer_9_10/`, `designer_8/`, `others/` | Supplied PNG asset collections |
+| `assets/avatars/`, `assets/frames/`, `assets/markers/` | Descriptively named PNG artwork collections |
 | `firebase-client.mjs`, `firestore.pandals.rules` | Firestore integration and access rules |
 | `road-core.js`, `road-mapper.js` | GPS recording and custom-road routing |
 | `supabase-setup.sql`, `supabase/` | Account database schema and Edge Function |

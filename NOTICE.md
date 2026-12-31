@@ -19,7 +19,7 @@ These links are attribution and starting points for checking terms; they are not
 
 ## Illustrated and other media
 
-- The supplied PNG artwork under `designer_9_10/`, `designer_8/` and `others/` is used for avatars, frames and map markers. The repository also contains desktop/mobile landing artwork and branding.
+- The supplied PNG artwork under `assets/avatars/`, `assets/frames/` and `assets/markers/` is used for avatars, frames and map markers. The repository also contains desktop/mobile landing artwork and branding.
 - The repository contains festival audio files named `mythologychallengeryt-durga-puja-dhak-sound-9330.mp3` and `mythologychallengeryt-durga-puja-dhak-sound-125241.mp3`. Their filenames are not evidence of a verified audio license or author permission.
 - Provenance and redistribution rights for supplied images, artwork, audio and catalog photographs have not been independently verified. Before redistributing or using the project outside its authorized context, document the original source, creator and applicable license/permission, or replace any unverified material.
 - Names, logos and religious imagery are used in their project context; no affiliation with a third-party service or endorsement is implied.
