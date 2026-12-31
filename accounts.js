@@ -306,6 +306,7 @@ function applyAdminAvatarBadge(el, isAdmin) {
   }
 }
 function updateAuthUI() {
+  window.PujaPresence?.syncAuth();
   const admin=currentAuth.role==='admin';
   const helper=!admin && Boolean(currentAuth.uid) && isPujaHelperEmail(currentAuth.email);
   const roleLabel=admin?'Administrator':helper?'Helper':currentAuth.uid?'Regular User':'Guest';
@@ -521,6 +522,7 @@ async function handlePujaSession(user, explicit=false) {
   const hadAccount=Boolean(currentAuth.uid), epoch=++authEpoch;
   // Do not await a road lease release or any network/profile request before revealing the map.
   if(hadAccount && currentAuth.uid!==user?.uid){
+    window.PujaPresence?.resetSession();
     try{Promise.resolve(window.PujaRoadMapper?.discard(false)).catch(err=>console.warn('Discard road draft:',err));}catch(err){console.warn('Discard road draft:',err);}
   }
   closeProfile();stopListeners(personalUnsubs);
@@ -704,7 +706,7 @@ async function resetPujaPassword(){
 async function resendPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await backend.a.sendEmailVerification(u);setAuthMessage('Verification email sent.','success');}catch(err){setAuthMessage(readablePujaError(err),'error');}}
 async function checkPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await u.reload();if(!u.emailVerified)throw Error('Email is not verified yet. Check your inbox.');setAuthMessage('Email verified! Opening app…','success');await handlePujaSession(u,true);}catch(err){setAuthMessage(readablePujaError(err),'error');}}
 async function signOutPuja(asGuest=false){
-  try { await window.PujaRoadMapper?.discard(false); if(backend)await backend.a.signOut(backend.auth);
+  try { await Promise.race([Promise.resolve(window.PujaPresence?.stopSharing()),new Promise(resolve=>setTimeout(resolve,1200))]); window.PujaPresence?.resetSession(); await window.PujaRoadMapper?.discard(false); if(backend)await backend.a.signOut(backend.auth);
     ++authEpoch;stopListeners(personalUnsubs);profile=null;stats=null;accountReady=false;profileReady=false;retryProfileSync=null;profileEditing=false;mySubmissions=[];myReceipts=[];
     currentAuth={role:'guest',name:'Guest'};visitPlans=loadStoredPlans();myPlanReady=true;
     closeProfile();updateAuthUI();refreshPujaViews();showLanding();

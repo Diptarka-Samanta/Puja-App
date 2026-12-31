@@ -133,6 +133,24 @@ service cloud.firestore {
         && request.resource.data.verified is bool;
       allow delete: if admin();
     }
+    // Private voluntary presence: approximate grid cells only; no coordinates, name or email.
+    // The authenticated account owns its single current record; only the verified admin may read it.
+    function validActivePresence(uid) {
+      let d = request.resource.data;
+      return verified() && request.auth.uid == uid
+        && d.keys().hasAll(['latCell','lngCell','updatedAt','expiresAt'])
+        && d.keys().hasOnly(['latCell','lngCell','updatedAt','expiresAt'])
+        && d.latCell is int && d.latCell >= -9000 && d.latCell <= 8999
+        && d.lngCell is int && d.lngCell >= -18000 && d.lngCell <= 17999
+        && d.updatedAt == request.time
+        && d.expiresAt is timestamp && d.expiresAt > request.time
+        && d.expiresAt <= request.time + duration.value(3,'m');
+    }
+    match /active_user_presence/{uid} {
+      allow get, list: if admin();
+      allow create, update: if validActivePresence(uid);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
     // Old users/admins password-hash collections remain locked.
     match /{document=**} { allow read, write: if false; }
   }

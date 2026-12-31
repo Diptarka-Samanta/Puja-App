@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="./styles.css?v=23.0" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
   <link rel="stylesheet" href="./road-mapper.css?v=1" />
-  <link rel="stylesheet" href="./ui-polish.css?v=3" />
+  <link rel="stylesheet" href="./ui-polish.css?v=4" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
 /* Screen state must override decorative landing display: block !important. */
@@ -585,6 +585,7 @@ body.puja-front-visible #app-container {
         responsibly</span></footer>
   </main>
   <div id="app-container" hidden inert>
+    <button id="presence-sharing-status" type="button" hidden onclick="PujaPresence.stopSharing()" aria-label="Stop sharing approximate location with administrator">Sharing approximate location · Stop</button>
     <div id="puja-login-success" role="status" aria-live="polite" hidden></div>
 
     <!-- 1. Top Festive Navbar (Matching UI Mockup) -->
@@ -830,6 +831,12 @@ body.puja-front-visible #app-container {
                   </div>
                 </button>
 
+                <button type="button" class="tool-tile tile-square" id="presence-share-tile" hidden onclick="PujaPresence.toggleSharing()">
+                  <div class="tile-icon-box icon-indigo" aria-hidden="true">◎</div>
+                  <div class="tile-content"><span class="tile-title" id="presence-share-title">Share approximate location</span>
+                    <span class="tile-desc">Optional · only the administrator can see it</span></div>
+                </button>
+
                 <!-- 7. App Permissions -->
                 <button class="tool-tile tile-square" type="button" onclick="openPermissionsModal(true)"
                   title="Manage location, camera, files & notification permissions">
@@ -862,6 +869,7 @@ body.puja-front-visible #app-container {
                 <span class="filter-header-title">🎯 Map Spot Filters</span>
                 <span class="filter-header-subtitle">Select single or multiple markings</span>
               </div>
+              <button type="button" class="toolbox-close-btn filter-close-btn" onclick="closeToolboxWindow()" aria-label="Close filters">✕</button>
             </div>
 
             <div class="toolbox-filter-content">
@@ -1107,6 +1115,17 @@ body.puja-front-visible #app-container {
                   <div class="puja-subcategories-drawer" id="all-custom-markers-drawer">
                     <div id="expanded-marker-filters" class="puja-sub-cards-grid"></div>
                   </div>
+                </div>
+
+                <div id="active-users-filter-group" class="filter-card-expandable-wrap" hidden>
+                  <button type="button" id="active-users-filter" class="filter-radio-card" role="checkbox" aria-checked="false" onclick="PujaPresence.toggleAdmin()">
+                    <span class="chip-custom-radio"></span>
+                    <span class="filter-card-icon presence-filter-icon" aria-hidden="true">◎</span>
+                    <div class="filter-card-details">
+                      <div class="filter-card-name-row"><span class="filter-card-name">Active Users</span><span class="puja-count-badge" id="active-users-count">Admin</span></div>
+                      <span class="filter-card-hint" id="active-users-description">See users who opted in to approximate live sharing</span>
+                    </div>
+                  </button>
                 </div>
               </div>
             </div>
@@ -3144,6 +3163,10 @@ body.puja-front-visible #app-container {
             <button type="button" onclick="renderAdminManagerList()" class="btn-secondary"
               style="padding: 8px 14px; font-size: 11px;">Refresh</button>
           </div>
+          <div class="puja-muted" style="margin-bottom:12px;">
+            <button type="button" class="btn-secondary" id="admin-active-users-shortcut" hidden onclick="PujaPresence.openAdminFilter()">Active Users on Map</button>
+            <p>Admin-only live view of users who choose to share their approximate location.</p>
+          </div>
           <div class="puja-muted" style="margin-bottom:12px;"><button type="button" id="admin-sync-builtins"
               class="btn-secondary" onclick="seedMissingBuiltInSpots()">Sync missing built-in locations</button>
             <p>One-time sync for bundled locations. Existing records and deletions are preserved.</p>
@@ -3660,9 +3683,10 @@ body.puja-front-visible #app-container {
   <script src="./account-config.js"></script>
   <script src="./puja-art.js?v=4"></script>
   <script src="./road-core.js?v=1"></script>
-  <script src="./app.js?v=30.0"></script>
-  <script src="./accounts.js?v=13"></script>
+  <script src="./app.js?v=31.0"></script>
+  <script src="./accounts.js?v=14"></script>
   <script src="./road-mapper.js?v=1"></script>
+  <script src="./active-users.js?v=1"></script>
 </body>
 
 </html>

@@ -3100,8 +3100,10 @@ function openToolboxFilterView() {
   if (mainView && filterView) {
     mainView.style.display = 'none';
     filterView.style.display = 'flex';
+    document.getElementById('toolbox-window')?.classList.add('filter-mode');
   }
   renderExpandedMarkerFilters();
+  window.PujaPresence?.syncAuth();
   syncToolboxFilterUI();
 }
 
@@ -3218,6 +3220,7 @@ function renderExpandedMarkerFilters() {
 }
 function searchMarkerFilters(value){
   const needle=String(value||'').trim().toLowerCase();
+  window.PujaPresence?.filterSearch(needle);
   document.querySelectorAll('#expanded-marker-filters .marker-filter-option').forEach(b=>{
     b.hidden=Boolean(needle)&&!b.textContent.toLowerCase().includes(needle);
   });
@@ -3233,6 +3236,7 @@ function searchMarkerFilters(value){
   }
 }
 function closeToolboxFilterView() {
+  document.getElementById('toolbox-window')?.classList.remove('filter-mode');
   const mainView = document.getElementById('toolbox-view-main');
   const filterView = document.getElementById('toolbox-view-filter');
   if (mainView && filterView) {
@@ -3271,6 +3275,7 @@ function syncToolboxFilterUI() {
   );
 
   document.querySelectorAll('#toolbox-view-filter .filter-radio-card, #toolbox-view-filter .filter-sub-card, #toolbox-category-filter-box .filter-radio-chip, .cat-filter-btn').forEach(chip => {
+    if(chip.id==='active-users-filter') return;
     const cat = chip.dataset.cat;
     let isSelected = false;
 
@@ -7497,7 +7502,7 @@ function toggleToolboxWindow(e) {
 function closeToolboxWindow() {
   const win = document.getElementById('toolbox-window');
   const btn = document.getElementById('btn-toolbox-capsule');
-  if (win) win.classList.remove('active');
+  if (win) win.classList.remove('active','filter-mode');
   if (btn) btn.classList.remove('open');
   const arrow = document.getElementById('capsule-arrow-btn');
   if (arrow) { arrow.setAttribute('aria-expanded','false'); arrow.setAttribute('aria-label','Open tools'); arrow.title='Open tools'; }

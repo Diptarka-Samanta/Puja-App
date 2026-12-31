@@ -1,0 +1,14 @@
+# Opt-in Active Users map filter
+
+Publish the updated root [Firestore rules](../firestore.pandals.rules) in the existing **map** Firebase project (not the Supabase account database). Back up deployed rules first and review any out-of-repository changes. In Google Cloud Console → Firestore → Time-to-live, create a TTL policy for collection group `active_user_presence` and timestamp field `expiresAt`. TTL deletion is asynchronous (typically within 24 hours), not instant; expired data is hidden immediately by the client. See [Firebase TTL documentation](https://firebase.google.com/docs/firestore/ttl).
+
+The feature is optional, disabled by default, and requires verified sign-in and a separate affirmative sharing decision. Ordinary GPS navigation does not share location with the administrator. Each opted-in account writes one current approximate 0.01-degree grid cell (about 1 km), server update timestamp and two-minute expiry. No coordinates, names, email addresses or route history are written; the record key is the Firebase UID, so the underlying administrator-accessible record is still account-linked. It overwrites itself, stops when the tab is hidden, after 15 minutes, upon sign-out or when Stop is pressed. Normal stop requests deletion; offline or interrupted requests rely on expiry and TTL. Multiple tabs using the same account can interfere with the single current record. GPS is not attested; do not treat this view as verified location.
+
+The verified administrator can enable Active Users under Map Spot Filters, directly after Custom / All Markers (or via Admin Manager). Dots show coarse cell centers and aggregate multiple users in the same cell. No identity or exact position is rendered. Ordinary users have no list/get permissions for presence records. Admin direct database access can see unexpired and temporarily retained expired records until deletion; do not export or retain them. All existing map and Supabase account permissions remain unchanged.
+
+## Test with a staging project
+1. Verify rules deny all non-admin reads, reject unverified writes, reject writes to someone else's UID or payloads with exact coordinates, and allow only owned deletes.
+2. With a verified regular account, open Tools → Share approximate location and explicitly accept. Check that the only document in the presence collection for this UID is current and contains the four allowed fields.
+3. On the verified administrator's map, open Tools → Filter → Active Users. A coarse location appears after the shared location is received.
+4. Toggle the filter off, sign out, stop sharing or background the sharing tab; confirm markers clear promptly or expire within two minutes.
+5. Confirm that the same filter is not visible or usable to another regular account and that all normal marker filters still work.
