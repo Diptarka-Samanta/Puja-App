@@ -56,5 +56,7 @@
   .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) #road-admin-status{margin:3px 0}
 }
 
-.map-import-fields{display:grid;gap:8px}.map-import-panel{width:min(460px,calc(100vw - 24px))}.map-import-panel canvas{width:100%;height:auto;background:#eee;cursor:crosshair}.map-import-panel canvas[hidden]{display:none}.map-import-panel #map-import-swatch{display:inline-block;width:12px;height:12px;border:1px solid #999;border-radius:3px;background:#fff}.map-import-panel #map-import-cancel-pick{display:none}.map-import-panel[data-picking="true"] .map-import-fields{display:none}.map-import-panel[data-picking="true"] #map-import-cancel-pick{display:block}.map-import-panel #map-import-status{color:#705334;margin:6px 0}.map-import-panel input[type=range]{padding:0!important}
+.map-import-fields{display:grid;gap:8px}.map-import-panel{width:min(460px,calc(100vw - 24px))}.map-import-panel canvas{width:100%;height:auto;background:#eee;cursor:crosshair}.map-import-panel canvas[hidden]{display:none}.map-import-panel #map-import-cancel-pick{display:none}.map-import-panel[data-picking="true"] .map-import-fields{display:none}.map-import-panel[data-picking="true"] #map-import-cancel-pick{display:block}.map-import-panel #map-import-status{color:#705334;margin:6px 0}.map-import-panel #map-import-progress{font-weight:700;color:#087c75}
 .admin-hide-place-markers .matrix-pandal-radar-marker,.admin-hide-place-markers .food-map-pin,.admin-hide-place-markers .medical-map-pin,.admin-hide-place-markers .tour-stop-pin{display:none!important}
+
+.map-import-picking .mapboxgl-marker{pointer-events:none!important}

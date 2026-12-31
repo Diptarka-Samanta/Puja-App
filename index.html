@@ -34,7 +34,7 @@
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=4" />
+  <link rel="stylesheet" href="./road-mapper.css?v=5" />
   <link rel="stylesheet" href="./ui-polish.css?v=5" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
@@ -3696,19 +3696,20 @@ body.puja-front-visible #app-container {
       <details class="road-catalog"><summary>Community road complaints <span id="road-report-count"></span></summary><div id="road-admin-reports"></div></details>
     </section>
     <section id="map-import-panel" class="road-panel map-import-panel" aria-label="Upload map image" hidden>
-      <header><div><h3>Map Image → Roads</h3><p>Local image detection with two-point alignment.</p></div><button type="button" onclick="PujaMapImport.close()" aria-label="Close map import">✕</button></header>
+      <header><div><h3>Map Image → Roads</h3><p>Match four corners to preview road paths.</p></div><button type="button" onclick="PujaMapImport.close()" aria-label="Close map import">✕</button></header>
       <p id="map-import-status" role="status" aria-live="polite"></p>
       <button id="map-import-cancel-pick" type="button" onclick="PujaMapImport.cancelPick()">Cancel map point selection</button>
       <div class="map-import-fields">
         <label class="road-join-check"><input id="map-import-rights" type="checkbox"> I have permission to digitize and publish roads from this map.</label>
         <label>Source and license<input id="map-import-source" maxlength="240" placeholder="Own survey / licensed map, attribution"></label>
         <label>Upload a clean top-down map<input type="file" id="map-import-file" accept="image/png,image/jpeg,image/webp" onchange="PujaMapImport.load()"></label>
-        <canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" aria-label="Uploaded map for color and landmark selection"></canvas>
-        <div class="road-actions"><button type="button" onclick="PujaMapImport.pick('sample')"><span id="map-import-swatch"></span> Road color</button><button type="button" onclick="PujaMapImport.pick('0')">Match point 1</button><button type="button" onclick="PujaMapImport.pick('1')">Match point 2</button></div>
-        <label>Color tolerance<input type="range" id="map-import-tolerance" min="10" max="90" value="35"></label>
-        <button type="button" class="road-primary" onclick="PujaMapImport.detect()">Detect road previews</button>
+        <canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" aria-label="Uploaded map for matching four landmarks"></canvas>
+        <p id="map-import-progress" class="road-note" aria-live="polite">0 / 4 pairs matched</p>
+        <div class="road-actions"><button type="button" id="map-import-undo" onclick="PujaMapImport.undo()" disabled>Undo last point</button><button type="button" id="map-import-reset" onclick="PujaMapImport.reset()" disabled>Reset points</button></div>
+        <button type="button" id="map-import-detect" class="road-primary" onclick="PujaMapImport.detect()" disabled>Detect road previews</button>
         <form id="map-import-results" hidden onsubmit="PujaMapImport.save(event)">
           <label>Road section<select id="map-import-candidate" onchange="PujaMapImport.select()"></select></label>
+          <button type="button" onclick="PujaMapImport.discard()">Discard selected preview</button>
           <label>Road name<input id="map-import-name" required maxlength="80"></label>
           <label>Road category<select id="map-import-category" required></select></label>
           <div class="road-fields"><label>Road color<select id="map-import-color"></select></label><label>Direction<select id="map-import-direction"><option value="both">Both directions</option><option value="forward">One way</option></select></label></div>
@@ -3735,8 +3736,8 @@ body.puja-front-visible #app-container {
   <script src="./app.js?v=34.0"></script>
   <script src="./accounts.js?v=16"></script>
   <script src="./road-mapper.js?v=4"></script>
-  <script src="./road-image-core.js?v=1"></script>
-  <script src="./road-image-import.js?v=1"></script>
+  <script src="./road-image-core.js?v=2"></script>
+  <script src="./road-image-import.js?v=2"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 
