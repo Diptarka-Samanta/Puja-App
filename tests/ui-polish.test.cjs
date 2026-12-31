@@ -39,3 +39,11 @@ test('volume slider supports zero',()=>{
  const audio={volume:1};const ctx=vm.createContext({getDhakAudio:()=>audio});
  vm.runInContext(source+'\nsetDhakVolume("0")',ctx);assert.equal(audio.volume,0);
 });
+
+
+test('toolbox uses a flowing row-major layout with road mapper and editor side by side',()=>{
+ const grid=html.slice(html.indexOf('<div class="toolbox-grid">'),html.indexOf('<!-- Credits Section -->'));
+ assert.doesNotMatch(grid,/class="toolbox-col"/);const tiles=[...grid.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(x=>x[0]);
+ assert.equal(tiles.length,17);assert.match(tiles[0],/PujaRoadMapper.open\(\)/);assert.match(tiles[1],/id="btn-admin-roads" hidden/);
+ assert.match(css,/#toolbox-window \.toolbox-grid \{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+});

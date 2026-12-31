@@ -37,7 +37,7 @@ The Android demo is an installable, debug-signed launcher for the live website u
 | --- | --- |
 | Live map | Mapbox map, location search, GPS, category filters, custom illustrated markers and crowd indicators |
 | Route finder | Origin/destination selection, alternative routes, travel modes and verified community-road routing |
-| Community road mapper | GPS recording, compact contribution form, named color swatches, opt-in endpoint joining and administrator verification; admin-only editing, smoothing and road complaints |
+| Community road mapper | GPS recording, compact contribution form, named color swatches, opt-in endpoint joining and administrator verification; admin-only touch/mouse curve editing, movable endpoints, custom turn circles, smoothing and road complaints |
 | Location management | Pin new places, edit details, upload photos, live catalog updates and protected moderation |
 | User accounts | Email/Google sign-in, guest access, unique Firebase account ID and persistent profile |
 | Collectibles | 75 illustrated avatars, six avatar frames, cumulative XP unlocks and badges; personal/Google profile photos |

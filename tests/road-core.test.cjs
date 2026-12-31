@@ -83,3 +83,25 @@ test('new unjoined roads do not route across a nearby gap; explicitly snapped en
  assert.ok(R.shortest(a,c,[],[main,{...spur,points:joined.points,joinNearby:true}],'car'));
  assert.equal(R.shortest(c,a,[],[main,{...spur,points:[junction,p(24.00035,88.0005),p(24.00065,88.0005),c],direction:'forward',joinNearby:true}],'car'),null);
 });
+
+test('drag produces a local gentle curve, preserves endpoints, and allows an endpoint move',()=>{
+ const pts=Array.from({length:11},(_,i)=>[24,88+i*0.00005]);
+ const anchor=R.length(pts)/2,drag=[24.00007,88.00025];
+ const curved=R.reshape(pts,anchor,drag,'bend');
+ assert.ok(curved.length>pts.length);
+ assert.deepEqual(curved[0],pts[0]);assert.deepEqual(curved.at(-1),pts.at(-1));
+ assert.ok(curved.some(p=>p[0]>24.00004));assert.ok(R.validTrace(curved));
+ assert.deepEqual(R.reshape(pts,anchor,drag,'bend',[anchor]),pts);
+ const end=R.reshape(curved,0,[24.00003,88.00055],'end');
+ assert.deepEqual(end[0],pts[0]);assert.ok(R.distance(end.at(-1),[24.00003,88.00055])<0.12);
+ assert.ok(R.validTrace(end));assert.equal(pts.length,11);
+});
+test('manual turn circles are cosmetic, editable and survive encoding',()=>{
+ const points=[[24,88],[24,88.0002],[24,88.0004]];
+ const add=R.toggleCircle(points,null,[24.00001,88.0002]);
+ assert.ok(add.changed&&add.added);assert.equal(add.circles.length,1);
+ assert.deepEqual(R.decodeCircles(R.encode(add.circles)),add.circles);
+ const remove=R.toggleCircle(points,add.circles,[24,88.0002]);assert.ok(remove.changed&&!remove.added);assert.deepEqual(remove.circles,[]);
+ assert.equal(R.toggleCircle(points,[],points[0]).changed,false);
+ assert.deepEqual(R.decodeCircles(''),[]);assert.equal(R.decodeCircles('bad'),null);
+});

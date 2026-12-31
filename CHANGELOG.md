@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — direct road geometry editing
+
+- Drag the selected road preview to create a gentle local curve, move endpoints and place or remove visual turn circles.
+- Per-edit undo, touch-friendly compact editor and a flowing toolbox with adjacent Road Mapper and Road Editor tiles.
+- Optional admin-only `turnMarkers` field requires the updated Firestore rules. Existing roads and automatic markers are preserved.
+
 ## Unreleased — road contributions and administrator editor
 
 - Compact road publication form with named color swatches and opt-in 12 m endpoint joining.

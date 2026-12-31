@@ -34,8 +34,8 @@
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=2" />
-  <link rel="stylesheet" href="./ui-polish.css?v=4" />
+  <link rel="stylesheet" href="./road-mapper.css?v=3" />
+  <link rel="stylesheet" href="./ui-polish.css?v=5" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
 /* Screen state must override decorative landing display: block !important. */
@@ -696,9 +696,19 @@ body.puja-front-visible #app-container {
 
             <!-- Two-Column Interactive Tool Grid (Matching Hand-Drawn Wireframe) -->
             <div class="toolbox-grid">
-              <!-- Column 1 (Left - Round Tool Buttons) -->
-              <div class="toolbox-col">
-                <!-- 1. Pet Pujo (Food, Sweets & Groceries) -->
+              <!-- Row-major layout: Road Mapper and Editor are adjacent; hidden tools reflow. -->
+                <button type="button" class="tool-tile tile-round" onclick="PujaRoadMapper.open()"
+                  title="Record a new road using live GPS">
+                  <div class="tile-icon-circle icon-emerald">◎</div>
+                  <div class="tile-content"><span class="tile-title">Road Mapper</span><span class="tile-desc">Walk
+                      &amp; record new roads</span></div>
+                </button>
+
+                <button type="button" class="tool-tile tile-square tile-admin" id="btn-admin-roads" hidden onclick="PujaRoadMapper.openAdmin()">
+                  <div class="tile-icon-box icon-emerald">🛠️</div>
+                  <div class="tile-content"><span class="tile-title">Road Editor</span><span class="tile-desc">Drag, curve &amp; review roads</span></div>
+                </button>
+
                 <button class="tool-tile tile-round" onclick="openPetPujoModal()"
                   title="Pet Pujo — Nearest Biryani, Rolls & Sweets">
                   <div class="tile-icon-circle icon-amber">🍛</div>
@@ -708,7 +718,14 @@ body.puja-front-visible #app-container {
                   </div>
                 </button>
 
-                <!-- 2. Medical & Emergency Services -->
+                <button class="tool-tile tile-square" onclick="openLeaderboardModal()" title="Top Pandals Leaderboard">
+                  <div class="tile-icon-box icon-gold">📊</div>
+                  <div class="tile-content">
+                    <span class="tile-title">Top Leaderboard</span>
+                    <span class="tile-desc">Most visited & top rated</span>
+                  </div>
+                </button>
+
                 <button class="tool-tile tile-round" onclick="openMedicalModal()"
                   title="24x7 Pharmacies, Hospitals & SOS">
                   <div class="tile-icon-circle icon-crimson">🏥</div>
@@ -718,74 +735,6 @@ body.puja-front-visible #app-container {
                   </div>
                 </button>
 
-                <!-- 3. Calendar / Time / Song -->
-                <button class="tool-tile tile-round" onclick="openPanjikaModal()"
-                  title="Durga Puja Panjika & Festive Music">
-                  <div class="tile-icon-circle icon-gold">🥁</div>
-                  <div class="tile-content">
-                    <span class="tile-title">Puja Panjika & Dhak</span>
-                    <span class="tile-desc">Live rhythm & Tithi timing</span>
-                  </div>
-                </button>
-
-                <!-- 4. My Location -->
-                <button class="tool-tile tile-round" onclick="handleToolMyLocation()" title="Center GPS on my location">
-                  <div class="tile-icon-circle icon-blue">📍</div>
-                  <div class="tile-content">
-                    <span class="tile-title">My GPS Location</span>
-                    <span class="tile-desc">Pinpoint & auto-follow</span>
-                  </div>
-                </button>
-
-                <!-- 5. Distance / Route -->
-                <button class="tool-tile tile-round" onclick="handleToolDistanceRoute()"
-                  title="Shortest route navigation">
-                  <div class="tile-icon-circle icon-emerald">🧭</div>
-                  <div class="tile-content">
-                    <span class="tile-title">Route Navigator</span>
-                    <span class="tile-desc">A ➔ B road directions</span>
-                  </div>
-                </button>
-
-                <!-- 6. Pin Point Pandal Location -->
-                <button class="tool-tile tile-round" onclick="handleToolPinPandal()"
-                  title="Pin a location on the map">
-                  <div class="tile-icon-circle icon-gold">🪔</div>
-                  <div class="tile-content">
-                    <span class="tile-title">Pin a Location</span>
-                    <span class="tile-desc">Add a pandal, shop or place</span>
-                  </div>
-                </button>
-                <button type="button" class="tool-tile tile-round" onclick="PujaRoadMapper.open()"
-                  title="Record a new road using live GPS">
-                  <div class="tile-icon-circle icon-emerald">◎</div>
-                  <div class="tile-content"><span class="tile-title">Road Mapper</span><span class="tile-desc">Walk
-                      &amp; record new roads</span></div>
-                </button>
-              </div>
-
-              <!-- Column 2 (Right - Boxed Tool Buttons) -->
-              <div class="toolbox-col">
-                <!-- 1. Smart Hopper Tour Planner -->
-                <button class="tool-tile tile-square" onclick="handleToolItinerary()"
-                  title="Smart Pandal Hopper Tour Planner">
-                  <div class="tile-icon-box icon-purple">📅</div>
-                  <div class="tile-content">
-                    <span class="tile-title">Hopper Planner</span>
-                    <span class="tile-desc">Smart tour & break scheduler</span>
-                  </div>
-                </button>
-
-                <!-- 2. Leaderboard -->
-                <button class="tool-tile tile-square" onclick="openLeaderboardModal()" title="Top Pandals Leaderboard">
-                  <div class="tile-icon-box icon-gold">📊</div>
-                  <div class="tile-content">
-                    <span class="tile-title">Top Leaderboard</span>
-                    <span class="tile-desc">Most visited & top rated</span>
-                  </div>
-                </button>
-
-                <!-- 3. Highest Contributors -->
                 <button class="tool-tile tile-square" onclick="openContributorsModal()"
                   title="Community Contributors Leaderboard">
                   <div class="tile-icon-box icon-blue">👑</div>
@@ -795,7 +744,15 @@ body.puja-front-visible #app-container {
                   </div>
                 </button>
 
-                <!-- 4. Admin: Delete Unnecessary Pandals -->
+                <button class="tool-tile tile-round" onclick="openPanjikaModal()"
+                  title="Durga Puja Panjika & Festive Music">
+                  <div class="tile-icon-circle icon-gold">🥁</div>
+                  <div class="tile-content">
+                    <span class="tile-title">Puja Panjika & Dhak</span>
+                    <span class="tile-desc">Live rhythm & Tithi timing</span>
+                  </div>
+                </button>
+
                 <button class="tool-tile tile-square tile-admin" id="btn-tool-admin-manager" hidden
                   onclick="handleToolAdminManager()" title="Admin: Delete Unnecessary Pandals">
                   <div class="tile-icon-box icon-red" id="tool-admin-icon-box">🗑️</div>
@@ -804,19 +761,49 @@ body.puja-front-visible #app-container {
                     <span class="tile-desc" id="tool-admin-desc">Admin deletion panel</span>
                   </div>
                 </button>
+
+                <button class="tool-tile tile-round" onclick="handleToolMyLocation()" title="Center GPS on my location">
+                  <div class="tile-icon-circle icon-blue">📍</div>
+                  <div class="tile-content">
+                    <span class="tile-title">My GPS Location</span>
+                    <span class="tile-desc">Pinpoint & auto-follow</span>
+                  </div>
+                </button>
+
+                <button class="tool-tile tile-round" onclick="handleToolDistanceRoute()"
+                  title="Shortest route navigation">
+                  <div class="tile-icon-circle icon-emerald">🧭</div>
+                  <div class="tile-content">
+                    <span class="tile-title">Route Navigator</span>
+                    <span class="tile-desc">A ➔ B road directions</span>
+                  </div>
+                </button>
+
+                <button class="tool-tile tile-round" onclick="handleToolPinPandal()"
+                  title="Pin a location on the map">
+                  <div class="tile-icon-circle icon-gold">🪔</div>
+                  <div class="tile-content">
+                    <span class="tile-title">Pin a Location</span>
+                    <span class="tile-desc">Add a pandal, shop or place</span>
+                  </div>
+                </button>
+
+                <button class="tool-tile tile-square" onclick="handleToolItinerary()"
+                  title="Smart Pandal Hopper Tour Planner">
+                  <div class="tile-icon-box icon-purple">📅</div>
+                  <div class="tile-content">
+                    <span class="tile-title">Hopper Planner</span>
+                    <span class="tile-desc">Smart tour & break scheduler</span>
+                  </div>
+                </button>
+
                 <button class="tool-tile tile-square tile-admin" id="btn-review-contributions" hidden
                   onclick="openModeration()">
                   <div class="tile-icon-box icon-red">✅</div>
-                  <div class="tile-text"><span class="tile-title">Moderation</span><span class="tile-desc">Review
+                  <div class="tile-content"><span class="tile-title">Moderation</span><span class="tile-desc">Review
                       contributions</span></div>
                 </button>
 
-                <button type="button" class="tool-tile tile-square tile-admin" id="btn-admin-roads" hidden onclick="PujaRoadMapper.openAdmin()">
-                  <div class="tile-icon-box icon-emerald">🛠️</div>
-                  <div class="tile-content"><span class="tile-title">Road Editor</span><span class="tile-desc">Smooth, join &amp; review roads</span></div>
-                </button>
-
-                <!-- 5. Change Map Style & 3D -->
                 <button class="tool-tile tile-square" onclick="openMapStylesModal()"
                   title="Choose from 7 Mapbox Styles & 3D Perspective">
                   <div class="tile-icon-box icon-indigo">🗺️</div>
@@ -826,7 +813,6 @@ body.puja-front-visible #app-container {
                   </div>
                 </button>
 
-                <!-- 6. Filter Option (Opens Full Filter Panel) -->
                 <button class="tool-tile tile-square" id="btn-tool-open-filters" onclick="openToolboxFilterView()"
                   title="Filter markings shown on map">
                   <div class="tile-icon-box icon-amber">🎯</div>
@@ -842,7 +828,6 @@ body.puja-front-visible #app-container {
                     <span class="tile-desc">Optional · only the administrator can see it</span></div>
                 </button>
 
-                <!-- 7. App Permissions -->
                 <button class="tool-tile tile-square" type="button" onclick="openPermissionsModal(true)"
                   title="Manage location, camera, files & notification permissions">
                   <div class="tile-icon-box icon-indigo">🔐</div>
@@ -851,7 +836,6 @@ body.puja-front-visible #app-container {
                     <span class="tile-desc">GPS, camera, files &amp; alerts</span>
                   </div>
                 </button>
-              </div>
 
               <!-- Credits Section -->
               <div class="toolbox-credits-card">
@@ -3688,13 +3672,21 @@ body.puja-front-visible #app-container {
       <div id="road-admin-library" class="road-admin-library"></div>
       <form id="road-admin-form" onsubmit="PujaRoadMapper.saveAdmin(event)" hidden>
         <strong id="road-admin-selected"></strong>
+        <div class="road-edit-tools" aria-label="Direct road editing tools">
+          <button type="button" id="road-mode-pan" aria-pressed="true" onclick="PujaRoadMapper.setEditMode('pan')">✋ Pan / details</button>
+          <button type="button" id="road-mode-bend" aria-pressed="false" onclick="PujaRoadMapper.setEditMode('bend')">〰 Bend line</button>
+          <button type="button" id="road-mode-ends" aria-pressed="false" onclick="PujaRoadMapper.setEditMode('ends')">↔ Move ends</button>
+          <button type="button" id="road-mode-circle" aria-pressed="false" onclick="PujaRoadMapper.setEditMode('circle')">○ Turn circle</button>
+        </div>
+        <p class="road-note" id="road-mode-tip" aria-live="polite">Pan the map, or select a direct editing tool.</p>
+        <div class="road-actions road-undo-row"><button type="button" id="road-undo-step" onclick="PujaRoadMapper.undoAdminStep()" disabled>Undo last edit</button></div>
         <label>Road name<input id="road-admin-name" maxlength="80" required></label>
         <label>Road category<select id="road-admin-category" required></select></label>
         <div class="road-fields"><label>Road color<span class="road-color-field"><span id="road-admin-color-swatch" class="road-color-swatch" aria-hidden="true"></span><select id="road-admin-color" onchange="PujaRoadMapper.adminColorChanged()"></select></span></label><label>Width (m)<input id="road-admin-width" type="number" min="0" max="100" step="0.1"></label></div>
         <label>Direction<select id="road-admin-direction"><option value="both">Both directions</option><option value="forward">One-way in recorded direction</option></select></label>
-        <div class="road-actions"><button type="button" onclick="PujaRoadMapper.smoothAdmin()">Smooth tiny turns</button><button type="button" onclick="PujaRoadMapper.joinAdmin()">Join nearby roads</button><button type="button" onclick="PujaRoadMapper.resetAdmin()">Undo preview</button></div>
+        <div class="road-actions road-admin-auto-tools"><button type="button" onclick="PujaRoadMapper.smoothAdmin()">Smooth tiny turns</button><button type="button" onclick="PujaRoadMapper.joinAdmin()">Join nearby roads</button><button type="button" onclick="PujaRoadMapper.resetAdmin()">Undo preview</button></div>
         <p id="road-admin-preview" class="road-note" aria-live="polite">Preview in gold. The saved road is not changed until you save.</p>
-        <button type="submit" class="road-primary">Save road changes</button><button type="button" onclick="PujaRoadMapper.verifySelected()">Verify selected road</button>
+        <button type="submit" class="road-primary">Save road changes</button><button type="button" id="road-verify-selected" onclick="PujaRoadMapper.verifySelected()">Verify selected road</button>
       </form>
       <details class="road-catalog"><summary>Community road complaints <span id="road-report-count"></span></summary><div id="road-admin-reports"></div></details>
     </section>
@@ -3712,10 +3704,10 @@ body.puja-front-visible #app-container {
   <!-- Pure Vanilla Application Logic -->
   <script src="./account-config.js"></script>
   <script src="./puja-art.js?v=6"></script>
-  <script src="./road-core.js?v=2"></script>
+  <script src="./road-core.js?v=3"></script>
   <script src="./app.js?v=33.0"></script>
   <script src="./accounts.js?v=15"></script>
-  <script src="./road-mapper.js?v=2"></script>
+  <script src="./road-mapper.js?v=3"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 

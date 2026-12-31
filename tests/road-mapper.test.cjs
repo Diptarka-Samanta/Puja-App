@@ -60,6 +60,28 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   assert.equal(revisions.length,1);assert.equal(revisions[0][1].before.name,value.name);
   await M.verifySelected();assert.equal(db.get(key).verified,true);
   assert.equal([...db.keys()].filter(k=>k.startsWith('community_roads/')).length,1);
+  // Mouse and touch gestures use the same pointer protocol, and do not write until save.
+  const handlers=new Map(),source=new Map(),layers=new Map();
+  let captured=null,pan=true,zoom=true;
+  const canvas={style:{},getBoundingClientRect:()=>({left:0,top:0}),addEventListener:(n,fn)=>handlers.set(n,fn),removeEventListener:n=>handlers.delete(n),setPointerCapture:id=>captured=id,hasPointerCapture:id=>captured===id,releasePointerCapture:()=>captured=null};
+  const control=(read,write)=>({isEnabled:read,disable:()=>write(false),enable:()=>write(true)});
+  ctx.map={isStyleLoaded:()=>true,getCanvas:()=>canvas,getSource:id=>source.get(id),addSource:(id,d)=>source.set(id,{data:d.data,setData(data){this.data=data;}}),getLayer:id=>layers.get(id),addLayer:d=>layers.set(d.id,d),fitBounds(){},getZoom:()=>18,queryRenderedFeatures:()=>[],project:([lng,lat])=>({x:(lng-88)*1e6,y:(24-lat)*1e6}),unproject:([x,y])=>({lng:88+x/1e6,lat:24-y/1e6}),dragPan:control(()=>pan,v=>pan=v),touchZoomRotate:control(()=>zoom,v=>zoom=v)};
+  const fire=(type,x,y,kind='mouse')=>handlers.get(type)({pointerId:1,pointerType:kind,isPrimary:true,button:0,clientX:x,clientY:y,preventDefault(){},stopImmediatePropagation(){}});
+  const line=()=>source.get('puja-road-edit-preview').data.features.find(x=>x.properties.kind==='line').geometry.coordinates;
+  M.render();
+  const original=JSON.stringify(db.get(key)),oldLine=JSON.stringify(line());
+  M.setEditMode('bend');fire('pointerdown',90,0);assert.equal(pan,false);fire('pointermove',90,22);fire('pointerup',90,22);
+  assert.equal(pan,true);assert.equal(zoom,true);assert.notEqual(JSON.stringify(line()),oldLine);assert.equal(JSON.stringify(db.get(key)),original);
+  M.undoAdminStep();assert.equal(JSON.stringify(line()),oldLine);
+  M.setEditMode('bend');fire('pointerdown',90,0,'touch');fire('pointermove',90,22,'touch');fire('pointerup',90,22,'touch');
+  M.setEditMode('ends');fire('pointerdown',180,0);fire('pointermove',210,0);fire('pointerup',210,0);assert.ok(line().at(-1)[0]>88.0002);
+  M.setEditMode('circle');const midpoint=line()[Math.floor(line().length/2)],screen=ctx.map.project(midpoint);fire('pointerdown',screen.x,screen.y,'touch');fire('pointerup',screen.x,screen.y,'touch');
+  assert.ok(source.get('puja-road-edit-preview').data.features.some(x=>x.properties.kind==='circle'));
+  assert.equal(JSON.stringify(db.get(key)),original);
+  await M.saveAdmin({preventDefault(){}});assert.notEqual(db.get(key).geometry,value.geometry);assert.equal(db.get(key).verified,false);assert.equal(typeof db.get(key).turnMarkers,'string');assert.ok(C.decodeCircles(db.get(key).turnMarkers).length);
+  M.setEditMode('ends');const ep=ctx.map.project(line()[0]);fire('pointerdown',ep.x,ep.y);assert.equal(pan,false);fire('pointercancel',ep.x,ep.y);assert.equal(pan,true);
+  assert.equal([...db.keys()].filter(k=>k.startsWith('community_roads/')).length,1);
+
   ctx.currentAuth.role='user';M.syncAuth();assert.equal(element('road-admin-panel').hidden,true);assert.equal(element('btn-admin-roads').hidden,true);
 
 });

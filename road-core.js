@@ -63,6 +63,67 @@
     }
     return validTrace(out)?out:points;
   }
+  // Arc-length editing: taper a local displacement to zero with a cosine
+  // falloff. This preserves the unchanged part of the road and produces
+  // a smooth tangent at the edges of the edited section.
+  function measures(points){const out=[0];for(let i=1;i<points.length;i++)out.push(out[i-1]+distance(points[i-1],points[i]));return out;}
+  function atMeter(points,meters,d){
+    if(d<=0)return points[0].slice();if(d>=meters.at(-1))return points.at(-1).slice();
+    let i=1;while(i<meters.length-1&&meters[i]<d)i++;
+    const t=(d-meters[i-1])/(meters[i]-meters[i-1]||1);return points[i-1].map((n,k)=>n+t*(points[i][k]-n));
+  }
+  function nearestAlong(points,p){
+    if(!p||!valid(p)||!Array.isArray(points)||points.length<2)return null;
+    let best=null,along=0;
+    for(let i=1;i<points.length;i++){const m=project(p,points[i-1],points[i]),len=distance(points[i-1],points[i]);if(!best||m.d<best.d)best={...m,meter:along+m.t*len,index:i-1};along+=len;}
+    return best;
+  }
+  function reshape(points,anchor,target,mode='bend',locked=[]){
+    if(!validTrace(points)||!valid(target))return points;
+    const meters=measures(points),total=meters.at(-1),a=mode==='start'?0:mode==='end'?total:Math.max(0,Math.min(total,anchor));
+    if(!Number.isFinite(a)||!['bend','start','end'].includes(mode))return points;
+    if(mode==='bend'&&(a<1||total-a<1||locked.some(d=>Math.abs(d-a)<1)))return points;
+    const radius=mode==='bend'?32:35, origin=atMeter(points,meters,a);
+    let left=Math.max(0,a-radius),right=Math.min(total,a+radius);
+    // Existing interior junctions stay fixed; endpoints can be deliberately moved.
+    for(const d of locked){if(d<a-0.3)left=Math.max(left,d);if(d>a+0.3)right=Math.min(right,d);}
+    const maxMove=mode==='bend'?Math.min(15,0.8*Math.min(a-left,right-a)):25;
+    const dist=distance(origin,target);if(dist<0.05||maxMove<0.25)return points;
+    const scale=Math.min(1,maxMove/dist),delta=origin.map((n,k)=>(target[k]-n)*scale);
+    const samples=[...meters,left,right,a];for(let x=left+2.5;x<right;x+=2.5)samples.push(x);
+    const sorted=samples.sort((x,y)=>x-y).filter((x,i,arr)=>i===0||x-arr[i-1]>0.000001);
+    if(sorted.at(-1)!==total)sorted[sorted.length-1]=total;
+    if(sorted.length>MAX_POINTS)return points;
+    const result=sorted.map(d=>{
+      const p=atMeter(points,meters,d);if(d<left||d>right)return p;
+      const span=d<a?a-left:right-a,ratio=span?Math.abs(d-a)/span:0;
+      const w=(1+Math.cos(Math.PI*Math.min(1,ratio)))/2;
+      return p.map((n,k)=>n+delta[k]*w);
+    });
+    return validTrace(result)?result:points;
+  }
+  const MAX_CIRCLES=80;
+  function decodeCircles(s){
+    if(typeof s!=='string'||s.length>2400)return null;if(s==='')return [];
+    if(!/^[-0-9.,;]+$/.test(s))return null;
+    const pts=s.split(';').map(p=>p.split(',').map(v=>v!==''?Number(v):NaN));
+    return pts.length<=MAX_CIRCLES&&pts.every(valid)?pts:null;
+  }
+  function projectCircles(points,circles){
+    if(circles===null||circles===undefined)return null;
+    const out=[],total=length(points);
+    for(const p of circles){const m=nearestAlong(points,p);if(m&&m.meter>0.75&&m.meter<total-0.75&&!out.some(q=>distance(q,m.q)<0.5))out.push(m.q);}
+    return out.slice(0,MAX_CIRCLES);
+  }
+  function toggleCircle(points,circles,p,tolerance=1.5){
+    const near=nearestAlong(points,p),total=length(points);
+    if(!near||near.meter<=0.75||near.meter>=total-0.75)return {circles,changed:false};
+    const out=projectCircles(points,circles===null||circles===undefined?turns(points).slice(1,-1).map(i=>points[i]):circles);
+    const index=out.findIndex(q=>distance(q,near.q)<=tolerance);
+    if(index>=0){out.splice(index,1);return {circles:out,changed:true,added:false};}
+    if(out.length>=MAX_CIRCLES)return {circles,changed:false};
+    out.push(near.q);return {circles:out,changed:true,added:true};
+  }
   // Directed baseline routes plus verified community roads. Snap only road ENDPOINTS,
   // not a crossing in the middle (which may be a bridge). Never reverse a baseline.
   function shortest(origin,dest,baseRoutes,roads,mode){
@@ -108,6 +169,6 @@
     const coords=path.filter((p,i)=>!i||distance(p,path[i-1])>0.05);
     if(coords.length<2)return null;return {coordinates:coords,distanceMeters:D[goal]};
   }
-  root.PujaRoadCore=Object.freeze({CATEGORIES,COLORS,COLOR_NAMES,MAX_POINTS,JOIN_METERS,valid,validTrace,distance,length,cellId,neighborhood,encode,decode,turns,GPSDecision,project,joinEndpoints,smooth,shortest});
+  root.PujaRoadCore=Object.freeze({CATEGORIES,COLORS,COLOR_NAMES,MAX_POINTS,JOIN_METERS,valid,validTrace,distance,length,cellId,neighborhood,encode,decode,turns,GPSDecision,project,joinEndpoints,smooth,nearestAlong,reshape,decodeCircles,projectCircles,toggleCircle,MAX_CIRCLES,shortest});
 })(typeof globalThis!=='undefined'?globalThis:this);
 

@@ -120,6 +120,8 @@ service cloud.firestore {
         && d.startCell is string && d.startCell.matches('^-?[0-9]{1,6}_-?[0-9]{1,6}$')
         && d.endCell is string && d.endCell.matches('^-?[0-9]{1,6}_-?[0-9]{1,6}$')
         && (!('joinNearby' in d) || d.joinNearby is bool)
+        && (!('turnMarkers' in d) || (d.turnMarkers is string && d.turnMarkers.size() <= 2400
+          && d.turnMarkers.matches('^[-0-9.,;]*$')))
         && d.verified is bool;
     }
     function validNewRoad(id) {
@@ -135,7 +137,7 @@ service cloud.firestore {
       let d = request.resource.data;
       let changed = d.diff(resource.data).affectedKeys();
       return admin() && validRoadFields(d)
-        && changed.hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','verified','joinNearby'])
+        && changed.hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','verified','joinNearby','turnMarkers'])
         // Geometry/access changes must be unverified until separately reviewed.
         && (!changed.hasAny(['geometry','startCell','endCell','category','direction','width','joinNearby']) || d.verified == false);
     }

@@ -26,3 +26,32 @@
 .road-admin-panel .road-list-row.is-selected{background:#e5f2e9;border-radius:7px}.road-admin-panel .road-report-row{border-top:1px solid #ead8ca;padding:8px 0;overflow-wrap:anywhere}.road-admin-panel .road-report-row p{margin:4px 0}
 .road-report-panel{z-index:1650}
 @media(max-width:600px){.road-panel{bottom:76px;left:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 156px);padding:12px}.road-panel[data-phase="draft"]{width:calc(100vw - 16px)}}
+
+/* Direct road editor: compact, thumb-friendly tools with obvious active state. */
+.road-edit-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;background:#f6eedb;border:1px solid #dfc69b;border-radius:10px}
+.road-panel .road-edit-tools button{min-height:38px;padding:6px 8px;border-color:#c9ab7a;color:#6a491c;background:#fffdf8;text-align:center}
+.road-panel .road-edit-tools button[aria-pressed="true"]{background:#926019;color:white;border-color:#926019;box-shadow:0 2px 7px #a1642040}
+.road-panel .road-edit-tools button:focus-visible{outline:2px solid #e5aa21;outline-offset:2px}
+#road-mode-tip{margin:0;min-height:1.35em;color:#755520}
+#road-undo-step:disabled{opacity:.5}
+
+/* On phones, direct editing tucks the metadata away so fingers have a usable
+   map area. Pan / details restores the full form without losing the preview. */
+@media(max-width:600px){
+  .road-admin-panel[data-edit-mode="bend"],.road-admin-panel[data-edit-mode="ends"],.road-admin-panel[data-edit-mode="circle"]{max-height:min(320px,48dvh);padding:9px 12px}
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>header p,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>label,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>.road-actions,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>#road-admin-library,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>.road-catalog,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) #road-admin-form>label,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) #road-admin-form>.road-fields,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) .road-admin-auto-tools,
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) #road-verify-selected{display:none}
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) #road-admin-form{margin-top:4px;padding-top:4px;gap:5px}
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) .road-edit-tools{padding:4px;gap:4px}
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) .road-edit-tools button{min-height:34px}
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) .road-undo-row{margin:0}
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) #road-admin-preview{margin:0}
+  .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"]) #road-admin-status{margin:3px 0}
+}
