@@ -34,7 +34,7 @@
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=8" />
+  <link rel="stylesheet" href="./road-mapper.css?v=9" />
   <link rel="stylesheet" href="./ui-polish.css?v=5" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
@@ -3710,7 +3710,7 @@ body.puja-front-visible #app-container {
         </div>
         <div id="map-import-image-view" hidden>
           <div class="map-import-zoombar" aria-label="Uploaded image zoom"><button type="button" onclick="PujaMapImport.zoomImage(-0.5)" aria-label="Zoom out">−</button><button type="button" onclick="PujaMapImport.zoomImage(0)">Fit</button><span id="map-import-zoom-level">100%</span><button type="button" onclick="PujaMapImport.zoomImage(0.5)" aria-label="Zoom in">+</button></div>
-          <div id="map-import-image-scroll"><canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" aria-label="Uploaded map for matching four landmarks"></canvas></div>
+          <div id="map-import-image-scroll" title="Scroll down to zoom in at your pointer; scroll up to zoom out"><canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" aria-label="Uploaded map for matching four landmarks"></canvas></div>
         </div>
         <label>Source and license<input id="map-import-source" maxlength="240" placeholder="Own survey / licensed map, attribution"></label>
         <p id="map-import-progress" class="road-note" aria-live="polite">0 / 4 pairs matched</p>
@@ -3754,7 +3754,7 @@ body.puja-front-visible #app-container {
   <script src="./accounts.js?v=16"></script>
   <script src="./road-mapper.js?v=6"></script>
   <script src="./road-image-core.js?v=5"></script>
-  <script src="./road-image-import.js?v=5"></script>
+  <script src="./road-image-import.js?v=6"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 

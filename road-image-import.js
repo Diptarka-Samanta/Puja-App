@@ -22,7 +22,23 @@ function closeDraftEditor(){return !PujaRoadMapper.hasDraftEdit?.()||PujaRoadMap
 function discardAreaChanges(){if(candidates.length&&!confirm('Clear your unsaved road drafts and alignment?'))return false;return closeDraftEditor();}
 function clearHandles(){for(const h of handles)h.remove();handles=[];}
 function lockPoints(){unlocked=false;clearHandles();if(panel()){if(raster&&geo.length===4)buildOverlay();controls();render();}}
-function zoomImage(delta){if(!admin()||!raster)return;const box=$('map-import-image-scroll'),cv=$('map-import-canvas'),old=imageZoom;imageZoom=delta===0?1:Math.max(1,Math.min(6,imageZoom+delta));const cx=(box.scrollLeft+box.clientWidth/2)/old,cy=(box.scrollTop+box.clientHeight/2)/old;cv.style.width=imageZoom*100+'%';$('map-import-zoom-level').textContent=Math.round(imageZoom*100)+'%';if(delta===0){box.scrollLeft=0;box.scrollTop=0;}else{box.scrollLeft=cx*imageZoom-box.clientWidth/2;box.scrollTop=cy*imageZoom-box.clientHeight/2;}draw();}
+// Keep the exact image pixel below the pointer stable, even when scrollbars appear.
+function zoomImage(delta,anchor){
+ if(!admin()||!raster||!Number.isFinite(delta))return;
+ const box=$('map-import-image-scroll'),cv=$('map-import-canvas'),old=cv.getBoundingClientRect(),view=box.getBoundingClientRect();
+ const x=anchor?.clientX??view.left+box.clientWidth/2,y=anchor?.clientY??view.top+box.clientHeight/2;
+ const fx=old.width?Math.max(0,Math.min(1,(x-old.left)/old.width)):.5,fy=old.height?Math.max(0,Math.min(1,(y-old.top)/old.height)):.5;
+ imageZoom=delta===0?1:Math.max(1,Math.min(6,imageZoom+delta));cv.style.width=imageZoom*100+'%';$('map-import-zoom-level').textContent=Math.round(imageZoom*100)+'%';
+ if(delta===0){box.scrollLeft=0;box.scrollTop=0;}
+ else{const now=cv.getBoundingClientRect();box.scrollLeft+=now.left+fx*now.width-x;box.scrollTop+=now.top+fy*now.height-y;}
+ draw();
+}
+function wheelImage(e){
+ if(!admin()||!raster||panel().hidden)return;
+ e.preventDefault();e.stopPropagation?.();const raw=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?250:1);if(!Number.isFinite(raw)||raw===0)return;
+ const factor=Math.exp(Math.max(-200,Math.min(200,raw))*.003);
+ zoomImage(imageZoom*(factor-1),e);
+}
 function toggleImage(){if(!admin()||!raster)return;showImage=!showImage;controls();draw();}
 function moveImagePoint(i,position){if(!admin()||!unlocked||busy||!raster||!Number.isInteger(i)||i<0||i>3)return false;
  try{const pixel=I.unprojectImage(points,geo)(position);if(!pixel.every(Number.isFinite)||pixel[0]<0||pixel[1]<0||pixel[0]>=raster.width||pixel[1]>=raster.height)throw Error('Keep the landmark on the uploaded image.');
@@ -47,7 +63,7 @@ async function load(file){if(!admin()||busy||unlocked)return;const f=file||$('ma
  if(!$('map-import-rights').checked){status('Confirm digitization rights before opening an image.');$('map-import-file').value='';return;}
  if(f.size>20*1024*1024||!['image/png','image/jpeg','image/webp'].includes(f.type)){status('Choose PNG, JPG or WebP up to 20 MB.');return;}
  if(!discardAreaChanges())return;$('map-import-filename').textContent=f.name||'Map image';const v=++loadVersion,url=URL.createObjectURL(f);raster=null;points=[];geo=[];waiting=-1;showImage=false;imageZoom=1;$('map-import-canvas').style.width='100%';$('map-import-zoom-level').textContent='100%';setPicking(false);$('map-import-canvas').hidden=true;invalidate();status('Opening image...');
- try{const img=new Image();img.src=url;await img.decode();if(v!==loadVersion||!admin()||panel().hidden)return;const canvas=$('map-import-canvas'),s=Math.min(1,2400/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s));const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);raster=ctx.getImageData(0,0,canvas.width,canvas.height);canvas.hidden=false;invalidate();instruction();}catch(e){if(v===loadVersion)status('Could not open the image.');}finally{URL.revokeObjectURL(url);}}
+ try{const img=new Image();img.src=url;await img.decode();if(v!==loadVersion||!admin()||panel().hidden)return;const canvas=$('map-import-canvas'),s=Math.min(1,2400/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s));const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);raster=ctx.getImageData(0,0,canvas.width,canvas.height);$('map-import-image-scroll').style.aspectRatio=canvas.width+' / '+canvas.height;canvas.hidden=false;invalidate();instruction();}catch(e){if(v===loadVersion)status('Could not open the image.');}finally{URL.revokeObjectURL(url);}}
 function drop(e){e.preventDefault();$('map-import-drop').classList.remove('is-dragover');if(e.dataTransfer?.files[0])load(e.dataTransfer.files[0]);}
 function draw(){if(!raster)return;const cv=$('map-import-canvas'),ctx=cv.getContext('2d'),scale=Math.max(.35,Math.min(10,cv.width/(cv.getBoundingClientRect().width||420)));ctx.putImageData(raster,0,0);
  function line(p,color,width,closed=false){if(p.length<2)return;ctx.beginPath();ctx.moveTo(...p[0]);for(const q of p.slice(1))ctx.lineTo(...q);if(closed)ctx.closePath();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();}
@@ -103,6 +119,7 @@ async function save(e,one=false){e?.preventDefault();if(!active()||busy||unlocke
  await f.runTransaction(backend.pandal,async tx=>{const snapshots=await Promise.all(rows.map(r=>tx.get(r.ref)));if(!admin())throw Error('Administrator access ended.');if(snapshots.some(s=>s.exists()))throw Error('Please retry.');for(const {d,id,ref} of rows){const data={name:d.name,category:d.category,color:d.color,direction:d.direction,width:d.width,geometry:C.encode(d.points),startCell:C.cellId(d.points[0]),endCell:C.cellId(d.points.at(-1)),recordingId:id,verified:false,createdAt:f.serverTimestamp(),joinNearby:false,importSource:source};if(d.circles!==null)data.turnMarkers=C.encode(d.circles);tx.set(ref,data);}});
  if(admin()&&!panel().hidden){const ids=new Set(chosen.map(d=>d.id));candidates=candidates.filter(d=>!ids.has(d.id));imagePaths=[];history=[];selected=Math.min(selected,Math.max(0,candidates.length-1));if(!candidates.length){overlay=null;geo=[];points=[];}populate();controls();status(rows.length+' road(s) published for all users. '+candidates.length+' drafts remain. Verify actual access before routing.');}}
  catch(e){status('Area not published: '+(typeof readablePujaError==='function'?readablePujaError(e):e.message));}finally{busy=false;controls();publishAvailability();}}
-window.PujaMapImport={open,close,syncAuth,load,clickImage,handleMapClick,cancelPick,undo,reset,detect,select,discard,render,save,active,editSelected,stageDraft,eraseDraft,draftLines,undoArea,currentDraft,addDraft,togglePoints,movePoint,moveImagePoint,setAdjustSide,zoomImage,toggleImage,drop,saveOne:()=>save(null,true)};
+window.PujaMapImport={open,close,syncAuth,load,clickImage,handleMapClick,cancelPick,undo,reset,detect,select,discard,render,save,active,editSelected,stageDraft,eraseDraft,draftLines,undoArea,currentDraft,addDraft,togglePoints,movePoint,moveImagePoint,setAdjustSide,zoomImage,wheelImage,toggleImage,drop,saveOne:()=>save(null,true)};
+$('map-import-image-scroll')?.addEventListener?.('wheel',wheelImage,{passive:false});
 syncAuth();
 })();

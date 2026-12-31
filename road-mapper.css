@@ -95,7 +95,7 @@
 .map-import-zoombar{display:grid;grid-template-columns:42px 48px 1fr 42px;align-items:center;gap:6px;margin-bottom:6px}
 .map-import-zoombar span{text-align:center;font-weight:700;color:#705334}
 .map-import-zoombar button{min-height:36px}
-#map-import-image-scroll{max-height:min(43dvh,420px);overflow:auto;overscroll-behavior:contain;border:1px solid #d0b4a2;border-radius:8px;background:#eee}
+#map-import-image-scroll{max-height:min(43dvh,420px);aspect-ratio:4 / 3;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid #d0b4a2;border-radius:8px;background:#eee}
 #map-import-image-scroll canvas{display:block;max-width:none;min-width:100%;height:auto}
 #map-import-image-scroll canvas[hidden]{display:none}
 #map-import-adjust-tools .road-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
