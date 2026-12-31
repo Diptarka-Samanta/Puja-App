@@ -53,7 +53,7 @@
     try{
       const id='puja-road-edit-preview',source=map.getSource(id);if(source)source.setData(fc(features));else map.addSource(id,{type:'geojson',data:fc(features)});
       if(!map.getLayer('puja-road-edit-casing'))map.addLayer({id:'puja-road-edit-casing',type:'line',source:id,filter:['==',['get','kind'],'line'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff9e7','line-width':9,'line-opacity':0.9}});
-      if(!map.getLayer('puja-road-edit-line'))map.addLayer({id:'puja-road-edit-line',type:'line',source:id,filter:['==',['get','kind'],'line'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#e5aa21','line-width':5}});
+      if(!map.getLayer('puja-road-edit-line'))map.addLayer({id:'puja-road-edit-line',type:'line',source:id,filter:['==',['get','kind'],'line'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffd126','line-width':5}});
       if(!map.getLayer('puja-road-edit-stroke'))map.addLayer({id:'puja-road-edit-stroke',type:'line',source:id,filter:['==',['get','kind'],'stroke'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#087c86','line-width':4}});
       if(!map.getLayer('puja-road-edit-circles'))map.addLayer({id:'puja-road-edit-circles',type:'circle',source:id,filter:['==',['get','kind'],'circle'],paint:{'circle-radius':4,'circle-color':'#fffdf7','circle-stroke-color':'#b97906','circle-stroke-width':2}});
       if(!map.getLayer('puja-road-edit-ends'))map.addLayer({id:'puja-road-edit-ends',type:'circle',source:id,filter:['==',['get','kind'],'end'],paint:{'circle-radius':6,'circle-color':'#fffdf7','circle-stroke-color':'#9d5800','circle-stroke-width':2}});
@@ -74,7 +74,7 @@
     if(!['pan','bend','ends','circle','pencil','eraser','remove'].includes(mode)||!admin()||!edit||adminBusy||(mode==='remove'&&!edit.draft))return;
     cancelGesture();picking=false;editMode=mode;$('road-admin-panel').dataset.editMode=mode;if(mode!=='pan')$('road-admin-panel').scrollTop=0;
     for(const id of ['pan','bend','ends','circle','pencil','eraser','remove']){const b=$('road-mode-'+id);if(b?.setAttribute)b.setAttribute('aria-pressed',String(id===mode));}
-    text('road-mode-tip',{pan:'Pan the map normally.',bend:'Drag the line between control circles to bend it gently. Circles stay fixed.',ends:'Drag either large gold endpoint. An endpoint within 1.5 m of another road snaps into place.',circle:'Tap to toggle a circle.',pencil:'Tap the road to add an anchor. Draw from one circle to another to replace that section.',eraser:'Swipe or tap small circles to remove them without changing the road.',remove:'Swipe over the selected draft line to erase just that section. Other roads stay intact.'}[mode]);
+    text('road-mode-tip',{pan:'Drag anywhere to pan the map.',bend:'Drag the highlighted line to bend it gently; drag empty map to pan.',ends:'Drag either large gold endpoint. An endpoint within 1.5 m of another road snaps into place.',circle:'Tap to toggle a circle.',pencil:'Tap the road to add a dot. Drag from any point on the road to another to redraw. Drag off the road to draw a new draft in the area.',eraser:'Swipe or tap small circles to remove them without changing the road.',remove:'Swipe over the selected draft line to erase just that section. Other roads stay intact.'}[mode]);
     if(pointerSurface?.style)pointerSurface.style.cursor=mode==='pan'?'':['circle','pencil','eraser','remove'].includes(mode)?'crosshair':'grab';
     renderEdit();
   }
@@ -92,12 +92,12 @@
     const project=p=>map.project([p[1],p[0]]),threshold=e.pointerType==='touch'?24:15;
     const start=pixelDistance(project(pts[0]),xy),end=pixelDistance(project(pts.at(-1)),xy),line=pixelDistance(project(nearest.q),xy);
     let kind=['circle','pencil','eraser','remove'].includes(editMode)?editMode:start<=threshold&&start<=end?'start':end<=threshold?'end':'bend';
-    if(['circle','pencil'].includes(kind)?line>threshold:kind==='bend'&&(editMode==='ends'||line>threshold))return;
+    if(kind==='circle'||kind==='pencil'&&!edit.draft?line>threshold:kind==='bend'&&(editMode==='ends'||line>threshold))return;
     if(kind==='bend'&&(nearest.meter<1||C.length(pts)-nearest.meter<1))return;
     const before=snapshotEdit(),pan=map.dragPan?.isEnabled?.(),zoom=map.touchZoomRotate?.isEnabled?.(),locks=lockMeters(before.points,edit.base.id);
     if(kind==='bend')locks.push(...visibleCircles(pts,edit.circles).map(p=>C.nearestAlong(pts,p).meter));
     gesture={id:e.pointerId,kind,before,xy,anchor:nearest.meter,locks,pan,zoom,threshold,changed:false};
-    if(kind==='pencil'){gesture.from=closestAnchor(pts,edit.circles,xy,threshold);gesture.stroke=gesture.from?[gesture.from.p]:[];}
+    if(kind==='pencil'){gesture.from=line<=threshold?(closestAnchor(pts,edit.circles,xy,5)||{p:nearest.q,meter:nearest.meter}):null;gesture.stroke=[gesture.from?.p||p];}
     if(kind==='eraser')eraseAt(gesture,xy);
     if(kind==='remove'){gesture.brush=[xy];gesture.radius=e.pointerType==='touch'?13:9;previewRemoval(gesture,xy);}
     map.dragPan?.disable();map.touchZoomRotate?.disable();try{pointerSurface.setPointerCapture(e.pointerId);}catch{}
@@ -111,7 +111,7 @@
     const xy=pointerPoint(e);
     if(g.kind==='eraser'){eraseAt(g,xy);return;}
     if(g.kind==='remove'){previewRemoval(g,xy);return;}
-    if(g.kind==='pencil'){if(g.from&&g.stroke.length<900){const p=geoAt(xy);if(C.distance(g.stroke.at(-1),p)>0.6)g.stroke.push(p);renderEdit();}return;}
+    if(g.kind==='pencil'){if(g.stroke.length<900){const p=geoAt(xy);if(C.distance(g.stroke.at(-1),p)>0.6)g.stroke.push(p);renderEdit();}return;}
     // Offset relative to the original grab point, avoiding a jump on first drag.
     const origin=g.kind==='start'?g.before.points[0]:g.kind==='end'?g.before.points.at(-1):C.nearestAlong(g.before.points,geoAt(g.xy)).q;
     const pp=map.project([origin[1],origin[0]]),target=geoAt([pp.x+xy[0]-g.xy[0],pp.y+xy[1]-g.xy[1]]);
@@ -131,13 +131,14 @@
   function endPointer(e){
     const g=gesture;if(!g||e.pointerId!==g.id)return;consume(e);
     if(!admin()||!edit||adminBusy){cancelGesture();return;}
-    if(g.kind==='remove'){previewRemoval(g,pointerPoint(e));const id=edit.base.id,parts=g.remaining,changed=g.changed;releasePointer();if(changed&&edit.draft){window.PujaMapImport?.eraseDraft?.(id,parts);closeAdmin(true);}else renderEdit();return;}
+    if(g.kind==='remove'){previewRemoval(g,pointerPoint(e));const id=edit.base.id,parts=g.remaining,changed=g.changed;releasePointer();if(changed&&edit.draft){if(window.PujaMapImport?.eraseDraft?.(id,parts)){edit=null;const next=window.PujaMapImport?.currentDraft?.();if(next){openDraft(next);setEditMode('remove');}else{$('road-admin-form').hidden=true;adminStatus('No draft roads remain. Undo road erasing in the image tool.');render();}}else renderEdit();}else renderEdit();return;}
     if(g.kind==='eraser'){eraseAt(g,pointerPoint(e));if(g.changed)text('road-admin-preview','Control circles erased. Road shape unchanged.');}
     else if(g.kind==='pencil'){
       const xy=pointerPoint(e),pts=g.before.points,near=C.nearestAlong(pts,geoAt(xy));
-      if(Math.hypot(xy[0]-g.xy[0],xy[1]-g.xy[1])<=8){if(near&&!closestAnchor(pts,g.before.circles,xy,g.threshold)){const r=C.toggleCircle(pts,g.before.circles,near.q,0.5);if(r.added){edit.circles=r.circles;g.changed=true;}}}
-      else if(g.from){const to=closestAnchor(pts,g.before.circles,xy,g.threshold);if(to){const ticks=visibleCircles(pts,g.before.circles);const locks=[...g.locks,...ticks.map(p=>C.nearestAlong(pts,p).meter)];const next=C.replaceSection(pts,g.from.meter,to.meter,g.stroke.slice(1),locks);if(next!==pts){edit.points=next;edit.circles=C.projectCircles(next,ticks);g.changed=true;}}}
-      if(g.changed){edit.dirty=true;text('road-admin-preview','Pencil edit preview. Nothing saved yet.');}else text('road-admin-preview','Tap the road to add a circle, or draw between adjacent anchors.');
+      if(Math.hypot(xy[0]-g.xy[0],xy[1]-g.xy[1])<=8){if(g.from&&near&&!closestAnchor(pts,g.before.circles,xy,5)){const r=C.toggleCircle(pts,g.before.circles,near.q,0.5);if(r.added){edit.circles=r.circles;g.changed=true;}}}
+      else if(g.from){const to=near&&pixelDistance(map.project([near.q[1],near.q[0]]),xy)<=g.threshold?(closestAnchor(pts,g.before.circles,xy,5)||near):null;if(to){const ticks=visibleCircles(pts,g.before.circles);const next=C.replaceSection(pts,g.from.meter,to.meter,g.stroke.slice(1),g.locks);if(next!==pts){edit.points=next;edit.circles=C.projectCircles(next,ticks);g.changed=true;}}}
+      else if(edit.draft){const p=geoAt(xy);if(C.distance(g.stroke.at(-1),p)>.15)g.stroke.push(p);if(hasUnsavedAdmin()&&!confirm('Discard unsaved changes to the current road before drawing a new draft?')){releasePointer();renderEdit();return;}const next=window.PujaMapImport?.addDraft?.(g.stroke);if(next){releasePointer();edit=null;openDraft(next);setEditMode('pencil');return;}}
+      if(g.changed){edit.dirty=true;text('road-admin-preview','Pencil edit preview. Nothing saved yet.');}else text('road-admin-preview','Tap the selected line to add a dot, or drag between any two points on it.');
     }else if(g.kind==='circle'){
       const xy=pointerPoint(e);
       if(Math.hypot(xy[0]-g.xy[0],xy[1]-g.xy[1])<=8){
@@ -374,7 +375,7 @@
   function hasDraftEdit(){return !!edit?.draft;}
   function activeDraftId(){return edit?.draft?edit.base.id:null;}
   function canPickDraft(){return !adminBusy&&!gesture&&(!edit||editMode==='pan');}
-  function selectOnMap(){if(!admin()||adminBusy)return;if(window.PujaMapImport?.active?.()){if(edit)setEditMode('pan');adminStatus('Tap a silver draft road.');return;}if(edit)setEditMode('pan');shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';render();picking=true;adminStatus('Tap a published road line on the map.');}
+  function selectOnMap(){if(!admin()||adminBusy)return;if(window.PujaMapImport?.active?.()){if(edit)setEditMode('pan');adminStatus('Tap a yellow draft road.');return;}if(edit)setEditMode('pan');shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';render();picking=true;adminStatus('Tap a published road line on the map.');}
   function handleMapClick(e){
     if(!admin())return false;if(edit&&editMode!=='pan'&&!picking)return true;if(!picking)return false;
     if(!map?.getLayer('puja-community-road-lines'))return true;

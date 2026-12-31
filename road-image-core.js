@@ -27,6 +27,7 @@ function homography(p,m){
 }
 // Rectify the selected image polygon onto a north-up Web Mercator rectangle.
 // Pixels outside the four corners remain transparent; the texture is local only.
+function realign(oldGeo,newGeo){const fit=homography(oldGeo.map(merc),newGeo.map(merc));return p=>unmerc(fit(merc(p)));}
 function rectify(data,w,h,p,g){
  calibrate(p,g);const m=g.map(merc),back=homography(m,p),xs=m.map(q=>q[0]),ys=m.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),dx=x1-x0,dy=y1-y0;
  const size=Math.min(1000,Math.max(w,h)),ow=Math.max(2,Math.round(size*dx/Math.max(dx,dy))),oh=Math.max(2,Math.round(size*dy/Math.max(dx,dy))),out=new Uint8ClampedArray(ow*oh*4);
@@ -93,5 +94,5 @@ function detect(data,w,h,polygon,silverOnly=false){
  return accepted.flatMap(n=>n.paths).filter(p=>p.length>=2&&p.every(q=>inside(q,polygon))).sort((a,b)=>pixelLength(b)-pixelLength(a)).slice(0,240);
 }
 function transform(path,convert,C,preview=false){const pts=path.map(convert),out=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.ceil(C.distance(a,b)/25);if(out.length+n>C.MAX_POINTS)return null;for(let j=1;j<=n;j++)out.push(a.map((v,k)=>v+(b[k]-v)*j/n));}return (preview?out.length>=2&&out.length<=C.MAX_POINTS&&out.every(q=>C.valid(q))&&C.length(out)>=0.8&&C.length(out)<=15000:C.validTrace(out))?out:null;}
-root.PujaRoadImageCore=Object.freeze({detect,calibrate,transform,inside,quad,rectify,eraseLine,withinGeo:(p,g)=>inside(merc(p),g.map(merc))});
+root.PujaRoadImageCore=Object.freeze({detect,calibrate,transform,inside,quad,rectify,realign,eraseLine,withinGeo:(p,g)=>inside(merc(p),g.map(merc))});
 })(globalThis);

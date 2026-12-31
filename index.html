@@ -34,7 +34,7 @@
   <!-- Custom Festive Stylesheet -->
   <link rel="stylesheet" href="./styles.css?v=23.2" />
   <link rel="stylesheet" href="./accounts.css?v=27" />
-  <link rel="stylesheet" href="./road-mapper.css?v=6" />
+  <link rel="stylesheet" href="./road-mapper.css?v=7" />
   <link rel="stylesheet" href="./ui-polish.css?v=5" />
   <!-- Critical screen-state rules also protect against cached landing CSS. -->
   <style id="puja-screen-visibility">
@@ -3677,7 +3677,7 @@ body.puja-front-visible #app-container {
       <form id="road-admin-form" onsubmit="PujaRoadMapper.saveAdmin(event)" hidden>
         <strong id="road-admin-selected"></strong>
         <div class="road-edit-tools" aria-label="Direct road editing tools">
-          <button type="button" id="road-mode-pan" aria-pressed="true" onclick="PujaRoadMapper.setEditMode('pan')">✋ Pan / details</button>
+          <button type="button" id="road-mode-pan" aria-pressed="true" onclick="PujaRoadMapper.setEditMode('pan')">✋ Pan map</button>
           <button type="button" id="road-mode-bend" aria-pressed="false" onclick="PujaRoadMapper.setEditMode('bend')">〰 Bend line</button>
           <button type="button" id="road-mode-ends" aria-pressed="false" onclick="PujaRoadMapper.setEditMode('ends')">↔ Move ends</button>
           <button type="button" id="road-mode-pencil" aria-pressed="false" onclick="PujaRoadMapper.setEditMode('pencil')">✏ Pencil</button>
@@ -3703,12 +3703,16 @@ body.puja-front-visible #app-container {
       <div class="map-import-fields">
         <div class="map-import-setup">
         <label class="road-join-check"><input id="map-import-rights" type="checkbox"> I have permission to digitize and publish roads from this map.</label>
-        <label>Upload a clean top-down map<input type="file" id="map-import-file" accept="image/png,image/jpeg,image/webp" onchange="PujaMapImport.load()"></label>
+        <label>Upload a clean top-down map</label>
+        <label id="map-import-drop" class="map-import-drop" for="map-import-file" ondragover="event.preventDefault();this.classList.add('is-dragover')" ondragleave="this.classList.remove('is-dragover')" ondrop="PujaMapImport.drop(event)">
+          <span class="map-import-choose">Choose map image</span><span>or drag and drop here</span><small id="map-import-filename">PNG, JPG or WebP · up to 20 MB</small><input type="file" id="map-import-file" accept="image/png,image/jpeg,image/webp" onchange="PujaMapImport.load()">
+        </label>
         <canvas id="map-import-canvas" hidden onclick="PujaMapImport.clickImage(event)" aria-label="Uploaded map for matching four landmarks"></canvas>
         </div>
         <label>Source and license<input id="map-import-source" maxlength="240" placeholder="Own survey / licensed map, attribution"></label>
         <p id="map-import-progress" class="road-note" aria-live="polite">0 / 4 pairs matched</p>
         <div class="road-actions"><button type="button" id="map-import-undo" onclick="PujaMapImport.undo()" disabled>Undo last point</button><button type="button" id="map-import-reset" onclick="PujaMapImport.reset()" disabled>Reset points</button></div>
+        <button type="button" id="map-import-lock" onclick="PujaMapImport.togglePoints()" disabled>Unlock points</button>
         <button type="button" id="map-import-detect" class="road-primary" onclick="PujaMapImport.detect()" disabled>Detect road previews</button>
         <div id="map-import-overlay-controls" hidden>
           <label>Image opacity <input type="range" id="map-import-opacity" min="0" max="100" value="40" oninput="PujaMapImport.render()"></label>
@@ -3716,13 +3720,14 @@ body.puja-front-visible #app-container {
         <div id="map-import-results" hidden>
           <p id="map-import-ready" class="road-note" aria-live="polite"></p>
           <label>Draft road<select id="map-import-candidate" onchange="PujaMapImport.select()"></select></label>
-          <div class="road-actions"><button type="button" onclick="PujaMapImport.editSelected()">Edit selected road</button><button type="button" onclick="PujaMapImport.discard()">Remove selected road</button></div>
+          <div class="road-actions"><button type="button" id="map-import-edit" onclick="PujaMapImport.editSelected()">Edit selected road</button><button type="button" id="map-import-remove" onclick="PujaMapImport.discard()">Remove selected road</button></div>
         </div>
         <div id="map-import-area-actions" class="road-actions">
           <button type="button" id="map-import-area-undo" onclick="PujaMapImport.undoArea()" disabled>Undo road erasing</button>
-          <button type="button" class="road-primary" id="map-import-save" onclick="PujaMapImport.save()" disabled>Save area</button>
+          <button type="button" class="road-primary" id="map-import-save" onclick="PujaMapImport.save()" disabled>Save all reviewed roads</button>
+          <button type="button" id="map-import-save-one" class="road-primary" onclick="PujaMapImport.saveOne()" disabled>Publish selected reviewed road</button>
         </div>
-        <p class="road-note" id="map-import-area-note">Silver roads are temporary. Review each road in Road Editor, then save the whole area.</p>
+        <p class="road-note" id="map-import-area-note">Yellow roads are temporary. Review each road, then publish individually or save the whole area.</p>
       </div>
     </section>
     <section id="road-report-panel" class="road-panel road-report-panel" aria-label="Report a road" hidden>
@@ -3742,9 +3747,9 @@ body.puja-front-visible #app-container {
   <script src="./road-core.js?v=4"></script>
   <script src="./app.js?v=34.0"></script>
   <script src="./accounts.js?v=16"></script>
-  <script src="./road-mapper.js?v=5"></script>
-  <script src="./road-image-core.js?v=3"></script>
-  <script src="./road-image-import.js?v=3"></script>
+  <script src="./road-mapper.js?v=6"></script>
+  <script src="./road-image-core.js?v=4"></script>
+  <script src="./road-image-import.js?v=4"></script>
   <script src="./active-users.js?v=1"></script>
 </body>
 

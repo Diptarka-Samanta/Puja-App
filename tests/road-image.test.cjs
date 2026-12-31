@@ -54,6 +54,10 @@ test('admin can pair four points sequentially and preview without a database wri
  for(let i=0;i<4;i++){M.clickImage({clientX:image[i][0],clientY:image[i][1]});assert.equal(el('map-import-panel').dataset.picking,'true');assert.equal(M.handleMapClick({lngLat:{lat:geo[i][0],lng:geo[i][1]}}),true);assert.equal(el('map-import-panel').dataset.picking,'false');}
  assert.equal(el('map-import-progress').textContent,'4 / 4 pairs matched');
  await new Promise(r=>setTimeout(r,100));assert.equal(el('map-import-detect').disabled,false);const features=sources.get('puja-map-import').data.features;assert.equal(features.filter(x=>x.properties.kind==='anchor').length,4);assert.ok(sources.has('puja-map-image-overlay'));assert.ok(features.filter(x=>x.properties.kind==='road').length>=4);assert.equal(el('map-import-results').hidden,false);
+ assert.deepEqual(Array.from(layers.get('puja-map-import').paint['line-color']).slice(-2),['#ffdd35','#ffc400']);
+ const beforeMove=M.draftLines();M.togglePoints();assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.equal(el('map-import-detect').disabled,true);
+ assert.equal(M.movePoint(0,[23.18105,88.55998]),true);assert.equal(M.draftLines().length,beforeMove.length);assert.notEqual(JSON.stringify(M.draftLines()[0].points),JSON.stringify(beforeMove[0].points));
+ assert.equal(M.movePoint(0,geo[2]),false);await M.save();assert.equal(txCount,0);M.togglePoints();assert.equal(el('map-import-panel').dataset.unlocked,'false');
  M.undo();assert.equal(el('map-import-progress').textContent,'3 / 4 pairs matched');assert.equal(sources.get('puja-map-import').data.features.filter(x=>x.properties.kind==='road').length,0);
  M.clickImage({clientX:20,clientY:180});M.handleMapClick({lngLat:{lat:23.179,lng:88.56}});await new Promise(r=>setTimeout(r,100));
  el('map-import-source').value='Synthetic fixture';
@@ -66,7 +70,7 @@ test('admin can pair four points sequentially and preview without a database wri
  for(const d of M.draftLines()){if(C.validTrace(d.points))assert.equal(M.stageDraft(d.id,patch(d)),true);else M.eraseDraft(d.id,[]);}
  const n=M.draftLines().length;assert.ok(n>0);assert.equal(db.size,1);
  failWrite=true;await M.save();assert.equal(db.size,1);assert.equal(M.draftLines().length,n);
- failWrite=false;await M.save();assert.equal(db.size,n+1);assert.equal(M.draftLines().length,0);assert.equal(db.get('existing').name,'Previously published');
+ failWrite=false;await M.saveOne();assert.equal(db.size,2);assert.equal(M.draftLines().length,n-1);await M.save();assert.equal(db.size,n+1);assert.equal(M.draftLines().length,0);assert.equal(db.get('existing').name,'Previously published');
  assert.ok([...db.entries()].filter(([k])=>k!=='existing').every(([,v])=>v.verified===false&&v.importSource==='Synthetic fixture'&&typeof v.turnMarkers==='string'));
 
  env.currentAuth.role='user';M.syncAuth();assert.equal(el('map-import-panel').hidden,true);assert.equal(sources.get('puja-map-import').data.features.length,0);assert.equal(sources.has('puja-map-image-overlay'),false);

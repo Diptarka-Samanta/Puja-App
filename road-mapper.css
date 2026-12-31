@@ -74,3 +74,19 @@
  .road-admin-panel[data-draft="true"]{max-height:43dvh}
  .road-admin-panel[data-draft="true"][data-edit-mode="remove"]{max-height:38dvh}
 }
+
+/* Image workbench: stable rows and accessible map-file drop zone. */
+.map-import-panel #map-import-results:not([hidden]){display:grid;gap:8px;min-width:0}
+.map-import-panel #map-import-results label{display:grid;gap:5px;margin:0;min-width:0}
+.map-import-panel #map-import-candidate{display:block;position:static;float:none;box-sizing:border-box;width:100%;min-width:0;margin:0}
+.map-import-panel #map-import-results .road-actions,.map-import-panel #map-import-area-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;align-items:stretch}
+.map-import-panel #map-import-results button,.map-import-panel #map-import-area-actions button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:42px;line-height:1.25;margin:0;position:static}
+.map-import-panel #map-import-save-one{grid-column:1/-1}
+.map-import-panel:not([data-area="true"]) #map-import-area-actions{display:none}
+.map-import-panel .map-import-drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 10px;border:2px dashed #c8aa77;border-radius:10px;background:#fff9ed;color:#785326;cursor:pointer;text-align:center;overflow-wrap:anywhere}
+.map-import-panel .map-import-drop.is-dragover,.map-import-panel .map-import-drop:focus-within{border-color:#a42b44;background:#f9e6ca}
+.map-import-choose{display:block;padding:8px 14px;border-radius:8px;background:#8b213e;color:#fff6d9;font-weight:700}
+.map-import-panel .map-import-drop input{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden;padding:0}
+.map-import-anchor-handle{width:29px;height:29px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#ffcd39;color:#422b04;font-weight:800;box-shadow:0 1px 5px #40301c88;cursor:grab;touch-action:none;z-index:20}
+.map-import-anchor-handle:active{cursor:grabbing}
+.map-import-panel[data-unlocked="true"] #map-import-lock{background:#8b213e;color:#fff}

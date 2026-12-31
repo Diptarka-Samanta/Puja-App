@@ -92,9 +92,12 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   // Import workspace uses the same one-road editor without touching Firestore.
   const drafts=[{id:'a',name:'Draft A',category:'',color:C.COLORS[0],direction:'both',width:0,points:[[24,88],[24,88.0004]],circles:null},{id:'b',name:'Draft B',category:'',color:C.COLORS[0],direction:'both',width:0,points:[[24.00002,88],[24.00002,88.0004]],circles:null}];
   const beforeArea=JSON.stringify([...db]);let staged=null,erased=null;
-  ctx.PujaMapImport={active:()=>true,render(){},draftLines:()=>drafts,stageDraft:(id,p)=>{staged={id,p};return true},eraseDraft:(id,p)=>{erased={id,p};return true}};
+  ctx.PujaMapImport={active:()=>true,render(){},draftLines:()=>drafts,currentDraft:()=>drafts[1],stageDraft:(id,p)=>{staged={id,p};return true},eraseDraft:(id,p)=>{erased={id,p};return true}};
   assert.equal(M.openDraft(drafts[0]),true);assert.equal(M.activeDraftId(),'a');assert.equal(element('road-mode-remove').hidden,false);
-  M.setEditMode('remove');fire('pointerdown',200,0);fire('pointerup',200,0);assert.equal(erased.id,'a');assert.equal(erased.p.length,2);assert.equal(M.hasDraftEdit(),false);
+  M.setEditMode('pencil');fire('pointerdown',100,0);fire('pointerup',100,0);
+  assert.ok(source.get('puja-road-edit-preview').data.features.some(x=>x.properties.kind==='circle'));
+  M.setEditMode('bend');fire('pointerdown',200,120);assert.equal(pan,true);
+  M.setEditMode('remove');fire('pointerdown',200,0);fire('pointerup',200,0);assert.equal(erased.id,'a');assert.equal(erased.p.length,2);assert.equal(M.activeDraftId(),'b');assert.equal(element('road-admin-panel').hidden,false);assert.equal(element('road-admin-panel').dataset.editMode,'remove');
   assert.equal(M.openDraft(drafts[1]),true);element('road-admin-category').value='foot';await M.saveAdmin({preventDefault(){}});assert.equal(staged.id,'b');assert.equal(staged.p.category,'foot');assert.equal(M.hasDraftEdit(),false);
   assert.equal(JSON.stringify([...db]),beforeArea);
   delete ctx.PujaMapImport;
