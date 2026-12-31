@@ -45,21 +45,30 @@ test('admin can pair four points sequentially and preview without a database wri
  const vm=require('node:vm'),w=240,h=200,d=new Uint8ClampedArray(w*h*4);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=(Math.abs(y-100)<6||Math.abs(x-120)<6)?160:245;d.set([v,v,v,255],(y*w+x)*4);}
  const elements=new Map(),sources=new Map(),layers=new Map(),ctxDraw={drawImage(){},getImageData(){return {data:d,width:w,height:h}},putImageData(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},arc(){},fill(){},fillText(){}};
- function el(id){if(!elements.has(id))elements.set(id,{hidden:true,disabled:false,style:{},dataset:{},value:'',checked:false,files:[],options:[],add(o){this.options.push(o)},replaceChildren(){this.options=[]},getContext(){return ctxDraw},getBoundingClientRect(){return {left:0,top:0,width:w,height:h}}});return elements.get(id);}
+ function el(id){if(!elements.has(id))elements.set(id,{hidden:true,disabled:false,style:{},dataset:{},scrollLeft:0,scrollTop:0,clientWidth:w,clientHeight:h,value:'',checked:false,files:[],options:[],add(o){this.options.push(o)},replaceChildren(){this.options=[]},getContext(){return ctxDraw},getBoundingClientRect(){return {left:0,top:0,width:w,height:h}}});return elements.get(id);}
+ const markers=[];class Marker{constructor(opts){this.opts=opts;markers.push(this)}setLngLat(p){this.p=p;return this}addTo(){return this}on(name,fn){this[name]=fn;return this}getLngLat(){return {lng:this.p[0],lat:this.p[1]}}remove(){this.removed=true;}}
  const map={isStyleLoaded:()=>true,getSource:id=>sources.get(id),addSource:(id,s)=>sources.set(id,{data:s.data,setData(v){this.data=v}}),getLayer:id=>layers.get(id),addLayer:l=>layers.set(l.id,l),removeLayer:id=>layers.delete(id),removeSource:id=>sources.delete(id),setPaintProperty(){}};
  const db=new Map([['existing',{name:'Previously published'}]]);let txCount=0,failWrite=false;
- const env={PujaRoadCore:C,PujaRoadImageCore:I,document:{getElementById:el,createElement:()=>({width:0,height:0,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}),toDataURL:()=> 'data:image/png;base64,synthetic'}),body:{classList:{toggle(){}}}},currentAuth:{role:'admin'},backend:{pandal:{},auth:{currentUser:{emailVerified:true}},f:{doc:(_,col,id)=>col+'/'+id,serverTimestamp:()=>123,runTransaction:async(_,fn)=>{txCount++;const writes=[];await fn({get:async id=>({exists:()=>db.has(id)}),set:(id,v)=>writes.push([id,v])});if(failWrite)throw Error('simulated transaction failure');for(const [id,v] of writes)db.set(id,v);}}},crypto:require('node:crypto').webcrypto,map,confirm:()=>true,requirePujaAdmin:()=>true,PujaRoadMapper:{closeAdmin:()=>true,close(){},closeReport(){}},closeToolboxWindow(){},switchTab(){},Option:function(t,v){this.text=t;this.value=v},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Image:class{width=w;height=h;async decode(){}},console,setTimeout};
+ const env={mapboxgl:{Marker},PujaRoadCore:C,PujaRoadImageCore:I,document:{getElementById:el,createElement:()=>({width:0,height:0,getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}}),toDataURL:()=> 'data:image/png;base64,synthetic'}),body:{classList:{toggle(){}}}},currentAuth:{role:'admin'},backend:{pandal:{},auth:{currentUser:{emailVerified:true}},f:{doc:(_,col,id)=>col+'/'+id,serverTimestamp:()=>123,runTransaction:async(_,fn)=>{txCount++;const writes=[];await fn({get:async id=>({exists:()=>db.has(id)}),set:(id,v)=>writes.push([id,v])});if(failWrite)throw Error('simulated transaction failure');for(const [id,v] of writes)db.set(id,v);}}},crypto:require('node:crypto').webcrypto,map,confirm:()=>true,requirePujaAdmin:()=>true,PujaRoadMapper:{closeAdmin:()=>true,close(){},closeReport(){}},closeToolboxWindow(){},switchTab(){},Option:function(t,v){this.text=t;this.value=v},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Image:class{width=w;height=h;async decode(){}},console,setTimeout};
  env.window=env;vm.runInNewContext(fs.readFileSync('road-image-import.js','utf8'),env);const M=env.PujaMapImport;M.open();el('map-import-rights').checked=true;el('map-import-file').files=[{size:100,type:'image/png'}];await M.load();
+ M.zoomImage(1);assert.equal(el('map-import-canvas').style.width,'200%');assert.equal(el('map-import-zoom-level').textContent,'200%');M.zoomImage(0);assert.equal(el('map-import-canvas').style.width,'100%');
  const image=[[20,20],[220,20],[220,180],[20,180]],geo=[[23.181,88.56],[23.181,88.562],[23.179,88.562],[23.179,88.56]];
  for(let i=0;i<4;i++){M.clickImage({clientX:image[i][0],clientY:image[i][1]});assert.equal(el('map-import-panel').dataset.picking,'true');assert.equal(M.handleMapClick({lngLat:{lat:geo[i][0],lng:geo[i][1]}}),true);assert.equal(el('map-import-panel').dataset.picking,'false');}
  assert.equal(el('map-import-progress').textContent,'4 / 4 pairs matched');
- await new Promise(r=>setTimeout(r,100));assert.equal(el('map-import-detect').disabled,false);const features=sources.get('puja-map-import').data.features;assert.equal(features.filter(x=>x.properties.kind==='anchor').length,4);assert.ok(sources.has('puja-map-image-overlay'));assert.ok(features.filter(x=>x.properties.kind==='road').length>=4);assert.equal(el('map-import-results').hidden,false);
+ assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.equal(el('map-import-detect').disabled,true);assert.ok(sources.has('puja-map-image-overlay'));assert.equal(M.draftLines().length,0);
+ assert.equal(markers.filter(m=>!m.removed).length,4);assert.ok(markers.at(-1).opts.element.className.includes('image-side'));
+ await M.detect();assert.equal(M.draftLines().length,0);
+ const fixed=JSON.stringify(sources.get('puja-map-import').data.features.filter(f=>f.properties.kind==='anchor'));
+ const moved=I.calibrate(image,geo)([25,23]);const marker=markers[0];marker.setLngLat([moved[1],moved[0]]);marker.dragend();assert.equal(JSON.stringify(sources.get('puja-map-import').data.features.filter(f=>f.properties.kind==='anchor')),fixed);
+ assert.ok(C.distance([marker.getLngLat().lat,marker.getLngLat().lng],geo[0])<.01);assert.match(el('map-import-status').textContent,/corrected/);
+ assert.equal(M.moveImagePoint(0,geo[2]),false);M.togglePoints();assert.equal(el('map-import-detect').disabled,false);assert.equal(M.draftLines().length,0);
+ await M.detect();const features=sources.get('puja-map-import').data.features;assert.equal(features.filter(x=>x.properties.kind==='anchor').length,4);assert.ok(features.filter(x=>x.properties.kind==='road').length>=4);assert.equal(el('map-import-results').hidden,false);
  assert.deepEqual(Array.from(layers.get('puja-map-import').paint['line-color']).slice(-2),['#ffdd35','#ffc400']);
- const beforeMove=M.draftLines();M.togglePoints();assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.equal(el('map-import-detect').disabled,true);
+ const beforeMove=M.draftLines();M.togglePoints();M.setAdjustSide('map');assert.equal(el('map-import-panel').dataset.unlocked,'true');assert.equal(el('map-import-detect').disabled,true);
  assert.equal(M.movePoint(0,[23.18105,88.55998]),true);assert.equal(M.draftLines().length,beforeMove.length);assert.notEqual(JSON.stringify(M.draftLines()[0].points),JSON.stringify(beforeMove[0].points));
  assert.equal(M.movePoint(0,geo[2]),false);await M.save();assert.equal(txCount,0);M.togglePoints();assert.equal(el('map-import-panel').dataset.unlocked,'false');
  M.undo();assert.equal(el('map-import-progress').textContent,'3 / 4 pairs matched');assert.equal(sources.get('puja-map-import').data.features.filter(x=>x.properties.kind==='road').length,0);
- M.clickImage({clientX:20,clientY:180});M.handleMapClick({lngLat:{lat:23.179,lng:88.56}});await new Promise(r=>setTimeout(r,100));
+ M.clickImage({clientX:20,clientY:180});M.handleMapClick({lngLat:{lat:23.179,lng:88.56}});M.togglePoints();await M.detect();
  el('map-import-source').value='Synthetic fixture';
  await M.save();assert.equal(txCount,0);
  const original=M.draftLines();assert.ok(original.length>=4);
@@ -79,6 +88,8 @@ test('transparent overlay clips outside the aligned four-point region',()=>{
  const w=100,h=100,data=new Uint8ClampedArray(w*h*4);data.fill(255);
  const p=[[10,10],[90,20],[80,90],[20,80]],g=[[23.181,88.56],[23.1812,88.562],[23.1798,88.5619],[23.1796,88.5602]];
  const r=I.rectify(data,w,h,p,g);assert.equal(r.coordinates.length,4);let transparent=0,opaque=0;for(let i=3;i<r.data.length;i+=4){if(r.data[i]===0)transparent++;if(r.data[i]===255)opaque++;}assert.ok(transparent>0);assert.ok(opaque>0);assert.ok(opaque>transparent);
+ const expanded=I.rectify(data,w,h,p,g,true);assert.notDeepEqual(r.coordinates,expanded.coordinates);
+ const convert=I.calibrate(p,g),inverse=I.unprojectImage(p,g),pixel=[42.3,73.2],back=inverse(convert(pixel));assert.ok(Math.hypot(back[0]-pixel[0],back[1]-pixel[1])<.001);
 });
 test('road brush removes a middle span, keeps both ends and leaves neighboring lines unchanged',()=>{
  const path=[[0,0],[100,0]],neighbor=[[0,6],[100,6]],brush=[[50,0]];
@@ -86,4 +97,9 @@ test('road brush removes a middle span, keeps both ends and leaves neighboring l
  assert.equal(parts.length,2);assert.deepEqual(parts[0],[[0,0],[40,0]]);assert.deepEqual(parts[1],[[60,0],[100,0]]);assert.deepEqual(path,[[0,0],[100,0]]);assert.deepEqual(neighbor,[[0,6],[100,6]]);
  const trimmed=I.eraseLine(path,p=>p,[[0,0]],10);assert.deepEqual(trimmed,[[[10,0],[100,0]]]);
  assert.deepEqual(I.eraseLine(path,p=>p,[[50,0]],60),[]);
+});
+
+test('high resolution images are downsampled for detection but paths retain original pixel coordinates',()=>{
+ const w=1500,h=600,d=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const gray=Math.abs(y-300)<12||Math.abs(x-750)<12?160:245;d.set([gray,gray,gray,255],(y*w+x)*4);}
+ const poly=[[100,100],[1400,100],[1400,500],[100,500]],paths=I.detectFull(d,w,h,poly,true);assert.ok(paths.length>=4);assert.ok(paths.every(p=>p.every(q=>I.inside(q,poly))));assert.ok(paths.some(p=>p.some(q=>q[0]>1200&&Math.abs(q[1]-300)<10)));
 });

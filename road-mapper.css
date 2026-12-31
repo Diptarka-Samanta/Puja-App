@@ -90,3 +90,14 @@
 .map-import-anchor-handle{width:29px;height:29px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#ffcd39;color:#422b04;font-weight:800;box-shadow:0 1px 5px #40301c88;cursor:grab;touch-action:none;z-index:20}
 .map-import-anchor-handle:active{cursor:grabbing}
 .map-import-panel[data-unlocked="true"] #map-import-lock{background:#8b213e;color:#fff}
+
+/* Precision alignment: scroll an enlarged uploaded raster without moving the map. */
+.map-import-zoombar{display:grid;grid-template-columns:42px 48px 1fr 42px;align-items:center;gap:6px;margin-bottom:6px}
+.map-import-zoombar span{text-align:center;font-weight:700;color:#705334}
+.map-import-zoombar button{min-height:36px}
+#map-import-image-scroll{max-height:min(43dvh,420px);overflow:auto;overscroll-behavior:contain;border:1px solid #d0b4a2;border-radius:8px;background:#eee}
+#map-import-image-scroll canvas{display:block;max-width:none;min-width:100%;height:auto}
+#map-import-image-scroll canvas[hidden]{display:none}
+#map-import-adjust-tools .road-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#map-import-adjust-tools button[aria-pressed="true"]{background:#087f72;border-color:#087f72;color:white}
+.map-import-anchor-handle.image-side{background:#1976a9;color:white;border-color:white;box-shadow:0 0 0 2px #f3ac07,0 1px 6px #0008}
