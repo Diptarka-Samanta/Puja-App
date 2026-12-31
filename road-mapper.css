@@ -38,7 +38,7 @@
 /* On phones, direct editing tucks the metadata away so fingers have a usable
    map area. Pan / details restores the full form without losing the preview. */
 @media(max-width:600px){
-  .road-admin-panel[data-edit-mode="bend"],.road-admin-panel[data-edit-mode="ends"],.road-admin-panel[data-edit-mode="circle"],.road-admin-panel[data-edit-mode="pencil"],.road-admin-panel[data-edit-mode="eraser"]{max-height:min(320px,48dvh);padding:9px 12px}
+  .road-admin-panel[data-edit-mode="bend"],.road-admin-panel[data-edit-mode="ends"],.road-admin-panel[data-edit-mode="circle"],.road-admin-panel[data-edit-mode="pencil"],.road-admin-panel[data-edit-mode="eraser"],.road-admin-panel[data-edit-mode="remove"]{max-height:min(320px,48dvh);padding:9px 12px}
   .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>header p,
   .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>label,
   .road-admin-panel[data-edit-mode]:not([data-edit-mode="pan"])>.road-actions,
@@ -60,3 +60,17 @@
 .admin-hide-place-markers .matrix-pandal-radar-marker,.admin-hide-place-markers .food-map-pin,.admin-hide-place-markers .medical-map-pin,.admin-hide-place-markers .tour-stop-pin{display:none!important}
 
 .map-import-picking .mapboxgl-marker{pointer-events:none!important}
+
+/* Shared image + road editor workbench. The image tool becomes compact once aligned. */
+.map-import-setup{display:grid;gap:8px}.map-import-panel[data-area="true"] .map-import-setup{display:none}
+.map-import-panel[data-area="true"]{width:min(350px,calc(100vw - 24px));right:18px;left:auto;bottom:90px;max-height:min(65dvh,510px)}
+.map-import-panel:not([data-area="true"]) #map-import-area-actions,.map-import-panel:not([data-area="true"]) #map-import-area-note{display:none}
+#map-import-overlay-controls input[type=range]{padding:0!important;accent-color:#087f72}
+.road-admin-panel[data-draft="true"]>label,.road-admin-panel[data-draft="true"]>#road-admin-library,.road-admin-panel[data-draft="true"]>.road-catalog,.road-admin-panel[data-draft="true"]>.road-actions{display:none}
+.road-admin-panel[data-draft="true"]{max-height:calc(100dvh - 175px)}
+@media(max-width:760px){
+ .map-import-panel[data-area="true"]{top:82px;bottom:auto;right:8px;left:8px;width:auto;max-height:30dvh;padding:8px}
+ .map-import-panel[data-area="true"] header p,.map-import-panel[data-area="true"] #map-import-area-note{display:none}
+ .road-admin-panel[data-draft="true"]{max-height:43dvh}
+ .road-admin-panel[data-draft="true"][data-edit-mode="remove"]{max-height:38dvh}
+}

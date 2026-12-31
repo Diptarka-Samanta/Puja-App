@@ -15,10 +15,37 @@ function calibrate(p,g){
  if(area(p)<400||area(m)<100)throw Error('Choose a larger area with well-spaced landmarks.');
  const scale=q=>Math.max(...q.map(v=>hypot(v[0]-q[0][0],v[1]-q[0][1]))),s=scale(p),t=scale(m);
  if(t/s>100||t/s<0.005||area(p)/(s*s)<.035||area(m)/(t*t)<.035)throw Error('Landmarks form a very narrow or implausibly scaled area.');
+ const fit=homography(p,m);
+ return q=>unmerc(fit(q));
+}
+function homography(p,m){
+ const scale=q=>Math.max(...q.map(v=>hypot(v[0]-q[0][0],v[1]-q[0][1]))),s=scale(p),t=scale(m);
  const rows=[];for(let i=0;i<4;i++){const x=(p[i][0]-p[0][0])/s,y=(p[i][1]-p[0][1])/s,u=(m[i][0]-m[0][0])/t,v=(m[i][1]-m[0][1])/t;rows.push([x,y,1,0,0,0,-u*x,-u*y,u],[0,0,0,x,y,1,-v*x,-v*y,v]);}
  const h=solve(rows),den=q=>1+h[6]*(q[0]-p[0][0])/s+h[7]*(q[1]-p[0][1])/s;
  if(p.some(q=>den(q)<.15||den(q)>7))throw Error('Alignment is too distorted. Recheck matching corners.');
- return q=>{const x=(q[0]-p[0][0])/s,y=(q[1]-p[0][1])/s,z=den(q);return unmerc([m[0][0]+t*(h[0]*x+h[1]*y+h[2])/z,m[0][1]+t*(h[3]*x+h[4]*y+h[5])/z]);};
+ return q=>{const x=(q[0]-p[0][0])/s,y=(q[1]-p[0][1])/s,z=den(q);return [m[0][0]+t*(h[0]*x+h[1]*y+h[2])/z,m[0][1]+t*(h[3]*x+h[4]*y+h[5])/z];};
+}
+// Rectify the selected image polygon onto a north-up Web Mercator rectangle.
+// Pixels outside the four corners remain transparent; the texture is local only.
+function rectify(data,w,h,p,g){
+ calibrate(p,g);const m=g.map(merc),back=homography(m,p),xs=m.map(q=>q[0]),ys=m.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),dx=x1-x0,dy=y1-y0;
+ const size=Math.min(1000,Math.max(w,h)),ow=Math.max(2,Math.round(size*dx/Math.max(dx,dy))),oh=Math.max(2,Math.round(size*dy/Math.max(dx,dy))),out=new Uint8ClampedArray(ow*oh*4);
+ for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){const q=[x0+(x+.5)*dx/ow,y0+(y+.5)*dy/oh];if(!inside(q,m))continue;const v=back(q),ix=Math.round(v[0]),iy=Math.round(v[1]);if(ix<0||iy<0||ix>=w||iy>=h)continue;const k=(iy*w+ix)*4,i=(y*ow+x)*4;out.set(data.subarray(k,k+4),i);}
+ const coordinates=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(q=>unmerc(q).reverse());
+ return {data:out,width:ow,height:oh,coordinates};
+}
+// Erase a brush stroke from exactly one polyline. Retain continuous pieces
+// using intersection intervals, so sparse vertices do not cause whole-edge loss.
+function eraseLine(points,project,brush,radius){
+ if(points.length<2||!brush.length||radius<=0)return [points];
+ const out=[];let active=null;
+ const add=(a,b)=>{if(!active||hypot(active.at(-1)[0]-a[0],active.at(-1)[1]-a[1])>1e-10){active=[a];out.push(active);}active.push(b);};
+ for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],u=project(a),v=project(b),dx=v[0]-u[0],dy=v[1]-u[1],aa=dx*dx+dy*dy;
+ if(aa<1e-12)continue;const cuts=[];
+ for(const q of brush){const x=u[0]-q[0],y=u[1]-q[1],bb=2*(x*dx+y*dy),cc=x*x+y*y-radius*radius,disc=bb*bb-4*aa*cc;if(disc<0)continue;const t0=Math.max(0,(-bb-Math.sqrt(disc))/(2*aa)),t1=Math.min(1,(-bb+Math.sqrt(disc))/(2*aa));if(t1>t0)cuts.push([t0,t1]);}
+ const at=t=>a.map((n,k)=>n+(b[k]-n)*t);let end=0;for(const [lo,hi] of cuts.sort((x,y)=>x[0]-y[0])){if(lo>end+1e-9)add(at(end),at(lo));if(hi>end){end=hi;active=null;}}
+ if(end<1-1e-9)add(at(end),b);else active=null;
+ }return out.filter(p=>p.length>=2);
 }
 function pixelLength(p){return p.reduce((s,q,i)=>s+(i?hypot(q[0]-p[i-1][0],q[1]-p[i-1][1]):0),0);}
 function simplify(p,t){if(p.length<=2)return p;const a=p[0],b=p.at(-1),dx=b[0]-a[0],dy=b[1]-a[1];let max=0,ix=0;for(let i=1;i<p.length-1;i++){const q=p[i],f=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/(dx*dx+dy*dy||1))),d=hypot(q[0]-a[0]-f*dx,q[1]-a[1]-f*dy);if(d>max){max=d;ix=i;}}return max<=t?[a,b]:[...simplify(p.slice(0,ix+1),t).slice(0,-1),...simplify(p.slice(ix),t)];}
@@ -36,7 +63,7 @@ function skeletonPaths(mask,w,h){const offsets=thin(mask,w,h),adj=i=>offsets.map
 }
 // Estimate a palette automatically; candidate strokes must be elongated,
 // not isolated compact buildings, labels, solid water or background regions.
-function detect(data,w,h,polygon){
+function detect(data,w,h,polygon,silverOnly=false){
  if(w<3||h<3||w*h>1300000||data.length!==w*h*4)throw Error('Invalid image dimensions.');
  quad(polygon);if(area(polygon)<400||polygon.some(p=>p[0]<0||p[1]<0||p[0]>=w||p[1]>=h))throw Error('Choose four corners within the uploaded image.');
  const minX=Math.max(1,Math.floor(Math.min(...polygon.map(p=>p[0])))),maxX=Math.min(w-2,Math.ceil(Math.max(...polygon.map(p=>p[0])))),minY=Math.max(1,Math.floor(Math.min(...polygon.map(p=>p[1])))),maxY=Math.min(h-2,Math.ceil(Math.max(...polygon.map(p=>p[1]))));
@@ -48,6 +75,7 @@ function detect(data,w,h,polygon){
  for(let i=0;i<roi.length;i++)if(roi[i]){const y=Math.floor(i/rw)+oy,x=i%rw+ox,k=(y*w+x)*4;let best=-1,d=26*26;for(let j=0;j<palette.length;j++){const p=palette[j],s=(data[k]-p[0])**2+(data[k+1]-p[1])**2+(data[k+2]-p[2])**2;if(s<d){d=s;best=j;}}if(best>=0){assignment[i]=best;fractions[best]++;}}
  const networks=[];for(let j=0;j<palette.length;j++){
  if(fractions[j]>count*.55||fractions[j]<40)continue;
+ if(silverOnly){const p=palette[j],avg=(p[0]+p[1]+p[2])/3;if(avg<85||avg>232||Math.max(...p)-Math.min(...p)>55)continue;}
  const mask=new Uint8Array(roi.length);for(let i=0;i<mask.length;i++)if(assignment[i]===j)mask[i]=1;
  for(const c of components(mask,rw,rh,36)){
  const cw=c.x2-c.x1+3,ch=c.y2-c.y1+3,span=Math.max(cw,ch);if(span<15||c.q.length>count*.35)continue;
@@ -65,5 +93,5 @@ function detect(data,w,h,polygon){
  return accepted.flatMap(n=>n.paths).filter(p=>p.length>=2&&p.every(q=>inside(q,polygon))).sort((a,b)=>pixelLength(b)-pixelLength(a)).slice(0,240);
 }
 function transform(path,convert,C,preview=false){const pts=path.map(convert),out=[pts[0]];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],n=Math.ceil(C.distance(a,b)/25);if(out.length+n>C.MAX_POINTS)return null;for(let j=1;j<=n;j++)out.push(a.map((v,k)=>v+(b[k]-v)*j/n));}return (preview?out.length>=2&&out.length<=C.MAX_POINTS&&out.every(q=>C.valid(q))&&C.length(out)>=0.8&&C.length(out)<=15000:C.validTrace(out))?out:null;}
-root.PujaRoadImageCore=Object.freeze({detect,calibrate,transform,inside,quad});
+root.PujaRoadImageCore=Object.freeze({detect,calibrate,transform,inside,quad,rectify,eraseLine,withinGeo:(p,g)=>inside(merc(p),g.map(merc))});
 })(globalThis);

@@ -136,7 +136,7 @@ service cloud.firestore {
     function validAdminImportedRoad(id) {
       let d = request.resource.data;
       return admin() && id.matches('^[a-f0-9-]{36}$')
-        && d.keys().hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','recordingId','verified','createdAt','joinNearby','importSource'])
+        && d.keys().hasOnly(['name','category','color','direction','width','geometry','startCell','endCell','recordingId','verified','createdAt','joinNearby','importSource','turnMarkers'])
         && validRoadFields(d) && d.recordingId == id && d.verified == false
         && d.createdAt == request.time && d.joinNearby == false
         && d.importSource is string && d.importSource.size() >= 1 && d.importSource.size() <= 240;

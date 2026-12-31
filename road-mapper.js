@@ -45,7 +45,7 @@
     const features=[];
     if(admin()&&edit){
       const pts=edit.points,marks=edit.circles==null?C.turns(pts).slice(1,-1).map(i=>pts[i]):edit.circles;
-      features.push(feature({type:'LineString',coordinates:pts.map(p=>[p[1],p[0]])},{kind:'line'}));
+      for(const part of gesture?.kind==='remove'&&gesture.remaining?gesture.remaining:[pts])if(part.length>=2)features.push(feature({type:'LineString',coordinates:part.map(p=>[p[1],p[0]])},{kind:'line'}));
       if(gesture?.kind==='pencil'&&gesture.stroke?.length>1)features.push(feature({type:'LineString',coordinates:gesture.stroke.map(p=>[p[1],p[0]])},{kind:'stroke'}));
       for(const p of marks)features.push(feature({type:'Point',coordinates:[p[1],p[0]]},{kind:'circle'}));
       for(const p of [pts[0],pts.at(-1)])features.push(feature({type:'Point',coordinates:[p[1],p[0]]},{kind:'end'}));
@@ -67,15 +67,15 @@
   }
   function lockMeters(points,roadId){
     const out=[],total=C.length(points);
-    for(const r of roads.values())if(r.id!==roadId)for(const ep of [r.points[0],r.points.at(-1)]){const m=C.nearestAlong(points,ep);if(m&&m.d<=1&&m.meter>0.75&&m.meter<total-0.75)out.push(m.meter);}
+    for(const r of [...roads.values(),...(edit?.draft?window.PujaMapImport?.draftLines?.()||[]:[])])if(r.id!==roadId)for(const ep of [r.points[0],r.points.at(-1)]){const m=C.nearestAlong(points,ep);if(m&&m.d<=1&&m.meter>0.75&&m.meter<total-0.75)out.push(m.meter);}
     return out;
   }
   function setEditMode(mode){
-    if(!['pan','bend','ends','circle','pencil','eraser'].includes(mode)||!admin()||!edit||adminBusy)return;
+    if(!['pan','bend','ends','circle','pencil','eraser','remove'].includes(mode)||!admin()||!edit||adminBusy||(mode==='remove'&&!edit.draft))return;
     cancelGesture();picking=false;editMode=mode;$('road-admin-panel').dataset.editMode=mode;if(mode!=='pan')$('road-admin-panel').scrollTop=0;
-    for(const id of ['pan','bend','ends','circle','pencil','eraser']){const b=$('road-mode-'+id);if(b?.setAttribute)b.setAttribute('aria-pressed',String(id===mode));}
-    text('road-mode-tip',{pan:'Pan the map normally.',bend:'Drag the line between control circles to bend it gently. Circles stay fixed.',ends:'Drag either large gold endpoint. An endpoint within 1.5 m of another road snaps into place.',circle:'Tap to toggle a circle.',pencil:'Tap the road to add an anchor. Draw from one circle to another to replace that section.',eraser:'Swipe or tap small circles to remove them without changing the road.'}[mode]);
-    if(pointerSurface?.style)pointerSurface.style.cursor=mode==='pan'?'':['circle','pencil','eraser'].includes(mode)?'crosshair':'grab';
+    for(const id of ['pan','bend','ends','circle','pencil','eraser','remove']){const b=$('road-mode-'+id);if(b?.setAttribute)b.setAttribute('aria-pressed',String(id===mode));}
+    text('road-mode-tip',{pan:'Pan the map normally.',bend:'Drag the line between control circles to bend it gently. Circles stay fixed.',ends:'Drag either large gold endpoint. An endpoint within 1.5 m of another road snaps into place.',circle:'Tap to toggle a circle.',pencil:'Tap the road to add an anchor. Draw from one circle to another to replace that section.',eraser:'Swipe or tap small circles to remove them without changing the road.',remove:'Swipe over the selected draft line to erase just that section. Other roads stay intact.'}[mode]);
+    if(pointerSurface?.style)pointerSurface.style.cursor=mode==='pan'?'':['circle','pencil','eraser','remove'].includes(mode)?'crosshair':'grab';
     renderEdit();
   }
   function pointerPoint(e){const bounds=pointerSurface.getBoundingClientRect();return [e.clientX-bounds.left,e.clientY-bounds.top];}
@@ -91,7 +91,7 @@
     if(!nearest)return;
     const project=p=>map.project([p[1],p[0]]),threshold=e.pointerType==='touch'?24:15;
     const start=pixelDistance(project(pts[0]),xy),end=pixelDistance(project(pts.at(-1)),xy),line=pixelDistance(project(nearest.q),xy);
-    let kind=['circle','pencil','eraser'].includes(editMode)?editMode:start<=threshold&&start<=end?'start':end<=threshold?'end':'bend';
+    let kind=['circle','pencil','eraser','remove'].includes(editMode)?editMode:start<=threshold&&start<=end?'start':end<=threshold?'end':'bend';
     if(['circle','pencil'].includes(kind)?line>threshold:kind==='bend'&&(editMode==='ends'||line>threshold))return;
     if(kind==='bend'&&(nearest.meter<1||C.length(pts)-nearest.meter<1))return;
     const before=snapshotEdit(),pan=map.dragPan?.isEnabled?.(),zoom=map.touchZoomRotate?.isEnabled?.(),locks=lockMeters(before.points,edit.base.id);
@@ -99,15 +99,18 @@
     gesture={id:e.pointerId,kind,before,xy,anchor:nearest.meter,locks,pan,zoom,threshold,changed:false};
     if(kind==='pencil'){gesture.from=closestAnchor(pts,edit.circles,xy,threshold);gesture.stroke=gesture.from?[gesture.from.p]:[];}
     if(kind==='eraser')eraseAt(gesture,xy);
+    if(kind==='remove'){gesture.brush=[xy];gesture.radius=e.pointerType==='touch'?13:9;previewRemoval(gesture,xy);}
     map.dragPan?.disable();map.touchZoomRotate?.disable();try{pointerSurface.setPointerCapture(e.pointerId);}catch{}
-    if(pointerSurface.style)pointerSurface.style.cursor=['circle','pencil','eraser'].includes(kind)?'crosshair':'grabbing';consume(e);
+    if(pointerSurface.style)pointerSurface.style.cursor=['circle','pencil','eraser','remove'].includes(kind)?'crosshair':'grabbing';consume(e);
   }
+  function previewRemoval(g,xy){const last=g.brush.at(-1),n=Math.min(300,Math.ceil(Math.hypot(xy[0]-last[0],xy[1]-last[1])/Math.max(2,g.radius/2)));for(let j=1;j<=n;j++)if(g.brush.length<1800)g.brush.push(last.map((v,k)=>v+(xy[k]-v)*j/n));g.remaining=window.PujaRoadImageCore.eraseLine(g.before.points,p=>{const q=map.project([p[1],p[0]]);return [q.x,q.y];},g.brush,g.radius);g.changed=g.remaining.length!==1||C.encode(g.remaining[0])!==C.encode(g.before.points);renderEdit();}
   function updatePointer(e){
     const g=gesture;if(!g||g.id!==e.pointerId)return;consume(e);
     if(!admin()||!edit||adminBusy){cancelGesture();return;}
     if(g.kind==='circle')return;
     const xy=pointerPoint(e);
     if(g.kind==='eraser'){eraseAt(g,xy);return;}
+    if(g.kind==='remove'){previewRemoval(g,xy);return;}
     if(g.kind==='pencil'){if(g.from&&g.stroke.length<900){const p=geoAt(xy);if(C.distance(g.stroke.at(-1),p)>0.6)g.stroke.push(p);renderEdit();}return;}
     // Offset relative to the original grab point, avoiding a jump on first drag.
     const origin=g.kind==='start'?g.before.points[0]:g.kind==='end'?g.before.points.at(-1):C.nearestAlong(g.before.points,geoAt(g.xy)).q;
@@ -120,7 +123,7 @@
     const g=gesture;gesture=null;if(!g)return;
     try{if(pointerSurface?.hasPointerCapture(g.id))pointerSurface.releasePointerCapture(g.id);}catch{}
     if(g.pan)map.dragPan?.enable();if(g.zoom)map.touchZoomRotate?.enable();
-    if(pointerSurface?.style)pointerSurface.style.cursor=editMode==='pan'?'':['circle','pencil','eraser'].includes(editMode)?'crosshair':'grab';
+    if(pointerSurface?.style)pointerSurface.style.cursor=editMode==='pan'?'':['circle','pencil','eraser','remove'].includes(editMode)?'crosshair':'grab';
   }
   function cancelGesture(){
     if(!gesture)return;const g=gesture;if(edit)Object.assign(edit,g.before);releasePointer();renderEdit();
@@ -128,6 +131,7 @@
   function endPointer(e){
     const g=gesture;if(!g||e.pointerId!==g.id)return;consume(e);
     if(!admin()||!edit||adminBusy){cancelGesture();return;}
+    if(g.kind==='remove'){previewRemoval(g,pointerPoint(e));const id=edit.base.id,parts=g.remaining,changed=g.changed;releasePointer();if(changed&&edit.draft){window.PujaMapImport?.eraseDraft?.(id,parts);closeAdmin(true);}else renderEdit();return;}
     if(g.kind==='eraser'){eraseAt(g,pointerPoint(e));if(g.changed)text('road-admin-preview','Control circles erased. Road shape unchanged.');}
     else if(g.kind==='pencil'){
       const xy=pointerPoint(e),pts=g.before.points,near=C.nearestAlong(pts,geoAt(xy));
@@ -228,7 +232,7 @@
     }}catch(err){console.warn('Base road query unavailable:',err);}
     return targets;
   }
-  function nearbyTargets(points,ownId,cached=[]){return [...roads.values()].filter(r=>r.id!==ownId).concat(cached,mapTargets(points));}
+  function nearbyTargets(points,ownId,cached=[]){return [...roads.values(),...(edit?.draft?window.PujaMapImport?.draftLines?.()||[]:[])].filter(r=>r.id!==ownId).concat(cached,mapTargets(points));}
   const joinText=joins=>joins.length?joins.map(j=>(j.side==='start'?'Start':'End')+' → '+j.name+' ('+Math.round(j.meters)+' m)').join(' · '):'No nearby road found within 12 m. Endpoints remain unchanged.';
   function previewJoin(){
     if(!session||session.phase!=='draft')return;
@@ -333,10 +337,11 @@
   }
   function openAdmin(id){
     if(!admin()||!requirePujaAdmin()||session||adminBusy){if(session)status('Finish or discard the recording before editing roads.');return;}
+    if(window.PujaMapImport?.active?.()){window.PujaMapImport.editSelected();return;}
     if(window.PujaMapImport?.close()===false)return;closeReport();closeToolboxWindow();switchTab('map');options();$('road-mapper-panel').hidden=true;$('road-admin-panel').hidden=false;
     refreshAdminList();refreshReports();if(typeof id==='string')selectAdmin(id);
   }
-  function closeAdmin(force=false){if(!force&&(adminBusy||(hasUnsavedAdmin()&&!confirm('Discard unsaved road changes?'))))return false;cancelGesture();editMode='pan';$('road-admin-panel').dataset.editMode='pan';if(pointerSurface?.style)pointerSurface.style.cursor='';edit=null;picking=false;$('road-admin-panel').hidden=true;$('road-admin-form').hidden=true;$('road-admin-reports').replaceChildren();render();return true;}
+  function closeAdmin(force=false){if(!force&&(adminBusy||(hasUnsavedAdmin()&&!confirm('Discard unsaved road changes?'))))return false;cancelGesture();editMode='pan';$('road-admin-panel').dataset.editMode='pan';if(pointerSurface?.style)pointerSurface.style.cursor='';edit=null;picking=false;$('road-admin-panel').hidden=true;$('road-admin-panel').dataset.draft='false';$('road-admin-form').hidden=true;$('road-admin-reports').replaceChildren();render();window.PujaMapImport?.render?.();return true;}
   function refreshAdminList(){
     if(!admin())return;const list=$('road-admin-library');list.replaceChildren();
     const q=$('road-admin-search').value.toLowerCase();
@@ -348,14 +353,28 @@
   }
   function hasUnsavedAdmin(){const r=edit?.base;return !!r&&(edit.dirty||$('road-admin-name').value.trim()!==r.name||$('road-admin-category').value!==r.category||$('road-admin-color').value!==r.color||Number($('road-admin-width').value||0)!==r.width||$('road-admin-direction').value!==r.direction);}
   function selectAdmin(id){
-    if(!admin()||adminBusy||!roads.has(id))return;
+    if(!admin()||adminBusy||!roads.has(id)||window.PujaMapImport?.active?.())return;
     if(hasUnsavedAdmin()&&!confirm('Discard the unsaved road preview and details?'))return;
-    cancelGesture();const r=roads.get(id);shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';edit={base:r,points:r.points.map(p=>p.slice()),circles:r.circles==null?null:r.circles.map(p=>p.slice()),joinNearby:r.joinNearby,dirty:false,history:[]};$('road-undo-step').disabled=true;setEditMode('pan');
+    cancelGesture();$('road-admin-panel').dataset.draft='false';$('road-mode-remove').hidden=true;$('road-admin-save').textContent='Save road changes';$('road-verify-selected').hidden=false;const r=roads.get(id);shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';edit={base:r,points:r.points.map(p=>p.slice()),circles:r.circles==null?null:r.circles.map(p=>p.slice()),joinNearby:r.joinNearby,dirty:false,history:[]};$('road-undo-step').disabled=true;setEditMode('pan');
     $('road-admin-form').hidden=false;text('road-admin-selected',r.name);$('road-admin-name').value=r.name;$('road-admin-category').value=r.category;$('road-admin-color').value=r.color;$('road-admin-width').value=r.width;$('road-admin-direction').value=r.direction;colorFill('road-admin-color');
     adminStatus('Selected: '+r.name);text('road-admin-preview','Gold preview; no change is saved yet.');refreshAdminList();render();
     if(map){const container=map.getContainer?.(),w=container?.clientWidth||800,h=container?.clientHeight||600,padding=w>600?{left:Math.min(460,w*0.48),right:60,top:50,bottom:50}:{left:28,right:28,top:45,bottom:Math.min(250,Math.max(70,h*0.42))};map.fitBounds([[Math.min(...r.points.map(p=>p[1])),Math.min(...r.points.map(p=>p[0]))],[Math.max(...r.points.map(p=>p[1])),Math.max(...r.points.map(p=>p[0]))]],{padding,retainPadding:false,maxZoom:18});}
   }
-  function selectOnMap(){if(!admin()||adminBusy)return;if(edit)setEditMode('pan');shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';render();picking=true;adminStatus('Tap a published road line on the map.');}
+  function openDraft(d){
+    if(!admin()||!window.PujaMapImport?.active?.()||adminBusy||session||!d?.id||!Array.isArray(d.points)||d.points.length<2)return false;
+    if(edit?.draft&&edit.base.id===d.id)return true;
+    if(hasUnsavedAdmin()&&!confirm('Discard the unsaved changes to the previous draft?'))return false;
+    cancelGesture();closeReport();options();$('road-mapper-panel').hidden=true;$('road-admin-panel').hidden=false;$('road-admin-panel').dataset.draft='true';$('road-admin-form').hidden=false;
+    const r={...d,points:d.points.map(p=>p.slice()),circles:d.circles?.map(p=>p.slice())??null};
+    edit={base:r,points:r.points.map(p=>p.slice()),circles:r.circles?.map(p=>p.slice())??null,joinNearby:false,dirty:false,history:[],draft:true};
+    $('road-undo-step').disabled=true;$('road-mode-remove').hidden=false;$('road-admin-save').textContent='Save reviewed draft';$('road-verify-selected').hidden=true;
+    text('road-admin-selected',r.name);$('road-admin-name').value=r.name;$('road-admin-category').value=r.category||'';$('road-admin-color').value=r.color;$('road-admin-width').value=r.width;$('road-admin-direction').value=r.direction;colorFill('road-admin-color');
+    setEditMode('pan');adminStatus('Editing one imported road.');text('road-admin-preview','Changes stay in the area draft until Save area. Choose actual road access to review.');render();window.PujaMapImport?.render?.();return true;
+  }
+  function hasDraftEdit(){return !!edit?.draft;}
+  function activeDraftId(){return edit?.draft?edit.base.id:null;}
+  function canPickDraft(){return !adminBusy&&!gesture&&(!edit||editMode==='pan');}
+  function selectOnMap(){if(!admin()||adminBusy)return;if(window.PujaMapImport?.active?.()){if(edit)setEditMode('pan');adminStatus('Tap a silver draft road.');return;}if(edit)setEditMode('pan');shown=true;filter='all';$('road-show').checked=true;$('road-filter').value='all';render();picking=true;adminStatus('Tap a published road line on the map.');}
   function handleMapClick(e){
     if(!admin())return false;if(edit&&editMode!=='pan'&&!picking)return true;if(!picking)return false;
     if(!map?.getLayer('puja-community-road-lines'))return true;
@@ -363,14 +382,14 @@
     if(selected){picking=false;selectAdmin(selected.properties.roadId);}else adminStatus('No published road at that point. Tap a colored road line.');
     return true;
   }
-  function resetAdmin(){if(admin()&&edit&&!adminBusy){cancelGesture();const id=edit.base.id;edit=null;selectAdmin(id);}}
+  function resetAdmin(){if(admin()&&edit&&!adminBusy){cancelGesture();const r=edit.base,draft=edit.draft;edit=null;if(draft)openDraft(r);else selectAdmin(r.id);}}
   function smoothAdmin(){
     if(!admin()||!edit||adminBusy||gesture)return;
     const before=snapshotEdit();
     if(edit.smoothed){text('road-admin-preview','Smoothing already previewed. Undo preview to start again.');return;}edit.smoothed=true;
     const points=edit.points,protectedIndices=new Set();
     // Retain both vertices around every other road's nearby endpoint junction.
-    for(const road of roads.values())if(road.id!==edit.base.id)for(const ep of [road.points[0],road.points.at(-1)])for(let i=1;i<points.length;i++)if(C.project(ep,points[i-1],points[i]).d<=1){protectedIndices.add(i-1);protectedIndices.add(i);}
+    for(const road of [...roads.values(),...(edit.draft?window.PujaMapImport?.draftLines?.()||[]:[])])if(road.id!==edit.base.id)for(const ep of [road.points[0],road.points.at(-1)])for(let i=1;i<points.length;i++)if(C.project(ep,points[i-1],points[i]).d<=1){protectedIndices.add(i-1);protectedIndices.add(i);}
     const result=C.smooth(points,4,[...protectedIndices]);edit.points=result;edit.dirty ||= result.length!==points.length;if(C.encode(result)!==C.encode(points)){edit.circles=C.projectCircles(result,edit.circles);pushHistory(before);}
     text('road-admin-preview',points.length===result.length?'No small detours found. Larger bends retained.':'Preview: '+(points.length-result.length)+' redundant points removed; endpoints and junctions retained.');render();
   }
@@ -382,6 +401,9 @@
     e.preventDefault();if(!admin()||!requirePujaAdmin()||!edit||adminBusy||gesture)return;
     const x=edit,r=x.base,name=$('road-admin-name').value.trim(),category=$('road-admin-category').value,color=$('road-admin-color').value,width=Number($('road-admin-width').value||0),direction=$('road-admin-direction').value;
     if(!name||name.length>80||!Object.hasOwn(C.CATEGORIES,category)||!C.COLORS.includes(color)||!['both','forward'].includes(direction)||!Number.isFinite(width)||width<0||width>100||!C.validTrace(x.points)){adminStatus('Check road details and preview before saving.');return;}
+    if(x.draft){const patch={name,category,color,width,direction,points:x.points.map(p=>p.slice()),circles:x.circles==null?null:C.projectCircles(x.points,x.circles)};
+      if(window.PujaMapImport?.stageDraft?.(r.id,patch)){closeAdmin(true);}else adminStatus('Draft not saved. Check that its geometry stays within the four corners and the road access is selected.');return;
+    }
     const geometry=C.encode(x.points),geometryChanged=geometry!==r.geometry,needsReview=geometryChanged||category!==r.category||direction!==r.direction||width!==r.width||x.joinNearby!==r.joinNearby;
     const turnMarkers=x.circles==null?r.turnMarkers:C.encode(C.projectCircles(x.points,x.circles)),changed=needsReview||name!==r.name||color!==r.color||turnMarkers!==r.turnMarkers;
     if(!changed){adminStatus('No changes to save.');return;}
@@ -403,7 +425,7 @@
     }catch(err){adminStatus('Save failed: '+readablePujaError(err));}finally{adminBusy=false;}
   }
   async function verifySelected(){
-    if(!admin()||!requirePujaAdmin()||!edit||adminBusy||gesture)return;
+    if(!admin()||!requirePujaAdmin()||!edit||edit.draft||adminBusy||gesture)return;
     const r=edit.base;if(hasUnsavedAdmin()){adminStatus('Save changes before verifying.');return;}
     if(!confirm('Confirm this public road, allowed vehicles, direction and connections are correct?'))return;
     adminBusy=true;
@@ -441,7 +463,7 @@
     const colors=[['#eab308','#b45309','tag-yellow'],['#f97316','#c2410c','tag-orange'],['#ef4444','#991b1b','tag-red']];
     return [c,...routes.slice(0,3).map((x,i)=>({...x,id:i+1,color:colors[i][0],casingColor:colors[i][1],tagClass:colors[i][2],title:'Provider alternative '+(i+1),tag:'PROVIDER ROUTE'}))];
   }
-  window.PujaRoadMapper={sync,syncAuth,render,open,close,startRecording,stopRecording,discard,publish,refreshList,candidate,addCandidate,previewJoin,colorChanged,openAdmin,closeAdmin,refreshAdminList,selectOnMap,handleMapClick,setEditMode,undoAdminStep,resetAdmin,smoothAdmin,joinAdmin,saveAdmin,verifySelected,refreshReports,openReport,closeReport,submitReport,adminColorChanged(){colorFill('road-admin-color');},categoryChanged(){let c=C.CATEGORIES[$('road-category').value];if(c)$('road-color').value=c.color;colorChanged();},filterChanged(){filter=$('road-filter').value;render();refreshList();},toggle(){shown=$('road-show').checked;render();}};
+  window.PujaRoadMapper={sync,syncAuth,render,open,close,startRecording,stopRecording,discard,publish,refreshList,candidate,addCandidate,previewJoin,colorChanged,openAdmin,openDraft,hasDraftEdit,activeDraftId,canPickDraft,closeAdmin,refreshAdminList,selectOnMap,handleMapClick,setEditMode,undoAdminStep,resetAdmin,smoothAdmin,joinAdmin,saveAdmin,verifySelected,refreshReports,openReport,closeReport,submitReport,adminColorChanged(){colorFill('road-admin-color');},categoryChanged(){let c=C.CATEGORIES[$('road-category').value];if(c)$('road-color').value=c.color;colorChanged();},filterChanged(){filter=$('road-filter').value;render();refreshList();},toggle(){shown=$('road-show').checked;render();}};
   // No upload on page close; the remaining leases expire automatically.
   window.addEventListener('pagehide',()=>{cancelGesture();if(session){stopWatch(session);clearInterval(session.timer);session.phase='discarded';session=null;}});
   window.addEventListener('pageshow',()=>{if($('road-start'))ui();});

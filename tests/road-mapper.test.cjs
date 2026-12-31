@@ -17,7 +17,7 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   }};
   const ctx=vm.createContext({console,window:null,document:{getElementById:element,createElement:()=>new Element()},backend,currentAuth:{role:'user'},map:null,isSimulating:false,isSecureContext:true,navigator:{geolocation:{watchPosition:cb=>{gps=cb;return 1;},clearWatch:()=>{gps=null;}}},crypto:require('node:crypto').webcrypto,confirm:()=>true,requirePujaVerifiedAccount:()=>true,requirePujaAdmin:()=>false,showToast:()=>{},switchTab:()=>{},closeToolboxWindow:()=>{},setInterval:()=>1,clearInterval:()=>{},addEventListener:()=>{},getModeMeta:()=>({speedKmH:4.5,trafficMul:1}),readablePujaError:e=>e.message});
   ctx.window=ctx;
-  for(const file of ['road-core.js','road-mapper.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
+  for(const file of ['road-core.js','road-image-core.js','road-mapper.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),ctx);
   const M=ctx.PujaRoadMapper,C=ctx.PujaRoadCore;
   M.sync();listeners.get('community_roads')({metadata:{fromCache:false,hasPendingWrites:false},docs:[]});M.open();
   const first=[24,88],second=[24,88.00018],cell=C.cellId(first);
@@ -89,6 +89,15 @@ test('GPS drafts, overlapping lease rejection, confirmed publication and admin-o
   M.setEditMode('ends');const ep=ctx.map.project(line()[0]);fire('pointerdown',ep.x,ep.y);assert.equal(pan,false);fire('pointercancel',ep.x,ep.y);assert.equal(pan,true);
   assert.equal([...db.keys()].filter(k=>k.startsWith('community_roads/')).length,1);
 
+  // Import workspace uses the same one-road editor without touching Firestore.
+  const drafts=[{id:'a',name:'Draft A',category:'',color:C.COLORS[0],direction:'both',width:0,points:[[24,88],[24,88.0004]],circles:null},{id:'b',name:'Draft B',category:'',color:C.COLORS[0],direction:'both',width:0,points:[[24.00002,88],[24.00002,88.0004]],circles:null}];
+  const beforeArea=JSON.stringify([...db]);let staged=null,erased=null;
+  ctx.PujaMapImport={active:()=>true,render(){},draftLines:()=>drafts,stageDraft:(id,p)=>{staged={id,p};return true},eraseDraft:(id,p)=>{erased={id,p};return true}};
+  assert.equal(M.openDraft(drafts[0]),true);assert.equal(M.activeDraftId(),'a');assert.equal(element('road-mode-remove').hidden,false);
+  M.setEditMode('remove');fire('pointerdown',200,0);fire('pointerup',200,0);assert.equal(erased.id,'a');assert.equal(erased.p.length,2);assert.equal(M.hasDraftEdit(),false);
+  assert.equal(M.openDraft(drafts[1]),true);element('road-admin-category').value='foot';await M.saveAdmin({preventDefault(){}});assert.equal(staged.id,'b');assert.equal(staged.p.category,'foot');assert.equal(M.hasDraftEdit(),false);
+  assert.equal(JSON.stringify([...db]),beforeArea);
+  delete ctx.PujaMapImport;
   ctx.currentAuth.role='user';M.syncAuth();assert.equal(element('road-admin-panel').hidden,true);assert.equal(element('btn-admin-roads').hidden,true);
 
 });
