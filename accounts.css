@@ -931,7 +931,8 @@
 .bottom-nav-fab .fab-circle,
 .puja-primary,
 .puja-auth-tabs button.active {
-  background: var(--puja-gradient)
+  background: var(--puja-gradient);
+  color: #fff !important;
 }
 
 .puja-landing {

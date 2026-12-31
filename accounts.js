@@ -113,6 +113,7 @@ function showSignIn(mode='login') {
   $p('app-container').hidden=true; $p('app-container').inert=true;
   document.body.classList.add('puja-front-visible');
   switchUserMode(mode);
+  setAuthMessage('');
   $p('account-email').focus();
   if (backend?.auth.currentUser && !accountReady) $p('account-switch-user').hidden=false;
 }
@@ -600,6 +601,7 @@ async function handleUserLogin(e) {
       const email=$p('account-email').value.trim(),password=$p('account-password').value;
       const result=await backend.a.signInWithEmailAndPassword(backend.auth,email,password);
       if(!result.user.emailVerified){$p('verification-actions').hidden=false;setAuthMessage('Verify your email before contributing.','info');}
+      else{setAuthMessage('Signed in! Opening app…','success');}
       $p('account-password').value='';
     }
   }catch(err){setAuthMessage(readablePujaError(err),'error');}
@@ -637,12 +639,16 @@ async function signInWithPujaGoogle() {
 async function resetPujaPassword(){
   const email=$p('account-email').value.trim();
   if(!email||!$p('account-email').checkValidity())return setAuthMessage('Enter your email address first.','error');
+  const btn=$p('btn-forgot-password');
+  if(btn)btn.disabled=true;
+  setAuthMessage('Sending Puja-themed reset link…','');
   try{
     await pujaApi('send-reset',{email},null,true);
-    setAuthMessage('If the account exists, a Puja-themed reset link has been sent to your email.','success');
+    setAuthMessage('If the account exists, a Puja-themed reset link has been sent to your email. Check Inbox (and Spam/Promotions).','success');
   }catch(err){
-    try{await connectPuja();await backend.a.sendPasswordResetEmail(backend.auth,email);setAuthMessage('If the account exists, a reset link has been sent.','success');}
-    catch(fbErr){if(fbErr.code==='auth/user-not-found')setAuthMessage('If the account exists, a reset link has been sent.','success');else setAuthMessage(readablePujaError(fbErr),'error');}
+    setAuthMessage(err?.message||'Could not send password reset email right now.','error');
+  }finally{
+    if(btn)btn.disabled=false;
   }
 }
 async function resendPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await backend.a.sendEmailVerification(u);setAuthMessage('Verification email sent.','success');}catch(err){setAuthMessage(readablePujaError(err),'error');}}
