@@ -24,6 +24,7 @@ const REWARDS = {new:50, photo:15, edit:20, crowd:10, queue:10, review:5, duplic
 const LABELS = {new:'Add a new spot',photo:'Photo',edit:'Information correction',crowd:'Crowd report',queue:'Queue report',review:'Rating',duplicate:'Duplicate report'};
 const $p = id => document.getElementById(id);
 let backend, connecting, profile = null, stats = null, authUnsub, publicUnsubs = [], personalUnsubs = [], accountReady = false;
+let profileReady=false, retryProfileSync=null, loginSuccessTimer=null;
 let entered = false, mapStarted = false, authEpoch = 0, loginMode = 'login', authBusy = false, planWrite = Promise.resolve(), moderationBusy = false;
 let signupStep = 'email', signupEmail = '', signupName = '', signupToken = '', resendCooldown = 0, resendTimer = null;
 let mySubmissions = [], myReceipts = [], myPlanReady = false, pendingPlanWrites = 0, profileEditing = false, selectedAvatar = DEFAULT_AVATAR, selectedFrame = "";
@@ -91,7 +92,7 @@ function readablePujaError(err) {
 function textPuja(id, text) { if ($p(id)) $p(id).textContent = text; }
 function setAuthMessage(message, kind='info') { const el=$p('account-message'); if(el){el.textContent=message;el.dataset.kind=kind;el.hidden=!message;} }
 function showLanding() {
-  entered=false; stopGeolocationTracking();
+  entered=false; clearTimeout(loginSuccessTimer); if($p('puja-login-success'))$p('puja-login-success').hidden=true; stopGeolocationTracking();
   $p('puja-landing').hidden=false; $p('puja-front-auth').hidden=true;
   $p('app-container').hidden=true; $p('app-container').inert=true;
   document.body.classList.add('puja-front-visible');
@@ -107,8 +108,8 @@ function toggleTrinetraBloom(force) {
   if (core) core.setAttribute('aria-expanded', String(open));
 }
 function showSignIn(mode='login') {
-  if (currentAuth.uid && accountReady) { enterPujaApp(); openProfile(); return; }
-  stopGeolocationTracking();
+  if (currentAuth.uid && accountReady && backend?.auth.currentUser?.uid===currentAuth.uid && backend.auth.currentUser.emailVerified) { enterPujaApp(); showMapLoginSuccess(); return; }
+  entered=false; closeProfile(); stopGeolocationTracking();
   $p('puja-landing').hidden=false; $p('puja-front-auth').hidden=false;
   $p('app-container').hidden=true; $p('app-container').inert=true;
   document.body.classList.add('puja-front-visible');
@@ -224,20 +225,31 @@ function switchUserMode(mode) {
   renderSignupStep();
   setAuthMessage('');
 }
+function safeAuthView(label,fn){try{return fn();}catch(err){console.warn(label,err);}}
+function showMapLoginSuccess(message='Signed in successfully.'){
+  const el=$p('puja-login-success');if(!el)return;
+  clearTimeout(loginSuccessTimer);el.textContent=message;el.hidden=false;
+  loginSuccessTimer=setTimeout(()=>{el.hidden=true;},3500);
+}
 function enterPujaApp() {
-  entered=true; $p('puja-landing').hidden=true; $p('app-container').hidden=false; $p('app-container').inert=false;
+  // The authenticated map is the primary screen. No profile/permission modal blocks entry.
+  entered=true;
+  $p('puja-front-auth').hidden=true;
+  $p('puja-landing').hidden=true;
+  $p('app-container').hidden=false; $p('app-container').inert=false;
   document.body.classList.remove('puja-front-visible');
-  if (!mapStarted) {
-    mapStarted=true;
-    try { initMap(); } catch(err) { console.warn('Map initialization:',err); textPuja('map','Map unavailable. Use Explore and try reloading when connected.'); }
+  document.querySelectorAll('.modal-overlay.active').forEach(el=>el.classList.remove('active'));
+  profileEditing=false;
+  safeAuthView('Select map',()=>switchTab('map'));
+  safeAuthView('Reset front page scroll',()=>window.scrollTo(0,0));
+  // Select and reveal the map before optional components start.
+  if (!mapStarted || !map) {
+    try { initMap(); mapStarted=Boolean(map); } catch(err) { console.warn('Map initialization:',err); textPuja('map','Map unavailable. Use Explore and try again when connected.'); }
   }
-  try { map?.resize(); startGeolocationTracking(); } catch {}
-  switchTab('map'); refreshPujaViews(); updateAuthUI();
-  try {
-    if (!localStorage.getItem('puja_permissions_prompted_v1')) {
-      setTimeout(() => openPermissionsModal(false), 600);
-    }
-  } catch {}
+  safeAuthView('Map resize',()=>map?.resize());
+  safeAuthView('GPS',()=>startGeolocationTracking());
+  safeAuthView('Refresh map views',refreshPujaViews);
+  safeAuthView('Update account controls',updateAuthUI);
 }
 function enterGuest() {
   if (currentAuth.uid && accountReady) { enterPujaApp(); return; }
@@ -477,73 +489,95 @@ async function initAuth() {
   try {
     for(const k of Object.keys(localStorage)) if(k==='puja_parikrama_auth_v1'||k.startsWith('puja_user_cache_')||['puja_user_ratings','puja_hopper_id','puja_last_author','puja_firebase_config_v1','puja_community_sync_v2'].includes(k)) localStorage.removeItem(k);
   } catch {}
-  updateAuthUI(); showLanding();
+  safeAuthView('Initial account controls',updateAuthUI); showLanding();
   try {
     await connectPuja();
-    startPublicListeners();
-    authUnsub=backend.a.onIdTokenChanged(backend.auth,user=>handlePujaSession(user).catch(err=>{accountReady=false;currentAuth={role:'guest',name:'Guest'};updateAuthUI();if(!entered)showSignIn();setAuthMessage('Account data unavailable. '+readablePujaError(err),'error'); $p('account-switch-user').hidden=false;}));
+    // Register auth before optional road/catalog listeners, so a catalog error cannot block login.
+    authUnsub=backend.a.onIdTokenChanged(backend.auth,user=>handlePujaSession(user).catch(err=>{
+      console.warn('Auth session:',err);
+      if(user?.uid && backend?.auth.currentUser?.uid===user.uid && !entered){
+        setAuthMessage('Could not open the app. Tap Sign in to retry. '+readablePujaError(err),'error');
+        $p('account-switch-user').hidden=false;
+      }
+    }));
+    safeAuthView('Public catalog sync',startPublicListeners);
   } catch { updateCloudStatus('Offline · local catalog',false); setAuthMessage('Online authentication is unavailable. Check connection and Firebase setup; guest browsing is still available.','error'); }
 }
-async function handlePujaSession(user) {
-  if(user?.emailVerified && accountReady && user.uid===currentAuth.uid){
-    if(currentAuth.uid===user.uid){currentAuth.role=isPujaAdminEmail(user)?'admin':'user';updateAuthUI();} return;
-  }
-  const epoch=++authEpoch;
-  await window.PujaRoadMapper?.discard(false);
-  closeProfile();
-  stopListeners(personalUnsubs); accountReady=false; myPlanReady=false; profile=null;stats=null;mySubmissions=[];myReceipts=[];
-  currentAuth={role:'guest',name:'Guest'}; visitPlans=loadStoredPlans(); updateAuthUI(); renderItineraryList(); updatePlanCounter();
-  if(!user){ $p('verification-actions').hidden=true;$p('account-switch-user').hidden=true;return; }
-  const {f}=backend;
-  const token=await user.getIdTokenResult();
-  if(!user.emailVerified){
-    if(epoch!==authEpoch)return;
-    profile={uid:user.uid,displayName:safePujaText(user.displayName,48)||user.email?.split('@')[0]||'Puja Hopper',avatar:DEFAULT_AVATAR};
-    selectedAvatar=profile.avatar; stats={xp:0,approved:0}; myReceipts=[];
-    visitPlans=loadStoredPlans(); myPlanReady=true; accountReady=true;
-    currentAuth={uid:user.uid,name:profile.displayName,role:'user',email:user.email||'',emailVerified:false};
-    $p('verification-actions').hidden=false;
-    updateAuthUI(); enterPujaApp(); renderItineraryList(); updatePlanCounter(); setAuthMessage('');
-    showToast('Signed in! You can mark spots immediately. Verify email to unlock cloud profile & XP.');
+async function handlePujaSession(user, explicit=false) {
+  // Both credential results and Firebase's observer call this function. A token refresh
+  // must never reopen the profile or reset the user's current tab.
+  const liveUser=backend?.auth.currentUser;
+  if((user?.uid||null)!==(liveUser?.uid||null))return;
+  if(user?.uid && accountReady && currentAuth.uid===user.uid && currentAuth.emailVerified===Boolean(user.emailVerified)){
+    currentAuth.role=isPujaAdminEmail(user)?'admin':'user';
+    if(explicit||(user.emailVerified&&(!entered||$p('app-container').hidden))){
+      enterPujaApp();if(user.emailVerified)showMapLoginSuccess();
+    }else safeAuthView('Refresh account controls',updateAuthUI);
     return;
   }
-  $p('verification-actions').hidden=true;
-  const isAdmin=isPujaAdminEmail(user);
-  // Open the map INSTANTLY after Firebase sign-in; sync Supabase profile/XP in the background.
-  const optimisticAvatar=isAdmin?SUPREME_ADMIN_AVATAR:DEFAULT_AVATAR;
-  profile={uid:user.uid,displayName:safePujaText(user.displayName,48)||user.email?.split('@')[0]||'Puja Hopper',avatar:optimisticAvatar,avatarFrame:''};
-  selectedAvatar=optimisticAvatar; stats=stats||{xp:0,approved:0}; myReceipts=myReceipts||[];
-  myPlanReady=false; accountReady=true;
-  currentAuth={uid:user.uid,name:profile.displayName,role:isAdmin?'admin':'user',email:user.email,emailVerified:true};
-  updateAuthUI(); enterPujaApp(); renderItineraryList(); updatePlanCounter(); setAuthMessage('');
-  let refreshing=false;
-  const syncSession=async(isInitial=false)=>{
-    if(refreshing||epoch!==authEpoch||(!isInitial&&(pendingPlanWrites||profileEditing)))return;
+  if(!user && !currentAuth.uid)return;
+  const wasVerified=currentAuth.uid===user?.uid&&currentAuth.emailVerified===true;
+  const needsFreshToken=currentAuth.uid===user?.uid&&!currentAuth.emailVerified&&user?.emailVerified;
+  const hadAccount=Boolean(currentAuth.uid), epoch=++authEpoch;
+  // Do not await a road lease release or any network/profile request before revealing the map.
+  if(hadAccount && currentAuth.uid!==user?.uid){
+    try{Promise.resolve(window.PujaRoadMapper?.discard(false)).catch(err=>console.warn('Discard road draft:',err));}catch(err){console.warn('Discard road draft:',err);}
+  }
+  closeProfile();stopListeners(personalUnsubs);
+  accountReady=false;profileReady=false;retryProfileSync=null;myPlanReady=false;
+  profile=null;stats=null;mySubmissions=[];myReceipts=[];profileEditing=false;
+  if(!user){
+    currentAuth={role:'guest',name:'Guest'};visitPlans=loadStoredPlans();myPlanReady=true;
+    $p('verification-actions').hidden=true;$p('account-switch-user').hidden=true;
+    safeAuthView('Signed out controls',updateAuthUI);showLanding();return;
+  }
+  const verified=Boolean(user.emailVerified),isAdmin=isPujaAdminEmail(user);
+  const defaultAvatar=isAdmin?SUPREME_ADMIN_AVATAR:DEFAULT_AVATAR;
+  const name=safePujaText(user.displayName,48)||safePujaText(user.email?.split('@')[0],48)||'Puja Hopper';
+  profile={uid:user.uid,displayName:name,avatar:defaultAvatar,avatarFrame:''};
+  selectedAvatar=defaultAvatar;selectedFrame='';stats={xp:0,approved:0};
+  currentAuth={uid:user.uid,name,role:isAdmin?'admin':'user',email:user.email||'',emailVerified:verified};
+  // Do not display or save another user's plans while the authenticated profile loads.
+  visitPlans=verified?[]:loadStoredPlans();myPlanReady=!verified;accountReady=true;
+  $p('verification-actions').hidden=verified;$p('account-switch-user').hidden=true;
+  enterPujaApp();
+  if(verified)showMapLoginSuccess(wasVerified?'Signed in successfully.':'Signed in successfully. Welcome to the map!');
+  else {showToast('Signed in. Verify your email to unlock cloud profile & XP.');return;}
+  let refreshing=false,refreshToken=Boolean(needsFreshToken);
+  const stillCurrent=()=>epoch===authEpoch&&backend?.auth.currentUser?.uid===user.uid;
+  const syncSession=async()=>{
+    if(refreshing||!stillCurrent()||pendingPlanWrites||profileEditing)return;
     refreshing=true;
-    try{const next=await accountApi('session',{},user.uid);
-      if(epoch!==authEpoch||(!isInitial&&(pendingPlanWrites||profileEditing)))return;
-      stats=next.stats;
+    try{
+      if(refreshToken){await user.getIdToken(true);refreshToken=false;}
+      if(!stillCurrent())return;
+      const next=await accountApi('session',{},user.uid);
+      if(!stillCurrent()||pendingPlanWrites||profileEditing)return;
+      if(!next.profile||typeof next.profile!=='object')throw Error('Cloud profile is unavailable.');
+      stats=next.stats||{xp:0,approved:0};
       profile={...next.profile,avatar:PujaArt.resolveAvatar(next.profile.avatar,Number(stats?.xp)||0)};
-      if(currentAuth.role==='admin' && (!profile.avatar || profile.avatar==='png:a:diya')){
-        profile.avatar=SUPREME_ADMIN_AVATAR;
-      }
-      selectedAvatar=profile.avatar;
-      myReceipts=next.receipts||[];
+      if(currentAuth.role==='admin'&&(!profile.avatar||profile.avatar==='png:a:diya'))profile.avatar=SUPREME_ADMIN_AVATAR;
+      selectedAvatar=profile.avatar;selectedFrame=profile.avatarFrame||'';
+      myReceipts=Array.isArray(next.receipts)?next.receipts:[];
       currentAuth.name=safePujaText(profile.displayName,48)||'Puja Hopper';
-      visitPlans=normalizePlans(next.plans);
-      myPlanReady=true;
-      updateAuthUI();renderProfile();renderItineraryList();updatePlanCounter();
-    }catch(err){
-      console.warn('Account sync:',err.message);
-      if(isInitial)showToast('Opened map! Cloud profile sync will retry shortly.');
-    }
+      visitPlans=normalizePlans(next.plans);myPlanReady=true;profileReady=true;
+      safeAuthView('Cloud account controls',updateAuthUI);
+      if($p('modal-profile')?.classList.contains('active'))safeAuthView('Cloud profile display',()=>renderProfile());
+      safeAuthView('Cloud itinerary display',renderItineraryList);safeAuthView('Plan count',updatePlanCounter);
+    }catch(err){if(stillCurrent())console.warn('Account sync will retry:',err.message);}
     finally{refreshing=false;}
   };
-  syncSession(true);
-  const timer=setInterval(()=>syncSession(false),30000);
-  personalUnsubs.push(()=>clearInterval(timer));
-  personalUnsubs.push(f.onSnapshot(f.query(f.collection(backend.pandal,'submissions'),f.where('uid','==',user.uid)),s=>{if(epoch!==authEpoch)return; mySubmissions=s.docs.map(d=>({id:d.id,...d.data()}));renderProfile();},()=>textPuja('profile-history-status','Contribution history unavailable.')));
-
+  retryProfileSync=syncSession;
+  // Defer cloud work until after the current login-to-map task has completed.
+  const first=setTimeout(()=>syncSession(),0),timer=setInterval(()=>syncSession(),30000);
+  personalUnsubs.push(()=>clearTimeout(first),()=>clearInterval(timer));
+  safeAuthView('Contribution history subscription',()=>{
+    const {f}=backend;
+    personalUnsubs.push(f.onSnapshot(f.query(f.collection(backend.pandal,'submissions'),f.where('uid','==',user.uid)),snap=>{
+      if(!stillCurrent())return;mySubmissions=snap.docs.map(d=>({id:d.id,...d.data()}));
+      if($p('modal-profile')?.classList.contains('active'))safeAuthView('Contribution history',()=>renderProfile());
+    },()=>{if(stillCurrent())textPuja('profile-history-status','Contribution history unavailable.');}));
+  });
 }
 async function resendSignupOtp() {
   if (authBusy || resendCooldown > 0 || !signupEmail) return;
@@ -598,12 +632,13 @@ async function handleUserLogin(e) {
         setAuthMessage('Creating your account…');
         await accountApi('complete-signup',{email:signupEmail,verificationToken:signupToken,password});
         await connectPuja();
-        await backend.a.signInWithEmailAndPassword(backend.auth,signupEmail,password);
+        const result=await backend.a.signInWithEmailAndPassword(backend.auth,signupEmail,password);
         signupStep='email'; signupToken=''; signupEmail=''; signupName='';
         if($p('account-otp'))$p('account-otp').value='';
         if($p('account-password'))$p('account-password').value='';
         if($p('account-password-confirm'))$p('account-password-confirm').value='';
         setAuthMessage('Account created and verified! Opening app…','success');
+        await handlePujaSession(result.user,true);
       }
     }else{
       setAuthMessage('Connecting securely…');
@@ -613,6 +648,7 @@ async function handleUserLogin(e) {
       if(!result.user.emailVerified){$p('verification-actions').hidden=false;setAuthMessage('Verify your email before contributing.','info');}
       else{setAuthMessage('Signed in! Opening app…','success');}
       $p('account-password').value='';
+      await handlePujaSession(result.user,true);
     }
   }catch(err){setAuthMessage(readablePujaError(err),'error');}
   finally{authBusy=false;$p('account-submit').disabled=false;}
@@ -638,6 +674,7 @@ async function signInWithPujaGoogle() {
     } else {
       setAuthMessage('Signed in with Google! Opening app…', 'success');
     }
+    await handlePujaSession(result.user,true);
   } catch (err) {
     setAuthMessage(readablePujaError(err), 'error');
   } finally {
@@ -662,10 +699,10 @@ async function resetPujaPassword(){
   }
 }
 async function resendPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await backend.a.sendEmailVerification(u);setAuthMessage('Verification email sent.','success');}catch(err){setAuthMessage(readablePujaError(err),'error');}}
-async function checkPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await u.reload();if(!u.emailVerified)throw Error('Email is not verified yet. Check your inbox.');await u.getIdToken(true);await handlePujaSession(u);}catch(err){setAuthMessage(readablePujaError(err),'error');}}
+async function checkPujaVerification(){try{const u=backend.auth.currentUser;if(!u)throw Error('Sign in first.');await u.reload();if(!u.emailVerified)throw Error('Email is not verified yet. Check your inbox.');setAuthMessage('Email verified! Opening app…','success');await handlePujaSession(u,true);}catch(err){setAuthMessage(readablePujaError(err),'error');}}
 async function signOutPuja(asGuest=false){
   try { await window.PujaRoadMapper?.discard(false); if(backend)await backend.a.signOut(backend.auth);
-    ++authEpoch;stopListeners(personalUnsubs);profile=null;stats=null;accountReady=false;profileEditing=false;mySubmissions=[];myReceipts=[];
+    ++authEpoch;stopListeners(personalUnsubs);profile=null;stats=null;accountReady=false;profileReady=false;retryProfileSync=null;profileEditing=false;mySubmissions=[];myReceipts=[];
     currentAuth={role:'guest',name:'Guest'};visitPlans=loadStoredPlans();myPlanReady=true;
     closeProfile();updateAuthUI();refreshPujaViews();showLanding();
     if(asGuest)enterPujaApp();
@@ -692,11 +729,12 @@ function openProfile(){
     closeToolboxWindow(); showSignIn(); $p('verification-actions').hidden=false;
     setAuthMessage('Verify your email to unlock your Supabase cloud profile, avatar & XP.','info'); return;
   }
+  if(!profileReady){retryProfileSync?.();showToast('Cloud profile is still loading. The map is ready; open Profile again shortly.');return;}
   closeToolboxWindow();profileEditing=false;selectedAvatar=profile?.avatar||DEFAULT_AVATAR;renderProfile(true);$p('modal-profile').classList.add('active');
 }
 function closeProfile(){ $p('modal-profile')?.classList.remove('active');profileEditing=false; }
 function renderProfile(force=false){
-  if(!profile||!$p('modal-profile'))return;
+  if(!profile||!$p('modal-profile')||(!force&&!$p('modal-profile').classList.contains('active')))return;
   if(force||!profileEditing){$p('profile-displayname').value=profile.displayName;const previous=selectedAvatar;selectedAvatar=PujaArt.resolveAvatar(profile.avatar,Number(stats?.xp)||0);selectedFrame=profile.avatarFrame||'';const tier=$p('profile-avatar-tier');if(tier&&force)tier.value='all';renderAvatarOptions();}
   paintPujaAvatar($p('profile-avatar-large'),profile.avatar,profile.avatarFrame);
   applyAdminAvatarBadge($p('profile-avatar-large'),currentAuth.role==='admin');
@@ -808,6 +846,7 @@ async function chooseDeviceAvatar(event){
 }
 async function savePujaProfile(e){
   e.preventDefault();if(avatarPhotoBusy||!requirePujaAccount())return;
+  if(!profileReady)return showToast('Wait for your cloud profile before saving.');
   const name=safePujaText($p('profile-displayname').value,48);if(!name)return showToast('Enter a display name.');
   if($p('profile-save').disabled)return;
   const uid=currentAuth.uid,button=$p('profile-save');button.disabled=true;

@@ -3454,3 +3454,5 @@
   border: 2px solid #aa2634;
   background: #ffe3cd
 }
+/* Confirm authentication on the map without blocking interaction. */
+#puja-login-success{position:fixed;top:max(76px,calc(env(safe-area-inset-top) + 60px));left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);width:max-content;padding:12px 16px;border-radius:12px;background:#daf3e2;color:#11552f;border:1px solid #8dc8a2;box-shadow:0 4px 18px #152d2433;z-index:1800;font-family:Outfit,system-ui,sans-serif;font-size:14px;font-weight:700;pointer-events:none;}
