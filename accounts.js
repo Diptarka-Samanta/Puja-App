@@ -508,29 +508,39 @@ async function handlePujaSession(user) {
     return;
   }
   $p('verification-actions').hidden=true;
-  const initial=await accountApi('session',{},user.uid);
-  if(epoch!==authEpoch)return;
-  stats=initial.stats; profile={...initial.profile,avatar:PujaArt.resolveAvatar(initial.profile.avatar,Number(stats?.xp)||0)}; selectedAvatar=profile.avatar; myReceipts=initial.receipts||[];
-  visitPlans=normalizePlans(initial.plans);
-  myPlanReady=true; accountReady=true;
-  currentAuth={uid:user.uid,name:safePujaText(profile.displayName,48)||'Puja Hopper',role:isPujaAdminEmail(user)?'admin':'user',email:user.email,emailVerified:true};
-  if(currentAuth.role==='admin' && (!profile.avatar || profile.avatar==='png:a:diya')){
-    profile.avatar=SUPREME_ADMIN_AVATAR; selectedAvatar=SUPREME_ADMIN_AVATAR;
-  }
+  const isAdmin=isPujaAdminEmail(user);
+  // Open the map INSTANTLY after Firebase sign-in; sync Supabase profile/XP in the background.
+  const optimisticAvatar=isAdmin?SUPREME_ADMIN_AVATAR:DEFAULT_AVATAR;
+  profile={uid:user.uid,displayName:safePujaText(user.displayName,48)||user.email?.split('@')[0]||'Puja Hopper',avatar:optimisticAvatar,avatarFrame:''};
+  selectedAvatar=optimisticAvatar; stats=stats||{xp:0,approved:0}; myReceipts=myReceipts||[];
+  myPlanReady=false; accountReady=true;
+  currentAuth={uid:user.uid,name:profile.displayName,role:isAdmin?'admin':'user',email:user.email,emailVerified:true};
   updateAuthUI(); enterPujaApp(); renderItineraryList(); updatePlanCounter(); setAuthMessage('');
   let refreshing=false;
-  const refresh=async()=>{
-    if(refreshing||epoch!==authEpoch||pendingPlanWrites||profileEditing)return;
+  const syncSession=async(isInitial=false)=>{
+    if(refreshing||epoch!==authEpoch||(!isInitial&&(pendingPlanWrites||profileEditing)))return;
     refreshing=true;
     try{const next=await accountApi('session',{},user.uid);
-      if(epoch!==authEpoch||pendingPlanWrites||profileEditing)return;
-      stats=next.stats;profile={...next.profile,avatar:PujaArt.resolveAvatar(next.profile.avatar,Number(stats?.xp)||0)};myReceipts=next.receipts||[];
+      if(epoch!==authEpoch||(!isInitial&&(pendingPlanWrites||profileEditing)))return;
+      stats=next.stats;
+      profile={...next.profile,avatar:PujaArt.resolveAvatar(next.profile.avatar,Number(stats?.xp)||0)};
+      if(currentAuth.role==='admin' && (!profile.avatar || profile.avatar==='png:a:diya')){
+        profile.avatar=SUPREME_ADMIN_AVATAR;
+      }
+      selectedAvatar=profile.avatar;
+      myReceipts=next.receipts||[];
       currentAuth.name=safePujaText(profile.displayName,48)||'Puja Hopper';
-      visitPlans=normalizePlans(next.plans);updateAuthUI();renderProfile();renderItineraryList();updatePlanCounter();
-    }catch(err){console.warn('Account sync:',err.message);}
+      visitPlans=normalizePlans(next.plans);
+      myPlanReady=true;
+      updateAuthUI();renderProfile();renderItineraryList();updatePlanCounter();
+    }catch(err){
+      console.warn('Account sync:',err.message);
+      if(isInitial)showToast('Opened map! Cloud profile sync will retry shortly.');
+    }
     finally{refreshing=false;}
   };
-  const timer=setInterval(refresh,30000);
+  syncSession(true);
+  const timer=setInterval(()=>syncSession(false),30000);
   personalUnsubs.push(()=>clearInterval(timer));
   personalUnsubs.push(f.onSnapshot(f.query(f.collection(backend.pandal,'submissions'),f.where('uid','==',user.uid)),s=>{if(epoch!==authEpoch)return; mySubmissions=s.docs.map(d=>({id:d.id,...d.data()}));renderProfile();},()=>textPuja('profile-history-status','Contribution history unavailable.')));
 
